@@ -1,0 +1,2052 @@
+// ============================================================================
+// CONTROLADOR PRINCIPAL DE LA INTRANET PRIVADA CV ATS — TIARE PÉREZ CONCHA
+// ============================================================================
+
+import { DEFAULT_PROFILE_DATA, isProfileEmpty } from './profile-data.js';
+import { isFirebaseConfigured, PRIMARY_ADMIN_EMAILS } from './firebase-config.js';
+import { storageService } from './storage-service.js';
+import {
+    analyzeOfferForRecommendations,
+    buildAndEvaluateCVFromAnalysis,
+    evaluateGeneratedCV,
+    extractOfferHints,
+    refineCVWithAI,
+    testAIConnection,
+    polishGrammarWithAI,
+    buildProfileFromFreeTextWithAI
+} from './ats-engine.js';
+import { reviewCVGrammar, applyGrammarIssue, applyAllGrammarIssues, addIgnoredGrammarWord } from './grammar-assistant.js';
+import {
+    renderATSCVHtml,
+    renderATSCVPlainText,
+    exportATSPdf,
+    exportATSWordDoc,
+    exportATSTxt,
+    buildATSPdfPayload,
+    downloadStoredPdf,
+    openStoredPdfInNewTab
+} from './cv-renderer.js';
+import { renderVisualProfileEditor } from './profile-editor-ui.js';
+
+const KEYWORD_TAG_COLORS = [
+    'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+    'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+    'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+    'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+    'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+    'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+    'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30'
+];
+
+function getKeywordColor(index) {
+    return KEYWORD_TAG_COLORS[index % KEYWORD_TAG_COLORS.length];
+}
+
+const STATUS_BADGE_MAP = {
+    'Postulada': 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
+    'Borrador': 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
+    'En revisión': 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+    'Entrevista': 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
+    'Prueba técnica': 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30',
+    'Oferta': 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+    'Descartada': 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
+};
+
+const SAMPLE_OFFER = {
+    company: 'TechNova Chile',
+    title: 'Desarrolladora Full-Stack Junior (React / Node.js)',
+    url: 'https://www.linkedin.com/jobs/view/ejemplo-fullstack-react-nodejs',
+    text: `Buscamos Desarrolladora Full-Stack Junior para integrarse a nuestro equipo ágil de producto digital en Santiago (modalidad híbrida).
+
+Responsabilidades:
+- Desarrollar interfaces web responsivas con React, JavaScript (ES6+), HTML5, CSS3 y Tailwind CSS o Bootstrap.
+- Construir y mantener APIs REST escalables con Node.js y Express.
+- Diseñar consultas y modelado de datos en PostgreSQL o Supabase.
+- Colaborar mediante Git y GitHub bajo metodologías ágiles (Scrum).
+- Aplicar buenas prácticas de seguridad, autenticación JWT y control de acceso por roles (RBAC).
+
+Deseable (plus):
+- Conocimientos en Docker, AWS o Firebase.
+- Experiencia en reportería, dashboards o integración con herramientas CRM.
+- Titulado/a o estudiante avanzado de Analista Programador o Ingeniería en Informática.`
+};
+
+const state = {
+    user: null,
+    profile: structuredClone(DEFAULT_PROFILE_DATA),
+    aiSettings: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite', language: 'es' },
+    applications: [],
+    authorizedEmails: [],
+    currentAnalysis: null,
+    currentCV: null,
+    currentDiagnostics: null,
+    extraConfirmedSkills: [],
+    grammarIssues: [],
+    grammarHighlightEnabled: false,
+    activeGrammarIssueId: null,
+    previewMode: 'formatted' // 'formatted' | 'plaintext'
+};
+
+// ==================== INITIALIZATION ====================
+
+document.addEventListener('DOMContentLoaded', async () => {
+    initTheme();
+    bindAuthUI();
+    bindWorkspaceUI();
+    await bootstrapAuth();
+});
+
+function initTheme() {
+    const html = document.documentElement;
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        html.classList.remove('dark');
+    } else {
+        html.classList.add('dark');
+    }
+
+    const syncIcons = () => {
+        const isDark = html.classList.contains('dark');
+        document.querySelectorAll('.theme-toggle-btn i').forEach(icon => {
+            icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-600';
+        });
+    };
+    syncIcons();
+
+    document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            html.classList.toggle('dark');
+            localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+            syncIcons();
+        });
+    });
+}
+
+async function bootstrapAuth() {
+    const firebaseActions = document.getElementById('auth-firebase-actions');
+    const setupNeeded = document.getElementById('auth-setup-needed');
+    const localPreviewBtn = document.getElementById('btn-local-preview');
+    const prodLockMsg = document.getElementById('prod-lock-msg');
+
+    if (!isFirebaseConfigured()) {
+        firebaseActions.classList.add('hidden');
+        setupNeeded.classList.remove('hidden');
+
+        if (storageService.isLocalhost()) {
+            localPreviewBtn.classList.remove('hidden');
+        } else {
+            prodLockMsg.classList.remove('hidden');
+        }
+        return;
+    }
+
+    try {
+        await storageService.initFirebase();
+        storageService.subscribeAuth(
+            async (user) => {
+                await onAuthenticated(user);
+            },
+            () => {
+                showAuthGate();
+            },
+            (deniedEmail, detail) => {
+                showAuthGate(
+                    `Acceso denegado para <strong>${escapeHtml(deniedEmail || 'esta cuenta')}</strong>. Solo cuentas autorizadas por Tiare Pérez pueden entrar.` +
+                    (detail ? `<br><span class="opacity-80">Detalle: ${escapeHtml(detail)}</span>` : '')
+                );
+            }
+        );
+    } catch (err) {
+        showAuthGate(`No se pudo inicializar Firebase: ${escapeHtml(err.message)}`);
+    }
+}
+
+function bindAuthUI() {
+    document.getElementById('btn-google-login')?.addEventListener('click', async () => {
+        hideAuthError();
+        try {
+            await storageService.signInWithGoogle();
+        } catch (err) {
+            if (err.code !== 'auth/popup-closed-by-user') {
+                showAuthError(`Error al iniciar sesión con Google: ${escapeHtml(err.message)}`);
+            }
+        }
+    });
+
+    document.getElementById('btn-local-preview')?.addEventListener('click', async () => {
+        try {
+            const user = storageService.enterLocalPreviewMode();
+            await onAuthenticated(user);
+        } catch (err) {
+            showAuthError(escapeHtml(err.message));
+        }
+    });
+
+    document.getElementById('btn-logout')?.addEventListener('click', async () => {
+        await storageService.signOut();
+        state.user = null;
+        showAuthGate();
+        showToast('Sesión cerrada correctamente.', 'info');
+    });
+}
+
+function showAuthGate(errorHtml = '') {
+    document.getElementById('auth-gate').classList.remove('hidden');
+    document.getElementById('intranet-app-root').classList.add('hidden');
+    if (errorHtml) {
+        showAuthError(errorHtml);
+    } else {
+        hideAuthError();
+    }
+}
+
+function showAuthError(html) {
+    const box = document.getElementById('auth-error-box');
+    box.innerHTML = html;
+    box.classList.remove('hidden');
+}
+
+function hideAuthError() {
+    document.getElementById('auth-error-box').classList.add('hidden');
+}
+
+async function onAuthenticated(user) {
+    state.user = user;
+    document.getElementById('auth-gate').classList.add('hidden');
+    document.getElementById('intranet-app-root').classList.remove('hidden');
+
+    document.getElementById('header-user-email').textContent = user.email;
+    const modeBadge = document.getElementById('storage-mode-badge');
+    const fbStatus = document.getElementById('settings-firebase-status');
+
+    if (user.mode === 'firebase') {
+        modeBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Firebase Conectado';
+        modeBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30';
+        fbStatus.textContent = 'Conectado a Cloud Firestore (curriculum-efcdf)';
+        fbStatus.className = 'text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+    } else {
+        modeBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Modo Local (Dev)';
+        modeBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30';
+        fbStatus.textContent = 'Modo prueba local (pendiente pegar claves en firebase-config.js)';
+        fbStatus.className = 'text-xs font-mono font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400';
+    }
+
+    await loadAllData();
+    resetGeneratorUIState();
+}
+
+async function loadAllData() {
+    try {
+        const [profile, aiSettings, applications, authorizedEmails] = await Promise.all([
+            storageService.loadProfile(),
+            storageService.loadAISettings(),
+            storageService.listApplications(),
+            storageService.listAuthorizedEmails()
+        ]);
+        state.profile = profile;
+        state.aiSettings = aiSettings;
+        state.applications = applications;
+        state.authorizedEmails = authorizedEmails;
+
+        hydrateProfileForm();
+        hydrateAISettingsForm();
+        renderAuthorizedEmails();
+        renderHistory();
+        await checkLocalSeedAvailability();
+
+        if (isProfileEmpty(state.profile)) {
+            switchTab('profile');
+            showToast('Perfil vacío detectado: usa el Asistente IA o completa tus datos para generar tu portfolio y CV.', 'info');
+        }
+    } catch (err) {
+        console.error(err);
+        showToast(`Error cargando datos: ${err.message}`, 'error');
+    }
+}
+
+// ==================== WORKSPACE UI BINDINGS ====================
+
+function bindWorkspaceUI() {
+    // Tabs
+    document.querySelectorAll('.intra-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    // Generator actions (Paso 1: Analizar oferta -> Paso 2: Elegir sin check -> Paso 3: Generar CV y evaluar %)
+    document.getElementById('btn-load-sample')?.addEventListener('click', () => {
+        document.getElementById('editing-app-id').value = '';
+        document.getElementById('offer-company').value = SAMPLE_OFFER.company;
+        document.getElementById('offer-title').value = SAMPLE_OFFER.title;
+        document.getElementById('offer-url').value = SAMPLE_OFFER.url;
+        document.getElementById('offer-text').value = SAMPLE_OFFER.text;
+        state.extraConfirmedSkills = [];
+        handleAnalyzeOffer();
+    });
+
+    document.getElementById('btn-autodetect')?.addEventListener('click', () => {
+        const text = document.getElementById('offer-text').value;
+        if (!text.trim()) {
+            showToast('Pega primero el texto de la oferta.', 'warning');
+            return;
+        }
+        const hints = extractOfferHints(text);
+        if (hints.suggestedTitle && !document.getElementById('offer-title').value.trim()) {
+            document.getElementById('offer-title').value = hints.suggestedTitle;
+        }
+        if (hints.suggestedCompany && !document.getElementById('offer-company').value.trim()) {
+            document.getElementById('offer-company').value = hints.suggestedCompany;
+        }
+        showToast('Detección automática aplicada.', 'info');
+    });
+
+    document.getElementById('btn-analyze-offer')?.addEventListener('click', handleAnalyzeOffer);
+    document.getElementById('btn-generate-ats')?.addEventListener('click', () => handleBuildAndEvaluateCV(true));
+
+    // AI Hybrid Refinement
+    document.getElementById('btn-refine-ai')?.addEventListener('click', handleRefineWithAI);
+
+    // Preview toggles
+    document.getElementById('btn-view-formatted')?.addEventListener('click', () => setPreviewMode('formatted'));
+    document.getElementById('btn-view-plaintext')?.addEventListener('click', () => setPreviewMode('plaintext'));
+
+    // Botones de selección rápida en recomendaciones
+    document.getElementById('btn-apply-recommended')?.addEventListener('click', () => {
+        if (!state.currentAnalysis) return;
+        state.currentAnalysis.skillCategories.forEach(c => { c.included = Boolean(c.recommendedByEngine); });
+        state.currentAnalysis.experiences.forEach(e => { e.included = Boolean(e.recommendedByEngine); });
+        state.currentAnalysis.projects.forEach(p => { p.included = Boolean(p.recommendedByEngine); });
+        renderRecommendationPanels();
+        if (state.currentCV) {
+            syncSelectionsIntoActiveCV();
+            showToast('CV y probabilidad actualizados con los elementos recomendados.', 'info');
+        } else {
+            showToast('Elementos recomendados marcados. Ahora presiona "2. Generar Currículum y Calcular %".', 'info');
+        }
+    });
+
+    document.getElementById('btn-clear-selections')?.addEventListener('click', () => {
+        if (!state.currentAnalysis) return;
+        state.currentAnalysis.skillCategories.forEach(c => { c.included = false; });
+        state.currentAnalysis.experiences.forEach(e => { e.included = false; });
+        state.currentAnalysis.projects.forEach(p => { p.included = false; });
+        renderRecommendationPanels();
+        if (state.currentCV) {
+            syncSelectionsIntoActiveCV();
+        }
+        showToast('Todas las casillas desmarcadas.', 'info');
+    });
+
+    document.getElementById('btn-exit-edit-mode')?.addEventListener('click', () => {
+        resetGeneratorForm();
+        showToast('Listo para crear una nueva postulación.', 'info');
+    });
+
+    // Asistente de Ortografía y Gramática (Inline sobre el documento CV)
+    document.getElementById('btn-check-grammar')?.addEventListener('click', () => handleRunGrammarCheck(true));
+    document.getElementById('btn-recheck-grammar')?.addEventListener('click', () => handleRunGrammarCheck(true));
+    document.getElementById('btn-close-grammar')?.addEventListener('click', () => {
+        state.grammarHighlightEnabled = false;
+        state.activeGrammarIssueId = null;
+        document.getElementById('grammar-assistant-panel').classList.add('hidden');
+        hideGrammarPopover();
+        renderCurrentCV();
+    });
+    document.getElementById('btn-fix-all-grammar')?.addEventListener('click', handleFixAllGrammar);
+    document.getElementById('btn-polish-grammar-ai')?.addEventListener('click', handlePolishGrammarAI);
+    document.getElementById('btn-grammar-prev')?.addEventListener('click', () => navigateGrammarIssue(-1));
+    document.getElementById('btn-grammar-next')?.addEventListener('click', () => navigateGrammarIssue(1));
+    document.getElementById('pop-btn-close')?.addEventListener('click', () => {
+        state.activeGrammarIssueId = null;
+        hideGrammarPopover();
+        renderCurrentCV();
+    });
+    document.getElementById('pop-btn-apply')?.addEventListener('click', handleApplyActivePopoverIssue);
+    document.getElementById('pop-btn-ignore')?.addEventListener('click', handleIgnoreActivePopoverIssue);
+
+    // Live quick edits on current CV headline/summary (recalculates real interview score)
+    document.getElementById('edit-cv-headline')?.addEventListener('input', (e) => {
+        if (!state.currentCV) return;
+        state.currentCV.headline = e.target.value;
+        renderCurrentCV();
+        reEvaluateActiveCV();
+    });
+    document.getElementById('edit-cv-summary')?.addEventListener('input', (e) => {
+        if (!state.currentCV) return;
+        state.currentCV.summary = e.target.value;
+        renderCurrentCV();
+        reEvaluateActiveCV();
+    });
+
+    // Export & Save
+    document.getElementById('btn-save-application')?.addEventListener('click', () => handleSaveApplication(false));
+    document.getElementById('btn-save-as-new-version')?.addEventListener('click', () => handleSaveApplication(true));
+    document.getElementById('btn-export-pdf')?.addEventListener('click', () => {
+        if (!state.currentCV) return;
+        exportATSPdf(state.currentCV);
+        showToast('PDF ATS descargado limpio (CV_Tiare_Perez_Concha.pdf).', 'success');
+    });
+    document.getElementById('btn-export-word')?.addEventListener('click', () => {
+        if (!state.currentCV) return;
+        exportATSWordDoc(state.currentCV);
+        showToast('Archivo Word (.doc) ATS descargado.', 'success');
+    });
+    document.getElementById('btn-copy-txt')?.addEventListener('click', async () => {
+        if (!state.currentCV) return;
+        const txt = renderATSCVPlainText(state.currentCV);
+        await navigator.clipboard.writeText(txt);
+        showToast('Texto plano ATS copiado al portapapeles.', 'success');
+    });
+    document.getElementById('btn-download-txt')?.addEventListener('click', () => {
+        if (!state.currentCV) return;
+        exportATSTxt(state.currentCV);
+        showToast('Archivo .TXT ATS descargado.', 'success');
+    });
+
+    // History filters & actions
+    document.getElementById('history-search')?.addEventListener('input', renderHistory);
+    document.getElementById('history-status-filter')?.addEventListener('change', renderHistory);
+    document.getElementById('btn-export-csv')?.addEventListener('click', exportHistoryCSV);
+    document.getElementById('btn-new-application')?.addEventListener('click', () => {
+        resetGeneratorForm();
+        switchTab('generator');
+    });
+
+    // Profile Editor + Asistente IA de Onboarding
+    document.getElementById('btn-save-profile')?.addEventListener('click', handleSaveProfile);
+    document.getElementById('btn-save-profile-bottom')?.addEventListener('click', handleSaveProfile);
+    document.getElementById('btn-ai-fill-profile')?.addEventListener('click', handleAIFillProfile);
+    document.getElementById('prof-json-editor')?.addEventListener('input', () => {
+        jsonManuallyEdited = true;
+    });
+    document.getElementById('prof-hero-bio')?.addEventListener('input', (e) => {
+        state.profile.portfolioHeroBio = e.target.value;
+        jsonManuallyEdited = false;
+        syncJsonEditorFromState();
+    });
+    document.getElementById('btn-reset-profile')?.addEventListener('click', async () => {
+        if (!confirm('¿Vaciar la plantilla del perfil maestro? (Tu portfolio omitirá secciones vacías al publicar).')) return;
+        state.profile = structuredClone(DEFAULT_PROFILE_DATA);
+        await storageService.saveProfile(state.profile);
+        hydrateProfileForm();
+        resetGeneratorUIState();
+        showToast('Plantilla de perfil vaciada.', 'info');
+    });
+
+    // Settings: Authorized emails
+    document.getElementById('form-add-email')?.addEventListener('submit', handleAddAuthorizedEmail);
+
+    // Settings: AI config
+    document.getElementById('ai-provider')?.addEventListener('change', (e) => {
+        const modelInput = document.getElementById('ai-model');
+        if (e.target.value === 'gemini') modelInput.value = 'gemini-3.5-flash-lite';
+        if (e.target.value === 'openai') modelInput.value = 'gpt-4o-mini';
+        if (e.target.value === 'deepseek') modelInput.value = 'deepseek-chat';
+    });
+    document.getElementById('btn-toggle-apikey')?.addEventListener('click', () => {
+        const input = document.getElementById('ai-apikey');
+        input.type = input.type === 'password' ? 'text' : 'password';
+    });
+    document.getElementById('form-ai-settings')?.addEventListener('submit', handleSaveAISettings);
+    document.getElementById('btn-test-ai')?.addEventListener('click', handleTestAIConnection);
+
+    // Modal close
+    document.getElementById('btn-close-modal')?.addEventListener('click', closeOfferModal);
+    document.getElementById('offer-detail-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'offer-detail-modal') closeOfferModal();
+    });
+}
+
+function switchTab(tabName) {
+    document.querySelectorAll('.intra-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
+    });
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+    });
+}
+
+function setPreviewMode(mode) {
+    state.previewMode = mode;
+    const formattedBtn = document.getElementById('btn-view-formatted');
+    const plainBtn = document.getElementById('btn-view-plaintext');
+    const formattedWrap = document.getElementById('cv-formatted-wrap');
+    const plainWrap = document.getElementById('cv-plaintext-wrap');
+
+    if (mode === 'formatted') {
+        formattedBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white transition-colors';
+        plainBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors';
+        formattedWrap.classList.remove('hidden');
+        plainWrap.classList.add('hidden');
+    } else {
+        plainBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white transition-colors';
+        formattedBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors';
+        formattedWrap.classList.add('hidden');
+        plainWrap.classList.remove('hidden');
+    }
+}
+
+// ==================== FLUJO DE 3 PASOS: ANALIZAR -> DECIDIR -> GENERAR Y EVALUAR ====================
+
+/**
+ * Estado limpio inicial (sin oferta -> sin CV por defecto y sin porcentaje inventado).
+ */
+function updateEditingModeBanner(app = null) {
+    const banner = document.getElementById('editing-mode-banner');
+    const label = document.getElementById('editing-mode-label');
+    const saveBtn = document.getElementById('btn-save-application');
+    const saveNewBtn = document.getElementById('btn-save-as-new-version');
+    if (app) {
+        banner?.classList.remove('hidden');
+        if (label) {
+            const verTag = app.versionNumber ? ` (CV v${app.versionNumber})` : ' (CV v1)';
+            label.textContent = `Editando postulación guardada: ${app.jobTitle || 'Sin cargo'} — ${app.company || 'Sin empresa'}${verTag}`;
+        }
+        if (saveBtn) {
+            saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Actualizar en Historial';
+        }
+        saveNewBtn?.classList.remove('hidden');
+    } else {
+        banner?.classList.add('hidden');
+        if (saveBtn) {
+            saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar en Historial';
+        }
+        saveNewBtn?.classList.add('hidden');
+    }
+}
+
+/**
+ * Sincroniza en vivo los checks de Habilidades Técnicas, Experiencias y Proyectos
+ * con el CV ya generado (preservando titular, resumen y ediciones manuales/IA)
+ * y recalcula la probabilidad de entrevista (0-100%).
+ */
+function syncSelectionsIntoActiveCV() {
+    if (!state.currentCV || !state.currentAnalysis) return;
+
+    const existingExpMap = new Map((state.currentCV.experiences || []).map(e => [e.id, e]));
+    const existingProjMap = new Map((state.currentCV.projects || []).map(p => [p.id, p]));
+    const extraCat = (state.currentCV.skillCategories || []).find(c => c.id === 'extra_confirmed');
+
+    const syncedSkills = state.currentAnalysis.skillCategories.map(c => ({ ...c }));
+    if (extraCat && extraCat.skills?.length) {
+        syncedSkills.unshift(extraCat);
+    }
+
+    state.currentCV.skillCategories = syncedSkills;
+    state.currentCV.experiences = state.currentAnalysis.experiences.map(e => {
+        const prev = existingExpMap.get(e.id);
+        return prev ? { ...prev, included: e.included } : { ...e, bullets: [...e.bullets] };
+    });
+    state.currentCV.projects = state.currentAnalysis.projects.map(p => {
+        const prev = existingProjMap.get(p.id);
+        return prev ? { ...prev, included: p.included } : { ...p };
+    });
+
+    state.currentCV.meta = {
+        ...(state.currentCV.meta || {}),
+        company: document.getElementById('offer-company').value.trim() || state.currentCV.meta?.company || '',
+        jobTitle: document.getElementById('offer-title').value.trim() || state.currentCV.meta?.jobTitle || '',
+        offerUrl: document.getElementById('offer-url').value.trim()
+    };
+
+    hideGrammarPopover();
+    renderCurrentCV();
+    reEvaluateActiveCV();
+}
+
+function resetGeneratorUIState() {
+    state.currentAnalysis = null;
+    state.currentCV = null;
+    state.currentDiagnostics = null;
+    state.grammarIssues = [];
+    state.grammarHighlightEnabled = false;
+    state.activeGrammarIssueId = null;
+
+    updateEditingModeBanner(null);
+    document.getElementById('empty-generator-state')?.classList.remove('hidden');
+    document.getElementById('quick-edit-drawer')?.classList.add('hidden');
+    document.getElementById('generated-cv-stage')?.classList.add('hidden');
+    document.getElementById('grammar-assistant-panel')?.classList.add('hidden');
+
+    renderDiagnosticsPending('Pendiente: analiza una oferta y genera tu CV.');
+}
+
+function renderDiagnosticsPending(subtitle) {
+    document.getElementById('score-ring').style.background = 'conic-gradient(#64748b 0% 0%, #33415533 0% 100%)';
+    const scoreVal = document.getElementById('score-value');
+    scoreVal.textContent = '—';
+    scoreVal.className = 'text-xl font-extrabold font-heading text-slate-400';
+    document.getElementById('diag-track-badge').textContent = subtitle;
+    document.getElementById('diag-pending-notice')?.classList.remove('hidden');
+    document.getElementById('diag-results-body')?.classList.add('hidden');
+}
+
+/**
+ * PASO 1: Analiza la oferta laboral y muestra las 3 secciones de recomendaciones
+ * (Habilidades Técnicas, Experiencias y Proyectos) SIN CHECK por defecto.
+ */
+function handleAnalyzeOffer() {
+    const offerInput = {
+        company: document.getElementById('offer-company').value.trim(),
+        jobTitle: document.getElementById('offer-title').value.trim(),
+        offerUrl: document.getElementById('offer-url').value.trim(),
+        offerText: document.getElementById('offer-text').value.trim()
+    };
+
+    if (!offerInput.offerText && !offerInput.jobTitle) {
+        showToast('Pega primero el texto de la oferta laboral (o el cargo) para analizarla.', 'warning');
+        return;
+    }
+
+    try {
+        const compactMode = document.getElementById('opt-compact').checked;
+        state.currentAnalysis = analyzeOfferForRecommendations(state.profile, offerInput, { compactMode });
+        state.currentCV = null;
+        state.currentDiagnostics = null;
+        state.extraConfirmedSkills = [];
+        state.grammarIssues = [];
+
+        // Mostrar Paso 2 (Recomendaciones SIN check) y mantener oculto el CV hasta que presione "2. Generar Currículum"
+        document.getElementById('empty-generator-state')?.classList.add('hidden');
+        document.getElementById('quick-edit-drawer')?.classList.remove('hidden');
+        document.getElementById('generated-cv-stage')?.classList.add('hidden');
+        document.getElementById('grammar-assistant-panel')?.classList.add('hidden');
+
+        const subtitleEl = document.getElementById('rec-offer-subtitle');
+        if (subtitleEl) {
+            const kwCount = state.currentAnalysis.detectedInOffer.length;
+            subtitleEl.textContent = `Enfoque detectado: ${state.currentAnalysis.trackLabel} (${kwCount} requisito/s detectado/s). Marca libremente qué Habilidades, Experiencias y Proyectos incluir antes de generar.`;
+        }
+
+        renderDiagnosticsPending(`Oferta analizada (${state.currentAnalysis.trackLabel}). Marca tus opciones y presiona "2. Generar Currículum".`);
+        renderRecommendationPanels();
+
+        showToast('Oferta analizada. Revisa las recomendaciones (sin check), decide qué incluir y presiona "2. Generar Currículum".', 'info');
+    } catch (err) {
+        showToast(err.message, 'warning');
+    }
+}
+
+/**
+ * PASO 2: Construye el CV con las casillas que Tiare eligió y calcula
+ * la probabilidad REAL (0-100%) de llamado a entrevista sobre ese CV generado.
+ */
+function handleBuildAndEvaluateCV(notify = true) {
+    if (!state.currentAnalysis) {
+        showToast('Primero analiza una oferta laboral en el Paso 1.', 'warning');
+        return;
+    }
+
+    const totalChecked =
+        state.currentAnalysis.skillCategories.filter(c => c.included).length +
+        state.currentAnalysis.experiences.filter(e => e.included).length +
+        state.currentAnalysis.projects.filter(p => p.included).length;
+
+    if (totalChecked === 0) {
+        showToast('Marca al menos una Habilidad Técnica, Experiencia o Proyecto antes de generar el currículum.', 'warning');
+        return;
+    }
+
+    const { cvModel, diagnostics } = buildAndEvaluateCVFromAnalysis(
+        state.profile,
+        state.currentAnalysis,
+        state.extraConfirmedSkills
+    );
+
+    state.currentCV = cvModel;
+    state.currentDiagnostics = diagnostics;
+
+    document.getElementById('generated-cv-stage')?.classList.remove('hidden');
+    document.getElementById('edit-cv-headline').value = cvModel.headline;
+    document.getElementById('edit-cv-summary').value = cvModel.summary;
+
+    renderCurrentCV();
+    renderDiagnostics();
+
+    if (notify) {
+        showToast(`Currículum generado — Probabilidad estimada de entrevista: ${diagnostics.overallScore}%`, 'success');
+        handleRunGrammarCheck(false);
+        document.getElementById('generated-cv-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+/**
+ * Recalcula la probabilidad de entrevista (0-100%) sobre el CV actualmente generado
+ * cuando se edita el texto, se pule ortografía o se refina con IA.
+ */
+function reEvaluateActiveCV() {
+    if (!state.currentCV || !state.currentAnalysis) return;
+    state.currentDiagnostics = evaluateGeneratedCV(state.currentCV, state.currentAnalysis);
+    renderDiagnostics();
+}
+
+// ==================== ASISTENTE DE ORTOGRAFÍA Y GRAMÁTICA (INLINE SOBRE CV) ====================
+
+async function handleRunGrammarCheck(openPanel = true) {
+    if (!state.currentCV) return;
+
+    const panel = document.getElementById('grammar-assistant-panel');
+    const statusText = document.getElementById('grammar-status-text');
+    const counterPill = document.getElementById('grammar-counter-pill');
+    const badge = document.getElementById('grammar-issue-badge');
+    const fixAllBtn = document.getElementById('btn-fix-all-grammar');
+    const navControls = document.getElementById('grammar-nav-controls');
+
+    if (openPanel) {
+        state.grammarHighlightEnabled = true;
+        setPreviewMode('formatted');
+        panel.classList.remove('hidden');
+        statusText.textContent = 'Analizando tildes, puntuación y gramática sobre el documento...';
+    }
+
+    try {
+        const result = await reviewCVGrammar(state.currentCV);
+        state.grammarIssues = result.issues;
+
+        const count = result.issues.length;
+        if (count > 0) {
+            badge.textContent = String(count);
+            badge.classList.remove('hidden');
+            fixAllBtn.classList.remove('hidden');
+            navControls.classList.remove('hidden');
+            counterPill.textContent = `${count} observación${count === 1 ? '' : 'es'}`;
+            counterPill.parentElement.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-extrabold';
+            statusText.textContent = 'Haz clic en cualquier palabra resaltada en tu CV para Cambiar u Omitir.';
+        } else {
+            badge.classList.add('hidden');
+            fixAllBtn.classList.add('hidden');
+            navControls.classList.add('hidden');
+            state.activeGrammarIssueId = null;
+            hideGrammarPopover();
+            counterPill.textContent = '0 errores · Impecable';
+            counterPill.parentElement.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold';
+            statusText.textContent = `Sin faltas de tildes ni puntuación (${result.usedLanguageTool ? 'LanguageTool ES + Reglas' : 'Reglas ES'}).`;
+        }
+
+        if (state.grammarHighlightEnabled) {
+            renderCurrentCV();
+            if (count > 0 && openPanel) {
+                focusGrammarIssueByIndex(0);
+            }
+        }
+    } catch (err) {
+        console.error(err);
+        if (openPanel) {
+            statusText.textContent = 'No se pudo completar la revisión ortográfica.';
+            showToast(`Error en revisión ortográfica: ${err.message}`, 'error');
+        }
+    }
+}
+
+function hideGrammarPopover() {
+    document.getElementById('grammar-inline-popover')?.classList.add('hidden');
+}
+
+function focusGrammarIssueByIndex(index) {
+    const issues = state.grammarIssues || [];
+    if (!issues.length) {
+        hideGrammarPopover();
+        return;
+    }
+    const safeIdx = ((index % issues.length) + issues.length) % issues.length;
+    const issue = issues[safeIdx];
+    state.activeGrammarIssueId = issue.id;
+
+    const posEl = document.getElementById('grammar-nav-pos');
+    if (posEl) posEl.textContent = `${safeIdx + 1} / ${issues.length}`;
+
+    renderCurrentCV();
+
+    const markEl = document.querySelector(`#cv-preview-container mark[data-issue-id="${CSS.escape(issue.id)}"]`);
+    if (markEl) {
+        markEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showGrammarPopoverForMark(issue, markEl);
+    }
+}
+
+function navigateGrammarIssue(delta) {
+    const issues = state.grammarIssues || [];
+    if (!issues.length) return;
+    const currentIdx = issues.findIndex(i => i.id === state.activeGrammarIssueId);
+    const nextIdx = currentIdx < 0 ? 0 : currentIdx + delta;
+    focusGrammarIssueByIndex(nextIdx);
+}
+
+function showGrammarPopoverForMark(issue, markEl) {
+    const popover = document.getElementById('grammar-inline-popover');
+    const wrapper = document.getElementById('cv-formatted-wrap');
+    if (!popover || !wrapper || !markEl) return;
+
+    document.getElementById('pop-section').textContent = issue.sectionLabel || 'CV';
+    document.getElementById('pop-category').textContent = issue.category || 'Ortografía';
+    document.getElementById('pop-original').textContent = issue.original;
+    document.getElementById('pop-suggestion').textContent = issue.suggestion;
+    document.getElementById('pop-message').textContent = issue.message || 'Sugerencia ortográfica o de puntuación.';
+
+    popover.classList.remove('hidden');
+
+    // Posicionar limpiamente debajo de la palabra resaltada dentro del contenedor del CV
+    const wrapRect = wrapper.getBoundingClientRect();
+    const markRect = markEl.getBoundingClientRect();
+    const popWidth = popover.offsetWidth || 320;
+
+    let left = markRect.left - wrapRect.left + wrapper.scrollLeft;
+    const maxLeft = Math.max(12, wrapper.clientWidth - popWidth - 16);
+    left = Math.max(12, Math.min(left, maxLeft));
+
+    let top = markRect.bottom - wrapRect.top + 8;
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+}
+
+function handleApplyActivePopoverIssue() {
+    const issue = state.grammarIssues.find(i => i.id === state.activeGrammarIssueId);
+    if (!issue || !state.currentCV) return;
+    state.currentCV = applyGrammarIssue(state.currentCV, issue);
+    document.getElementById('edit-cv-headline').value = state.currentCV.headline;
+    document.getElementById('edit-cv-summary').value = state.currentCV.summary;
+    state.activeGrammarIssueId = null;
+    hideGrammarPopover();
+    renderCurrentCV();
+    reEvaluateActiveCV();
+    showToast(`Cambiado: "${issue.original}" → "${issue.suggestion}".`, 'success');
+    handleRunGrammarCheck(true);
+}
+
+function handleIgnoreActivePopoverIssue() {
+    const issue = state.grammarIssues.find(i => i.id === state.activeGrammarIssueId);
+    if (!issue) return;
+    addIgnoredGrammarWord(issue.original);
+    const ignoredLower = String(issue.original || '').trim().toLowerCase();
+    state.grammarIssues = state.grammarIssues.filter(
+        i => String(i.original || '').trim().toLowerCase() !== ignoredLower
+    );
+    state.activeGrammarIssueId = null;
+    hideGrammarPopover();
+
+    const count = state.grammarIssues.length;
+    const badge = document.getElementById('grammar-issue-badge');
+    const counterPill = document.getElementById('grammar-counter-pill');
+    const fixAllBtn = document.getElementById('btn-fix-all-grammar');
+    const navControls = document.getElementById('grammar-nav-controls');
+
+    if (count > 0) {
+        badge.textContent = String(count);
+        counterPill.textContent = `${count} observación${count === 1 ? '' : 'es'}`;
+        renderCurrentCV();
+        focusGrammarIssueByIndex(0);
+    } else {
+        badge.classList.add('hidden');
+        fixAllBtn.classList.add('hidden');
+        navControls.classList.add('hidden');
+        counterPill.textContent = '0 errores · Impecable';
+        counterPill.parentElement.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold';
+        renderCurrentCV();
+    }
+    showToast(`"${issue.original}" omitida y guardada en tu diccionario personal.`, 'info');
+}
+
+function handleFixAllGrammar() {
+    if (!state.currentCV || !state.grammarIssues.length) return;
+    const total = state.grammarIssues.length;
+    state.currentCV = applyAllGrammarIssues(state.currentCV, state.grammarIssues);
+    document.getElementById('edit-cv-headline').value = state.currentCV.headline;
+    document.getElementById('edit-cv-summary').value = state.currentCV.summary;
+    state.activeGrammarIssueId = null;
+    hideGrammarPopover();
+    renderCurrentCV();
+    reEvaluateActiveCV();
+    showToast(`Se aplicaron ${total} corrección(es) de ortografía y puntuación.`, 'success');
+    handleRunGrammarCheck(true);
+}
+
+async function handlePolishGrammarAI() {
+    if (!state.currentCV) return;
+    if (!state.aiSettings.apiKey) {
+        showToast('Configura tu API Key en "Acceso e IA" para pulir estilo con IA (el corrector resaltado ya funciona gratis).', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('btn-polish-grammar-ai');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Puliendo...';
+
+    try {
+        const res = await polishGrammarWithAI(state.currentCV, state.aiSettings);
+        state.currentCV = res.cvModel;
+        if (res.resolvedModel && res.resolvedModel !== state.aiSettings.model) {
+            state.aiSettings.model = res.resolvedModel;
+            document.getElementById('ai-model').value = res.resolvedModel;
+            storageService.saveAISettings(state.aiSettings).catch(() => {});
+        }
+        document.getElementById('edit-cv-headline').value = state.currentCV.headline;
+        document.getElementById('edit-cv-summary').value = state.currentCV.summary;
+        hideGrammarPopover();
+        renderCurrentCV();
+        reEvaluateActiveCV();
+        const summaryNote = res.correctionsSummary?.length
+            ? ` (${res.correctionsSummary.slice(0, 2).join('; ')})`
+            : '';
+        showToast(`Ortografía y estilo pulidos con IA (${res.resolvedModel})${summaryNote}.`, 'success');
+        await handleRunGrammarCheck(true);
+    } catch (err) {
+        console.error(err);
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+function renderCurrentCV() {
+    if (!state.currentCV) return;
+    const issuesToMark = state.grammarHighlightEnabled ? state.grammarIssues : [];
+    const previewEl = document.getElementById('cv-preview-container');
+    previewEl.innerHTML = renderATSCVHtml(state.currentCV, issuesToMark, state.activeGrammarIssueId);
+    document.getElementById('cv-plaintext-preview').textContent = renderATSCVPlainText(state.currentCV);
+
+    // Conectar clics en palabras resaltadas directamente en el documento CV
+    if (state.grammarHighlightEnabled && issuesToMark.length > 0) {
+        previewEl.querySelectorAll('mark.ats-grammar-mark[data-issue-id]').forEach(markEl => {
+            markEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = markEl.getAttribute('data-issue-id');
+                const idx = state.grammarIssues.findIndex(i => i.id === id);
+                if (idx >= 0) {
+                    focusGrammarIssueByIndex(idx);
+                }
+            });
+        });
+    }
+
+    const aiBadge = document.getElementById('ai-refined-badge');
+    aiBadge.classList.toggle('hidden', !state.currentCV.meta?.refinedByAI);
+}
+
+function renderDiagnostics() {
+    const d = state.currentDiagnostics;
+    if (!d) {
+        renderDiagnosticsPending('Pendiente: analiza una oferta y genera tu CV.');
+        return;
+    }
+
+    document.getElementById('diag-pending-notice')?.classList.add('hidden');
+    document.getElementById('diag-results-body')?.classList.remove('hidden');
+
+    const scoreColor = d.overallScore >= 80 ? '#10b981' : d.overallScore >= 55 ? '#f59e0b' : '#ef4444';
+    const textClass = d.overallScore >= 80 ? 'text-emerald-500' : d.overallScore >= 55 ? 'text-amber-500' : 'text-rose-500';
+    const verdictStyle = d.verdictLevel === 'high'
+        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+        : d.verdictLevel === 'medium'
+            ? 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-300'
+            : 'bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-300';
+
+    document.getElementById('score-ring').style.background = `conic-gradient(${scoreColor} 0% ${d.overallScore}%, #33415544 ${d.overallScore}% 100%)`;
+    const scoreVal = document.getElementById('score-value');
+    scoreVal.textContent = `${d.overallScore}%`;
+    scoreVal.className = `text-xl font-extrabold font-heading ${textClass}`;
+
+    document.getElementById('diag-track-badge').textContent = `Evaluado sobre el CV generado · ${d.trackLabel}`;
+
+    const verdictBox = document.getElementById('diag-verdict-box');
+    verdictBox.className = `p-3.5 rounded-2xl border text-xs sm:text-sm font-bold leading-snug ${verdictStyle}`;
+    verdictBox.innerHTML = `<i class="fa-solid ${d.verdictLevel === 'high' ? 'fa-circle-check' : d.verdictLevel === 'medium' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'} mr-1.5"></i>${escapeHtml(d.interviewVerdict)}`;
+
+    document.getElementById('diag-formula-text').textContent = d.formulaExplanation || '';
+
+    document.getElementById('sub-kw').textContent = `${d.keywordCoverage}%`;
+    document.getElementById('sub-parse').textContent = `${d.parseabilityScore}%`;
+    document.getElementById('sub-align').textContent = `${d.alignmentScore}%`;
+
+    document.getElementById('matched-kw-count').textContent = d.matchedKeywords.length;
+    document.getElementById('missing-kw-count').textContent = d.missingKeywords.length;
+
+    const matchedContainer = document.getElementById('matched-kw-list');
+    matchedContainer.innerHTML = d.matchedKeywords.length
+        ? d.matchedKeywords
+            .map(k => `<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold">${escapeHtml(k.name)}</span>`)
+            .join('')
+        : '<span class="text-slate-400">Ningún requisito de la oferta aparece aún en este CV generado.</span>';
+
+    const missingContainer = document.getElementById('missing-kw-list');
+    missingContainer.innerHTML = d.missingKeywords.length
+        ? d.missingKeywords
+            .map(k => `
+                <button type="button" data-add-skill="${escapeHtml(k.name)}" class="px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold transition-colors">
+                    + ${escapeHtml(k.name)}
+                </button>
+            `)
+            .join('')
+        : '<span class="text-emerald-500 font-semibold">¡Excelente! Este CV generado cubre todos los requisitos detectados en la oferta.</span>';
+
+    missingContainer.querySelectorAll('[data-add-skill]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const skill = btn.getAttribute('data-add-skill');
+            if (!state.extraConfirmedSkills.includes(skill)) {
+                state.extraConfirmedSkills.push(skill);
+                handleBuildAndEvaluateCV(false);
+                showToast(`"${skill}" sumada al CV y probabilidad recalculada (${state.currentDiagnostics?.overallScore}%).`, 'info');
+            }
+        });
+    });
+
+    const checklistEl = document.getElementById('ats-checklist');
+    checklistEl.innerHTML = d.checks
+        .map(ch => `
+            <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                <i class="fa-solid ${ch.passed ? 'fa-circle-check text-emerald-500' : 'fa-circle-exclamation text-amber-500'} mt-0.5"></i>
+                <div>
+                    <p class="font-bold text-slate-800 dark:text-slate-200">${escapeHtml(ch.label)}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(ch.detail)}</p>
+                </div>
+            </li>
+        `)
+        .join('');
+}
+
+function getRecommendationBadgeStyle(level) {
+    if (level === 'high') {
+        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+    }
+    if (level === 'medium') {
+        return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30';
+    }
+    return 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30';
+}
+
+function renderRecommendationPanels() {
+    const analysis = state.currentAnalysis;
+    if (!analysis) return;
+
+    const activeSkillCount = analysis.skillCategories.filter(c => c.included).length;
+    const activeExpCount = analysis.experiences.filter(e => e.included).length;
+    const activeProjCount = analysis.projects.filter(p => p.included).length;
+
+    const skillSumEl = document.getElementById('rec-skills-summary');
+    const expSumEl = document.getElementById('rec-exp-summary');
+    const projSumEl = document.getElementById('rec-proj-summary');
+    if (skillSumEl) skillSumEl.textContent = `${activeSkillCount}/${analysis.skillCategories.length} bloques`;
+    if (expSumEl) expSumEl.textContent = `${activeExpCount}/${analysis.experiences.length} incluidas`;
+    if (projSumEl) projSumEl.textContent = `${activeProjCount}/${analysis.projects.length} incluidos`;
+
+    // 1. HABILIDADES TÉCNICAS
+    const skillsList = document.getElementById('toggle-skills-list');
+    skillsList.innerHTML = analysis.skillCategories
+        .map(cat => {
+            const badgeStyle = getRecommendationBadgeStyle(cat.recommendationLevel);
+            const cardBorder = cat.included
+                ? 'border-emerald-500/50 bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08]'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30';
+            return `
+                <label class="block p-3.5 rounded-2xl border-2 ${cardBorder} cursor-pointer transition-all hover:border-emerald-500/60 space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <input type="checkbox" data-skill-toggle="${escapeHtml(cat.id)}" ${cat.included ? 'checked' : ''} class="mt-1 rounded text-emerald-600 flex-shrink-0 w-4 h-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">${escapeHtml(cat.label)}</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeStyle} whitespace-nowrap">${escapeHtml(cat.recommendationBadge)}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">${escapeHtml(cat.skills.join(', '))}</p>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-6">
+                        <strong class="text-slate-800 dark:text-slate-100">Por qué:</strong> ${escapeHtml(cat.recommendationReason)}
+                    </p>
+                </label>
+            `;
+        })
+        .join('');
+
+    skillsList.querySelectorAll('[data-skill-toggle]').forEach(cb => {
+        cb.addEventListener('change', () => {
+            const id = cb.getAttribute('data-skill-toggle');
+            const target = analysis.skillCategories.find(c => c.id === id);
+            if (target) {
+                target.included = cb.checked;
+                renderRecommendationPanels();
+                if (state.currentCV) syncSelectionsIntoActiveCV();
+            }
+        });
+    });
+
+    // 2. EXPERIENCIAS
+    const expList = document.getElementById('toggle-experiences-list');
+    expList.innerHTML = analysis.experiences
+        .map(exp => {
+            const badgeStyle = getRecommendationBadgeStyle(exp.recommendationLevel);
+            const cardBorder = exp.included
+                ? 'border-blue-500/50 bg-blue-500/[0.06] dark:bg-blue-500/[0.08]'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30';
+            return `
+                <label class="block p-3.5 rounded-2xl border-2 ${cardBorder} cursor-pointer transition-all hover:border-blue-500/60 space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <input type="checkbox" data-exp-toggle="${escapeHtml(exp.id)}" ${exp.included ? 'checked' : ''} class="mt-1 rounded text-blue-600 flex-shrink-0 w-4 h-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">${escapeHtml(exp.company)}</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeStyle} whitespace-nowrap">${escapeHtml(exp.recommendationBadge)}</span>
+                            </div>
+                            <p class="text-xs text-blue-600 dark:text-blue-400 font-semibold mt-0.5">${escapeHtml(exp.role)} • ${escapeHtml(exp.period)}</p>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-6">
+                        <strong class="text-slate-800 dark:text-slate-100">Por qué:</strong> ${escapeHtml(exp.recommendationReason)}
+                    </p>
+                </label>
+            `;
+        })
+        .join('');
+
+    expList.querySelectorAll('[data-exp-toggle]').forEach(cb => {
+        cb.addEventListener('change', () => {
+            const id = cb.getAttribute('data-exp-toggle');
+            const target = analysis.experiences.find(e => e.id === id);
+            if (target) {
+                target.included = cb.checked;
+                renderRecommendationPanels();
+                if (state.currentCV) syncSelectionsIntoActiveCV();
+            }
+        });
+    });
+
+    // 3. PROYECTOS
+    const projList = document.getElementById('toggle-projects-list');
+    projList.innerHTML = analysis.projects
+        .map(proj => {
+            const badgeStyle = getRecommendationBadgeStyle(proj.recommendationLevel);
+            const cardBorder = proj.included
+                ? 'border-indigo-500/50 bg-indigo-500/[0.06] dark:bg-indigo-500/[0.08]'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30';
+            return `
+                <label class="block p-3.5 rounded-2xl border-2 ${cardBorder} cursor-pointer transition-all hover:border-indigo-500/60 space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <input type="checkbox" data-proj-toggle="${escapeHtml(proj.id)}" ${proj.included ? 'checked' : ''} class="mt-1 rounded text-indigo-600 flex-shrink-0 w-4 h-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">${escapeHtml(proj.name)}</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeStyle} whitespace-nowrap">${escapeHtml(proj.recommendationBadge)}</span>
+                            </div>
+                            ${proj.matchedTerms?.length ? `<p class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">Coincide: ${escapeHtml(proj.matchedTerms.slice(0, 4).join(', '))}</p>` : ''}
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-6">
+                        <strong class="text-slate-800 dark:text-slate-100">Por qué:</strong> ${escapeHtml(proj.recommendationReason)}
+                    </p>
+                </label>
+            `;
+        })
+        .join('');
+
+    projList.querySelectorAll('[data-proj-toggle]').forEach(cb => {
+        cb.addEventListener('change', () => {
+            const id = cb.getAttribute('data-proj-toggle');
+            const target = analysis.projects.find(p => p.id === id);
+            if (target) {
+                target.included = cb.checked;
+                renderRecommendationPanels();
+                if (state.currentCV) syncSelectionsIntoActiveCV();
+            }
+        });
+    });
+}
+
+async function handleRefineWithAI() {
+    const offerText = document.getElementById('offer-text').value.trim();
+    if (!offerText) {
+        showToast('Pega primero el texto de la oferta laboral para refinar con IA.', 'warning');
+        return;
+    }
+    if (!state.currentCV) {
+        showToast('Primero selecciona tus opciones y presiona "2. Generar Currículum y Calcular %".', 'warning');
+        return;
+    }
+    if (!state.aiSettings.apiKey) {
+        showToast('Configura tu API Key de Gemini/OpenAI/DeepSeek en la pestaña "Acceso e IA".', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const btn = document.getElementById('btn-refine-ai');
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Refinando con IA...';
+
+    try {
+        state.currentCV = await refineCVWithAI(state.currentCV, offerText, state.aiSettings);
+        const usedModel = state.currentCV.meta?.aiModel;
+        if (usedModel && usedModel !== state.aiSettings.model) {
+            state.aiSettings.model = usedModel;
+            document.getElementById('ai-model').value = usedModel;
+            storageService.saveAISettings(state.aiSettings).catch(() => {});
+        }
+        document.getElementById('edit-cv-headline').value = state.currentCV.headline;
+        document.getElementById('edit-cv-summary').value = state.currentCV.summary;
+        renderCurrentCV();
+        reEvaluateActiveCV();
+        showToast(`¡CV refinado con IA (${usedModel || state.aiSettings.provider})! Nueva probabilidad: ${state.currentDiagnostics?.overallScore}%`, 'success');
+        handleRunGrammarCheck(false);
+    } catch (err) {
+        console.error(err);
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    }
+}
+
+// ==================== APPLICATION HISTORY CRUD ====================
+
+async function handleSaveApplication(saveAsNewVersion = false) {
+    if (!state.currentCV) {
+        showToast('Primero genera tu currículum en el Paso 2 antes de guardar en el historial.', 'warning');
+        return;
+    }
+
+    const company = document.getElementById('offer-company').value.trim();
+    const jobTitle = document.getElementById('offer-title').value.trim();
+    const offerUrl = document.getElementById('offer-url').value.trim();
+    const offerText = document.getElementById('offer-text').value.trim();
+    const status = document.getElementById('offer-status').value;
+    const notes = document.getElementById('offer-notes').value.trim();
+    const existingId = document.getElementById('editing-app-id').value.trim();
+    const existingRecord = existingId ? state.applications.find(a => a.id === existingId) : null;
+
+    if (!company || !jobTitle) {
+        showToast('Completa al menos el nombre de la Empresa y el Cargo antes de guardar.', 'warning');
+        return;
+    }
+
+    // Generar y adjuntar el PDF vectorial exacto del CV para guardarlo en Firestore
+    let pdfPayload = null;
+    try {
+        pdfPayload = buildATSPdfPayload(state.currentCV);
+    } catch (pdfErr) {
+        console.warn('No se pudo serializar el PDF para Firestore:', pdfErr);
+    }
+
+    // Metadatos de versión cuando se elige "Guardar como Nuevo CV" (misma oferta, distinto CV)
+    let versionFields = {};
+    if (saveAsNewVersion && existingRecord) {
+        const rootOfferId = existingRecord.rootOfferId || existingRecord.id;
+        const related = state.applications.filter(a => a.id === rootOfferId || a.rootOfferId === rootOfferId);
+        const maxVer = related.reduce((mx, item) => Math.max(mx, Number(item.versionNumber) || 1), 1);
+        const nextVer = maxVer + 1;
+        const prevVer = Number(existingRecord.versionNumber) || 1;
+
+        versionFields = {
+            parentApplicationId: existingRecord.id,
+            rootOfferId,
+            versionNumber: nextVer,
+            isEditedVariant: true,
+            parentReferenceLabel: `Editado de CV v${prevVer} (${existingRecord.jobTitle} · ${formatDate(existingRecord.createdAt)})`
+        };
+    } else if (existingRecord) {
+        versionFields = {
+            parentApplicationId: existingRecord.parentApplicationId || null,
+            rootOfferId: existingRecord.rootOfferId || existingRecord.id,
+            versionNumber: Number(existingRecord.versionNumber) || 1,
+            isEditedVariant: Boolean(existingRecord.isEditedVariant),
+            parentReferenceLabel: existingRecord.parentReferenceLabel || ''
+        };
+    } else {
+        versionFields = {
+            versionNumber: 1,
+            isEditedVariant: false
+        };
+    }
+
+    const payload = {
+        id: saveAsNewVersion ? undefined : (existingId || undefined),
+        company,
+        jobTitle,
+        offerUrl,
+        offerText,
+        status,
+        notes,
+        atsScore: state.currentDiagnostics?.overallScore || 0,
+        trackLabel: state.currentDiagnostics?.trackLabel || '',
+        matchedKeywords: (state.currentDiagnostics?.matchedKeywords || []).map(k => k.name),
+        missingKeywords: (state.currentDiagnostics?.missingKeywords || []).map(k => k.name),
+        refinedByAI: Boolean(state.currentCV.meta?.refinedByAI),
+        cvSnapshot: structuredClone(state.currentCV),
+        ...versionFields,
+        ...(pdfPayload || {})
+    };
+
+    try {
+        const saved = await storageService.saveApplication(payload);
+        document.getElementById('editing-app-id').value = saved.id;
+        state.applications = await storageService.listApplications();
+        updateEditingModeBanner(saved);
+        renderHistory();
+        const pdfInfo = pdfPayload ? ` + PDF ATS (${pdfPayload.pdfSizeKb} KB)` : '';
+        if (saveAsNewVersion && existingRecord) {
+            showToast(`Nuevo CV v${saved.versionNumber}${pdfInfo} guardado vinculado a la misma oferta.`, 'success');
+        } else {
+            showToast(
+                existingId
+                    ? `Postulación${pdfInfo} actualizada en Firestore.`
+                    : `Postulación${pdfInfo} guardada en tu historial.`,
+                'success'
+            );
+        }
+    } catch (err) {
+        console.error(err);
+        showToast(`Error al guardar: ${err.message}`, 'error');
+    }
+}
+
+function resetGeneratorForm() {
+    document.getElementById('editing-app-id').value = '';
+    document.getElementById('offer-company').value = '';
+    document.getElementById('offer-title').value = '';
+    document.getElementById('offer-url').value = '';
+    document.getElementById('offer-text').value = '';
+    document.getElementById('offer-notes').value = '';
+    document.getElementById('offer-status').value = 'Postulada';
+    state.extraConfirmedSkills = [];
+    resetGeneratorUIState();
+}
+
+function renderHistory() {
+    const list = state.applications || [];
+    const total = list.length;
+    const activeCount = list.filter(a => ['Postulada', 'En revisión', 'Entrevista', 'Prueba técnica'].includes(a.status)).length;
+    const offersCount = list.filter(a => a.status === 'Oferta').length;
+    const avgScore = total
+        ? Math.round(list.reduce((acc, item) => acc + (Number(item.atsScore) || 0), 0) / total)
+        : 0;
+
+    document.getElementById('nav-history-count').textContent = total;
+    document.querySelectorAll('.mobile-history-count').forEach(el => (el.textContent = total));
+    document.getElementById('kpi-total').textContent = total;
+    document.getElementById('kpi-active').textContent = activeCount;
+    document.getElementById('kpi-avg-score').textContent = `${avgScore}%`;
+    document.getElementById('kpi-offers').textContent = offersCount;
+
+    const search = (document.getElementById('history-search')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('history-status-filter')?.value || 'ALL';
+
+    const filtered = list.filter(app => {
+        if (statusFilter !== 'ALL' && app.status !== statusFilter) return false;
+        if (!search) return true;
+        const hay = `${app.company} ${app.jobTitle} ${app.notes || ''} ${app.offerText || ''} ${(app.matchedKeywords || []).join(' ')}`.toLowerCase();
+        return hay.includes(search);
+    });
+
+    const container = document.getElementById('history-list');
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-3xl p-10 text-center space-y-2">
+                <i class="fa-solid fa-folder-open text-3xl text-slate-400"></i>
+                <p class="font-bold text-slate-700 dark:text-slate-300">No hay postulaciones registradas todavía</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Genera tu primer CV ATS adaptado a una oferta y haz clic en "Guardar en Historial".</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = filtered
+        .map(app => {
+            const badgeClass = STATUS_BADGE_MAP[app.status] || STATUS_BADGE_MAP['Postulada'];
+            const dateStr = formatDate(app.createdAt);
+            const scoreColor = (app.atsScore || 0) >= 80
+                ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                : (app.atsScore || 0) >= 60
+                    ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30'
+                    : 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30';
+
+            const hasStoredPdf = Boolean(app.pdfBase64);
+            const hasAnyPdf = hasStoredPdf || Boolean(app.cvSnapshot);
+            const versionNum = Number(app.versionNumber) || 1;
+            const rootId = app.rootOfferId || app.id;
+            const siblingsCount = list.filter(item => (item.rootOfferId || item.id) === rootId).length;
+            const showVersionTag = app.isEditedVariant || siblingsCount > 1;
+            const parentApp = app.parentApplicationId ? list.find(item => item.id === app.parentApplicationId) : null;
+
+            return `
+                <article class="bg-white dark:bg-slate-900 border-2 ${app.isEditedVariant ? 'border-cyan-500/40 dark:border-cyan-700/60' : 'border-slate-200 dark:border-slate-800'} rounded-3xl p-5 sm:p-6 shadow-sm hover:border-blue-500/50 transition-all space-y-4">
+                    ${app.isEditedVariant ? `
+                        <div class="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-xs sm:text-sm font-bold text-cyan-900 dark:text-cyan-200 flex flex-wrap items-center justify-between gap-2">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-code-branch text-cyan-600 dark:text-cyan-400"></i>
+                                Misma oferta (CV v${versionNum} · Editado) — ${escapeHtml(app.parentReferenceLabel || 'Versión derivada de historial anterior')}
+                            </span>
+                            ${parentApp ? `
+                                <button type="button" data-action="view-offer" data-id="${escapeHtml(parentApp.id)}" class="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-800 border border-cyan-500/30 text-cyan-800 dark:text-cyan-300 text-xs font-bold hover:bg-cyan-50 dark:hover:bg-slate-700">
+                                    Ver CV v${Number(parentApp.versionNumber) || 1} anterior
+                                </button>
+                            ` : ''}
+                        </div>
+                    ` : ''}
+                    <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+                        <div class="space-y-2.5 min-w-0 flex-1">
+                            <!-- Título y Etiquetas principales de colores -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading">${escapeHtml(app.jobTitle)}</h3>
+                                ${showVersionTag ? `
+                                    <span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border border-cyan-500/35">
+                                        <i class="fa-solid fa-code-branch mr-1"></i>CV v${versionNum}${app.isEditedVariant ? ' · Editado' : ' · Original'}
+                                    </span>
+                                ` : ''}
+                                <span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold border ${scoreColor}">
+                                    <i class="fa-solid fa-gauge-high mr-1"></i>ATS ${app.atsScore || 0}%
+                                </span>
+                                ${hasStoredPdf
+                                    ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-database mr-1"></i>PDF en BD (${app.pdfSizeKb || '?'} KB)</span>`
+                                    : (app.cvSnapshot ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-file-lines mr-1"></i>CV guardado</span>' : '')
+                                }
+                                ${app.refinedByAI ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">✨ Refinado con IA</span>' : ''}
+                            </div>
+
+                            <!-- Etiquetas de Empresa, Fecha, Enfoque y Link -->
+                            <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                <span class="px-3 py-1 rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-bold">
+                                    <i class="fa-solid fa-building mr-1.5"></i>${escapeHtml(app.company)}
+                                </span>
+                                <span class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-semibold">
+                                    <i class="fa-regular fa-calendar mr-1.5 text-sky-500"></i>${dateStr}
+                                </span>
+                                ${app.trackLabel ? `
+                                    <span class="px-3 py-1 rounded-xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 font-semibold">
+                                        <i class="fa-solid fa-compass mr-1.5"></i>${escapeHtml(app.trackLabel)}
+                                    </span>
+                                ` : ''}
+                                ${app.offerUrl ? `
+                                    <a href="${escapeHtml(app.offerUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-800 dark:text-cyan-300 border border-cyan-500/30 font-bold transition-colors">
+                                        <i class="fa-solid fa-link mr-1"></i>Ver oferta original ↗
+                                    </a>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Controles y Acciones -->
+                        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <select data-status-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-bold ${badgeClass} bg-transparent cursor-pointer">
+                                ${Object.keys(STATUS_BADGE_MAP).map(st => `<option value="${st}" ${app.status === st ? 'selected' : ''} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">${st}</option>`).join('')}
+                            </select>
+
+                            <button type="button" data-action="view-offer" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold">
+                                <i class="fa-solid fa-eye text-blue-500 mr-1.5"></i>Oferta
+                            </button>
+                            <button type="button" data-action="load-cv" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-bold" title="Volver al Generador CV ATS para editar oferta y opciones de Decide qué incluir">
+                                <i class="fa-solid fa-pen-to-square mr-1.5"></i>Editar
+                            </button>
+                            ${hasAnyPdf ? `
+                                <button type="button" data-action="view-pdf" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm" title="Abrir PDF guardado en nueva pestaña">
+                                    <i class="fa-solid fa-file-pdf mr-1.5"></i>Ver PDF
+                                </button>
+                                <button type="button" data-action="pdf-cv" data-id="${escapeHtml(app.id)}" class="px-3 py-2 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold" title="Descargar PDF guardado">
+                                    <i class="fa-solid fa-download"></i>
+                                </button>
+                            ` : ''}
+                            <button type="button" data-action="delete" data-id="${escapeHtml(app.id)}" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-bold" title="Eliminar">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    ${app.notes ? `
+                        <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/50 dark:border-amber-500/40 text-sm font-semibold text-amber-950 dark:text-amber-100 flex items-center gap-2.5">
+                            <i class="fa-solid fa-note-sticky text-amber-500 text-base flex-shrink-0"></i>
+                            <span>${escapeHtml(app.notes)}</span>
+                        </div>
+                    ` : ''}
+
+                    ${app.matchedKeywords?.length ? `
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            ${app.matchedKeywords.slice(0, 14).map((kw, idx) => `<span class="px-2.5 py-1 rounded-lg border text-xs font-bold ${getKeywordColor(idx)}">${escapeHtml(kw)}</span>`).join('')}
+                        </div>
+                    ` : ''}
+                </article>
+            `;
+        })
+        .join('');
+
+    // Wire events on history cards
+    container.querySelectorAll('[data-status-id]').forEach(sel => {
+        sel.addEventListener('change', async () => {
+            const id = sel.getAttribute('data-status-id');
+            try {
+                await storageService.updateApplicationFields(id, { status: sel.value });
+                const item = state.applications.find(a => a.id === id);
+                if (item) item.status = sel.value;
+                renderHistory();
+                showToast(`Estado actualizado a "${sel.value}".`, 'success');
+            } catch (err) {
+                showToast(`Error actualizando estado: ${err.message}`, 'error');
+            }
+        });
+    });
+
+    container.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const action = btn.getAttribute('data-action');
+            const id = btn.getAttribute('data-id');
+            const app = state.applications.find(a => a.id === id);
+            if (!app) return;
+
+            if (action === 'view-offer') {
+                openOfferModal(app);
+            } else if (action === 'load-cv') {
+                loadApplicationIntoGenerator(app);
+            } else if (action === 'view-pdf') {
+                handleViewStoredPdf(app);
+            } else if (action === 'pdf-cv') {
+                handleDownloadStoredPdf(app);
+            } else if (action === 'delete') {
+                if (!confirm(`¿Eliminar la postulación a "${app.jobTitle}" en ${app.company}?`)) return;
+                await storageService.deleteApplication(id);
+                state.applications = await storageService.listApplications();
+                renderHistory();
+                showToast('Postulación eliminada.', 'info');
+            }
+        });
+    });
+}
+
+function loadApplicationIntoGenerator(app) {
+    document.getElementById('editing-app-id').value = app.id;
+    document.getElementById('offer-company').value = app.company || '';
+    document.getElementById('offer-title').value = app.jobTitle || '';
+    document.getElementById('offer-url').value = app.offerUrl || '';
+    document.getElementById('offer-text').value = app.offerText || '';
+    document.getElementById('offer-notes').value = app.notes || '';
+    document.getElementById('offer-status').value = app.status || 'Postulada';
+
+    const compactMode = document.getElementById('opt-compact').checked;
+    state.currentAnalysis = analyzeOfferForRecommendations(
+        state.profile,
+        {
+            company: app.company || '',
+            jobTitle: app.jobTitle || '',
+            offerUrl: app.offerUrl || '',
+            offerText: app.offerText || app.jobTitle || 'Postulación'
+        },
+        { compactMode }
+    );
+
+    if (app.cvSnapshot) {
+        const snap = structuredClone(app.cvSnapshot);
+        // Sincronizar checks del panel de recomendaciones con lo guardado en el snapshot
+        const savedSkillIds = new Set((snap.skillCategories || []).filter(c => c.included !== false).map(c => c.id));
+        const savedExpIds = new Set((snap.experiences || []).filter(e => e.included !== false).map(e => e.id));
+        const savedProjIds = new Set((snap.projects || []).filter(p => p.included !== false).map(p => p.id));
+
+        const extraCat = (snap.skillCategories || []).find(c => c.id === 'extra_confirmed');
+        state.extraConfirmedSkills = extraCat?.skills ? [...extraCat.skills] : [];
+
+        state.currentAnalysis.skillCategories.forEach(c => { c.included = savedSkillIds.has(c.id); });
+        state.currentAnalysis.experiences.forEach(e => { e.included = savedExpIds.has(e.id); });
+        state.currentAnalysis.projects.forEach(p => { p.included = savedProjIds.has(p.id); });
+
+        state.currentCV = snap;
+        state.currentDiagnostics = evaluateGeneratedCV(state.currentCV, state.currentAnalysis);
+        state.grammarHighlightEnabled = false;
+        state.activeGrammarIssueId = null;
+
+        updateEditingModeBanner(app);
+        document.getElementById('empty-generator-state')?.classList.add('hidden');
+        document.getElementById('quick-edit-drawer')?.classList.remove('hidden');
+        document.getElementById('generated-cv-stage')?.classList.remove('hidden');
+        document.getElementById('grammar-assistant-panel')?.classList.add('hidden');
+        document.getElementById('edit-cv-headline').value = state.currentCV.headline || '';
+        document.getElementById('edit-cv-summary').value = state.currentCV.summary || '';
+
+        const subtitleEl = document.getElementById('rec-offer-subtitle');
+        if (subtitleEl) {
+            subtitleEl.textContent = `Editando "${app.jobTitle}" en ${app.company}. Tus selecciones previas están cargadas: cambia cualquier casilla y el CV y su % se actualizan en vivo.`;
+        }
+
+        renderRecommendationPanels();
+        renderCurrentCV();
+        renderDiagnostics();
+    } else {
+        updateEditingModeBanner(app);
+        document.getElementById('empty-generator-state')?.classList.add('hidden');
+        document.getElementById('quick-edit-drawer')?.classList.remove('hidden');
+        document.getElementById('generated-cv-stage')?.classList.add('hidden');
+        renderRecommendationPanels();
+        renderDiagnosticsPending('Oferta cargada. Marca tus opciones y presiona "2. Generar Currículum".');
+    }
+
+    switchTab('generator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(`Editando "${app.jobTitle}" (${app.company}). Puedes modificar las opciones de "Decide qué incluir" en vivo.`, 'info');
+}
+
+function exportHistoryCSV() {
+    if (!state.applications.length) {
+        showToast('No hay postulaciones para exportar.', 'warning');
+        return;
+    }
+    const headers = ['Fecha', 'Empresa', 'Cargo', 'Estado', 'ATS_Score', 'URL', 'Notas'];
+    const esc = (v = '') => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = state.applications.map(a => [
+        formatDate(a.createdAt),
+        a.company,
+        a.jobTitle,
+        a.status,
+        `${a.atsScore || 0}%`,
+        a.offerUrl || '',
+        a.notes || ''
+    ].map(esc).join(','));
+
+    const csv = '\ufeff' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Historial_Postulaciones_Tiare_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('Historial exportado a CSV.', 'success');
+}
+
+// ==================== MASTER PROFILE EDITOR & PUBLIC PORTFOLIO PUBLISH ====================
+
+let localTiareSeedModule = null;
+let jsonManuallyEdited = false;
+
+function syncJsonEditorFromState() {
+    const structuredPart = {
+        portfolioHeroBio: state.profile.portfolioHeroBio || '',
+        portfolioStats: state.profile.portfolioStats || [],
+        skillCategories: state.profile.skillCategories || [],
+        techStackCards: state.profile.techStackCards || [],
+        experiences: state.profile.experiences || [],
+        projects: state.profile.projects || [],
+        education: state.profile.education || [],
+        certifications: state.profile.certifications || [],
+        languages: state.profile.languages || []
+    };
+    const jsonEl = document.getElementById('prof-json-editor');
+    if (jsonEl) jsonEl.value = JSON.stringify(structuredPart, null, 2);
+}
+
+async function checkLocalSeedAvailability() {
+    const banner = document.getElementById('local-seed-banner');
+    const syncBtn = document.getElementById('btn-sync-tiare-seed');
+    if (!banner || !syncBtn) return;
+
+    try {
+        localTiareSeedModule = await import('./tiare-seed.local.js');
+        if (localTiareSeedModule?.TIARE_MASTER_PROFILE) {
+            banner.classList.remove('hidden');
+            syncBtn.onclick = async () => {
+                const orig = syncBtn.innerHTML;
+                syncBtn.disabled = true;
+                syncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo a Firestore...';
+                try {
+                    const seedData = structuredClone(localTiareSeedModule.TIARE_MASTER_PROFILE);
+                    state.profile = await storageService.saveProfile(seedData);
+                    await storageService.publishPublicPortfolio(state.profile);
+                    hydrateProfileForm();
+                    showToast('¡Listo! Perfil Maestro y Portfolio Público de Tiare guardados en Cloud Firestore (curriculum-efcdf).', 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast(`Error subiendo datos: ${err.message}`, 'error');
+                } finally {
+                    syncBtn.disabled = false;
+                    syncBtn.innerHTML = orig;
+                }
+            };
+        }
+    } catch {
+        // En GitHub Pages o cuando un amigo clona el repo, este archivo no existe (ignorado por .gitignore)
+        banner.classList.add('hidden');
+    }
+}
+
+function hydrateProfileForm() {
+    const p = state.profile.personal || {};
+    document.getElementById('prof-name').value = p.fullName || '';
+    document.getElementById('prof-headline').value = p.headline || '';
+    document.getElementById('prof-email').value = p.email || '';
+    document.getElementById('prof-phone').value = p.phone || '';
+    document.getElementById('prof-location').value = p.location || '';
+    document.getElementById('prof-linkedin').value = p.linkedin || '';
+    const photoInput = document.getElementById('prof-photo');
+    if (photoInput) photoInput.value = p.photoUrl || '';
+    const cvPdfInput = document.getElementById('prof-cv-pdf');
+    if (cvPdfInput) cvPdfInput.value = p.cvPdfUrl || '';
+    document.getElementById('prof-summary').value = state.profile.summaryBase || '';
+    const heroBioInput = document.getElementById('prof-hero-bio');
+    if (heroBioInput) heroBioInput.value = state.profile.portfolioHeroBio || '';
+
+    jsonManuallyEdited = false;
+    syncJsonEditorFromState();
+    renderVisualProfileEditor(state.profile, () => {
+        jsonManuallyEdited = false;
+        syncJsonEditorFromState();
+    });
+}
+
+async function handleAIFillProfile() {
+    const rawText = document.getElementById('ai-onboarding-text')?.value.trim() || '';
+    if (!rawText) {
+        showToast('Pega primero tu currículum o escribe tu experiencia y habilidades.', 'warning');
+        return;
+    }
+    if (!state.aiSettings.apiKey) {
+        showToast('Configura primero tu API Key (Gemini gratis / OpenAI / DeepSeek) en "Acceso e IA".', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const btn = document.getElementById('btn-ai-fill-profile');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Extrayendo datos con IA...';
+
+    try {
+        const res = await buildProfileFromFreeTextWithAI(rawText, state.aiSettings);
+        if (res.resolvedModel && res.resolvedModel !== state.aiSettings.model) {
+            state.aiSettings.model = res.resolvedModel;
+            document.getElementById('ai-model').value = res.resolvedModel;
+            storageService.saveAISettings(state.aiSettings).catch(() => {});
+        }
+        const merged = {
+            ...structuredClone(DEFAULT_PROFILE_DATA),
+            ...res.profile,
+            personal: {
+                ...structuredClone(DEFAULT_PROFILE_DATA.personal),
+                ...(res.profile.personal || {})
+            }
+        };
+        state.profile = await storageService.saveProfile(merged);
+        await storageService.publishPublicPortfolio(state.profile);
+        hydrateProfileForm();
+        showToast('¡Perfil y Portfolio generados con IA y publicados! Las secciones vacías se omitirán automáticamente.', 'success');
+    } catch (err) {
+        console.error(err);
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+async function handleSaveProfile() {
+    try {
+        let structuredOverride = {};
+        if (jsonManuallyEdited) {
+            const jsonRaw = document.getElementById('prof-json-editor').value;
+            structuredOverride = JSON.parse(jsonRaw);
+        }
+        const fullName = document.getElementById('prof-name').value.trim();
+        const headline = document.getElementById('prof-headline').value.trim();
+        const heroBioVal = document.getElementById('prof-hero-bio')?.value.trim() ?? (state.profile.portfolioHeroBio || '');
+
+        state.profile = {
+            ...state.profile,
+            personal: {
+                ...(state.profile.personal || {}),
+                fullName,
+                shortName: state.profile.personal?.shortName || fullName.split(/\s+/).slice(0, 2).join(' '),
+                headline,
+                roleSubtitle: state.profile.personal?.roleSubtitle || headline,
+                email: document.getElementById('prof-email').value.trim(),
+                phone: document.getElementById('prof-phone').value.trim(),
+                location: document.getElementById('prof-location').value.trim(),
+                linkedin: document.getElementById('prof-linkedin').value.trim(),
+                photoUrl: document.getElementById('prof-photo')?.value.trim() || '',
+                cvPdfUrl: document.getElementById('prof-cv-pdf')?.value.trim() || ''
+            },
+            summaryBase: document.getElementById('prof-summary').value.trim(),
+            portfolioHeroBio: heroBioVal,
+            ...structuredOverride
+        };
+
+        await storageService.saveProfile(state.profile);
+        await storageService.publishPublicPortfolio(state.profile);
+        hydrateProfileForm();
+        if (state.currentAnalysis) handleAnalyzeOffer();
+        showToast('¡Datos guardados y Portfolio Web actualizado en Firestore!', 'success');
+    } catch (err) {
+        showToast(`Error guardando perfil (revisa el JSON si editaste Modo Avanzado): ${err.message}`, 'error');
+    }
+}
+
+// ==================== AUTHORIZED EMAILS & AI SETTINGS ====================
+
+function renderAuthorizedEmails() {
+    const container = document.getElementById('authorized-emails-list');
+    const isAdmin = Boolean(state.user?.isPrimaryAdmin);
+    document.getElementById('form-add-email').classList.toggle('hidden', !isAdmin);
+
+    container.innerHTML = state.authorizedEmails
+        .map(item => {
+            const isPrimary = PRIMARY_ADMIN_EMAILS.some(a => a.toLowerCase() === item.email.toLowerCase());
+            return `
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono truncate">${escapeHtml(item.email)}</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(item.note || item.label || 'Cuenta autorizada')}</p>
+                    </div>
+                    ${isPrimary
+                        ? '<span class="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] font-bold whitespace-nowrap">Admin Principal</span>'
+                        : isAdmin
+                            ? `<button type="button" data-remove-email="${escapeHtml(item.email)}" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold">Revocar</button>`
+                            : '<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">Autorizada</span>'
+                    }
+                </div>
+            `;
+        })
+        .join('');
+
+    container.querySelectorAll('[data-remove-email]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const email = btn.getAttribute('data-remove-email');
+            if (!confirm(`¿Revocar el acceso a ${email}?`)) return;
+            try {
+                await storageService.removeAuthorizedEmail(email);
+                state.authorizedEmails = await storageService.listAuthorizedEmails();
+                renderAuthorizedEmails();
+                showToast(`Acceso revocado para ${email}.`, 'info');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+    });
+}
+
+async function handleAddAuthorizedEmail(e) {
+    e.preventDefault();
+    const emailInput = document.getElementById('new-auth-email');
+    const noteInput = document.getElementById('new-auth-note');
+    try {
+        await storageService.addAuthorizedEmail(emailInput.value, noteInput.value);
+        emailInput.value = '';
+        noteInput.value = '';
+        state.authorizedEmails = await storageService.listAuthorizedEmails();
+        renderAuthorizedEmails();
+        showToast('Nuevo correo de Google autorizado correctamente.', 'success');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+function hydrateAISettingsForm() {
+    document.getElementById('ai-provider').value = state.aiSettings.provider || 'gemini';
+    document.getElementById('ai-model').value = state.aiSettings.model || 'gemini-3.5-flash-lite';
+    document.getElementById('ai-apikey').value = state.aiSettings.apiKey || '';
+    document.getElementById('ai-language').value = state.aiSettings.language || 'es';
+}
+
+async function handleSaveAISettings(e) {
+    e.preventDefault();
+    state.aiSettings = {
+        provider: document.getElementById('ai-provider').value,
+        model: document.getElementById('ai-model').value.trim(),
+        apiKey: document.getElementById('ai-apikey').value.trim(),
+        language: document.getElementById('ai-language').value
+    };
+    try {
+        await storageService.saveAISettings(state.aiSettings);
+        showToast('Configuración de IA guardada en tu cuenta privada.', 'success');
+    } catch (err) {
+        showToast(`Error guardando configuración IA: ${err.message}`, 'error');
+    }
+}
+
+async function handleTestAIConnection() {
+    const draftSettings = {
+        provider: document.getElementById('ai-provider').value,
+        model: document.getElementById('ai-model').value.trim(),
+        apiKey: document.getElementById('ai-apikey').value.trim(),
+        language: document.getElementById('ai-language').value
+    };
+    const btn = document.getElementById('btn-test-ai');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Probando...';
+    try {
+        const res = await testAIConnection(draftSettings);
+        if (res.resolvedModel && res.resolvedModel !== draftSettings.model) {
+            draftSettings.model = res.resolvedModel;
+            document.getElementById('ai-model').value = res.resolvedModel;
+        }
+        state.aiSettings = draftSettings;
+        await storageService.saveAISettings(state.aiSettings);
+        showToast(`¡Conexión exitosa! Modelo activo guardado: ${res.resolvedModel}`, 'success');
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+// ==================== MODAL & HELPERS ====================
+
+function handleViewStoredPdf(app) {
+    if (app.pdfBase64) {
+        openStoredPdfInNewTab(app.pdfBase64);
+        return;
+    }
+    if (app.cvSnapshot) {
+        const generated = buildATSPdfPayload(app.cvSnapshot);
+        if (generated?.pdfBase64) {
+            openStoredPdfInNewTab(generated.pdfBase64);
+            return;
+        }
+    }
+    showToast('Esta postulación no tiene un PDF guardado todavía.', 'warning');
+}
+
+function handleDownloadStoredPdf(app) {
+    if (app.pdfBase64) {
+        downloadStoredPdf(app.pdfBase64, app.pdfFileName || 'CV_Tiare_Perez_Concha.pdf');
+        showToast('PDF guardado en BD descargado.', 'success');
+        return;
+    }
+    if (app.cvSnapshot) {
+        exportATSPdf(app.cvSnapshot);
+        showToast('PDF ATS regenerado y descargado desde el CV guardado.', 'success');
+        return;
+    }
+    showToast('Esta postulación no tiene un CV guardado.', 'warning');
+}
+
+function openOfferModal(app) {
+    document.getElementById('modal-offer-company').textContent = app.company || 'Sin empresa';
+    document.getElementById('modal-offer-title').textContent = app.jobTitle || 'Oferta';
+
+    // Etiquetas de colores en cabecera del modal
+    const statusStyle = STATUS_BADGE_MAP[app.status] || STATUS_BADGE_MAP['Postulada'];
+    const scoreColor = (app.atsScore || 0) >= 80
+        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+        : (app.atsScore || 0) >= 60
+            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+            : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30';
+
+    const badges = [
+        `<span class="px-3 py-1 rounded-full text-xs font-extrabold border ${statusStyle}"><i class="fa-solid fa-flag mr-1"></i>${escapeHtml(app.status || 'Postulada')}</span>`,
+        `<span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold border ${scoreColor}"><i class="fa-solid fa-gauge-high mr-1"></i>ATS ${app.atsScore || 0}%</span>`,
+        `<span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700"><i class="fa-regular fa-calendar mr-1"></i>${formatDate(app.createdAt)}</span>`
+    ];
+    if (app.trackLabel) {
+        badges.push(`<span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"><i class="fa-solid fa-compass mr-1"></i>${escapeHtml(app.trackLabel)}</span>`);
+    }
+    if (app.pdfBase64) {
+        badges.push(`<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-database mr-1"></i>PDF en BD (${app.pdfSizeKb || '?'} KB)</span>`);
+    }
+    if (app.isEditedVariant) {
+        badges.push(`<span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border border-cyan-500/35"><i class="fa-solid fa-code-branch mr-1"></i>CV v${Number(app.versionNumber) || 2} · ${escapeHtml(app.parentReferenceLabel || 'Editado de versión anterior')}</span>`);
+    }
+    if (app.refinedByAI) {
+        badges.push(`<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">✨ Refinado con IA</span>`);
+    }
+    document.getElementById('modal-offer-badges').innerHTML = badges.join('');
+
+    // Enlace a la oferta original (botón limpio + caja URL sin desbordar)
+    const linkBtn = document.getElementById('modal-offer-link');
+    const linkWrap = document.getElementById('modal-offer-link-wrap');
+    const urlDisplay = document.getElementById('modal-offer-url-display');
+    const copyUrlBtn = document.getElementById('modal-btn-copy-url');
+    if (app.offerUrl) {
+        linkBtn.href = app.offerUrl;
+        linkBtn.classList.remove('hidden');
+        urlDisplay.textContent = app.offerUrl;
+        linkWrap.classList.remove('hidden');
+        copyUrlBtn.onclick = async () => {
+            await navigator.clipboard.writeText(app.offerUrl);
+            showToast('URL de la oferta copiada.', 'success');
+        };
+    } else {
+        linkBtn.classList.add('hidden');
+        linkWrap.classList.add('hidden');
+    }
+
+    // Botón Editar directo desde el modal Oferta
+    const editModalBtn = document.getElementById('modal-btn-edit-offer');
+    if (editModalBtn) {
+        editModalBtn.onclick = () => {
+            closeOfferModal();
+            loadApplicationIntoGenerator(app);
+        };
+    }
+
+    // Botones de PDF guardado en el modal
+    const viewPdfBtn = document.getElementById('modal-btn-view-pdf');
+    const dlPdfBtn = document.getElementById('modal-btn-download-pdf');
+    if (app.pdfBase64 || app.cvSnapshot) {
+        viewPdfBtn.classList.remove('hidden');
+        dlPdfBtn.classList.remove('hidden');
+        viewPdfBtn.onclick = () => handleViewStoredPdf(app);
+        dlPdfBtn.onclick = () => handleDownloadStoredPdf(app);
+    } else {
+        viewPdfBtn.classList.add('hidden');
+        dlPdfBtn.classList.add('hidden');
+    }
+
+    // Bloque destacado de Notas Privadas
+    const notesWrap = document.getElementById('modal-offer-notes-wrap');
+    const notesText = document.getElementById('modal-offer-notes-text');
+    if (app.notes) {
+        notesText.textContent = app.notes;
+        notesWrap.classList.remove('hidden');
+    } else {
+        notesWrap.classList.add('hidden');
+    }
+
+    // Etiquetas de Keywords cubiertas
+    const kwWrap = document.getElementById('modal-offer-keywords-wrap');
+    const kwBox = document.getElementById('modal-offer-keywords');
+    if (app.matchedKeywords?.length) {
+        kwBox.innerHTML = app.matchedKeywords
+            .map((kw, idx) => `<span class="px-3 py-1 rounded-xl border text-xs font-bold ${getKeywordColor(idx)}">${escapeHtml(kw)}</span>`)
+            .join('');
+        kwWrap.classList.remove('hidden');
+    } else {
+        kwWrap.classList.add('hidden');
+    }
+
+    document.getElementById('modal-offer-text').textContent = app.offerText || 'Sin texto registrado.';
+    document.getElementById('offer-detail-modal').classList.remove('hidden');
+}
+
+function closeOfferModal() {
+    document.getElementById('offer-detail-modal').classList.add('hidden');
+}
+
+function formatDate(iso) {
+    if (!iso) return '';
+    try {
+        return new Date(iso).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+        return iso;
+    }
+}
+
+function escapeHtml(str = '') {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-slate-900 dark:bg-blue-600 text-white'
+    };
+    const toast = document.createElement('div');
+    toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 max-w-sm ${colors[type] || colors.info}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+    }, 3400);
+}

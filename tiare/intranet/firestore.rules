@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Administradora principal (cuentas propias de Tiare, siempre autorizadas)
+    function isPrimaryAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'tiare.perezconcha@gmail.com',
+          'tiare.carrera.2014@gmail.com'
+        ];
+    }
+
+    // Administradora principal O cualquier correo agregado en el panel de la intranet
+    function isAuthorizedUser() {
+      return isPrimaryAdmin() || (
+        request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email.lower()))
+      );
+    }
+
+    // Lista dinámica de correos autorizados extra (solo Tiare puede escribir/listar todos;
+    // un correo invitado solo puede comprobar si su propio documento existe)
+    match /authorized_emails/{emailDoc} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && (isPrimaryAdmin() || request.auth.token.email.lower() == emailDoc);
+      allow write: if isPrimaryAdmin();
+    }
+
+    // Historial privado de postulaciones laborales
+    match /applications/{appId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Perfil maestro editable de Tiare
+    match /profile/{docId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Configuración privada (ej. proveedor/API key de IA opcional)
+    match /settings/{docId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Datos públicos del portfolio web (cualquier visitante puede leer; solo cuentas autorizadas editan)
+    match /public_portfolio/{docId} {
+      allow read: if true;
+      allow write: if isAuthorizedUser();
+    }
+  }
+}

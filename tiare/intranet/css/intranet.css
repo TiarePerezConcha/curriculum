@@ -1,0 +1,333 @@
+/* ============================================================================
+   ESTILOS DE INTRANET PRIVADA + HOJA CV HARVARD / ATS (100% IMPRIMIBLE VECTORIAL)
+   ============================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
+
+:root {
+    --intra-bg: #f8fafc;
+    --intra-card: #ffffff;
+    --intra-border: #e2e8f0;
+}
+
+html.dark {
+    --intra-bg: #0b1120;
+    --intra-card: #111827;
+    --intra-border: #1e293b;
+}
+
+body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+/* Mejor legibilidad general en todo el panel de la intranet (sin afectar la hoja del CV ATS) */
+#intranet-app-root main,
+#offer-detail-modal {
+    font-size: 15px;
+}
+
+#intranet-app-root label {
+    font-size: 0.85rem;
+}
+
+#intranet-app-root input,
+#intranet-app-root select,
+#intranet-app-root textarea {
+    font-size: 0.92rem;
+}
+
+.font-heading {
+    font-family: 'Outfit', system-ui, sans-serif;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: #64748b66;
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #3b82f6;
+}
+
+/* Active Nav Tab */
+.intra-tab-btn.active {
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.45);
+}
+
+/* ============================================================================
+   ATS CV PREVIEW SHEET (ESTÁNDAR HARVARD — 1 COLUMNA, ALTO CONTRASTE, SIN ICONOS)
+   ============================================================================ */
+
+.ats-paper-wrapper {
+    background: #e2e8f0;
+    padding: 1.25rem;
+    border-radius: 1rem;
+    overflow-x: auto;
+}
+
+html.dark .ats-paper-wrapper {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+}
+
+.ats-cv-sheet {
+    background: #ffffff;
+    color: #111827;
+    font-family: Calibri, 'Segoe UI', Arial, Helvetica, sans-serif;
+    max-width: 816px; /* US Letter width at 96dpi */
+    margin: 0 auto;
+    padding: 38px 44px;
+    box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.3);
+    border-radius: 4px;
+    line-height: 1.38;
+    font-size: 13.5px;
+    text-align: left;
+}
+
+.ats-header {
+    text-align: center;
+    border-bottom: 2px solid #111827;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+}
+
+.ats-name {
+    font-family: Calibri, Arial, Helvetica, sans-serif;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #000000;
+    margin: 0 0 3px 0;
+}
+
+.ats-headline {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1f2937;
+    margin: 0 0 5px 0;
+}
+
+.ats-contact {
+    font-size: 11.5px;
+    color: #374151;
+    margin: 0;
+    word-break: break-word;
+}
+
+.ats-section {
+    margin-bottom: 13px;
+}
+
+.ats-section:last-child {
+    margin-bottom: 0;
+}
+
+.ats-section-title {
+    font-family: Calibri, Arial, Helvetica, sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #000000;
+    border-bottom: 1px solid #6b7280;
+    padding-bottom: 2px;
+    margin: 0 0 7px 0;
+}
+
+.ats-body-text {
+    margin: 0 0 4px 0;
+    color: #1f2937;
+    font-size: 12.8px;
+}
+
+.ats-skill-line {
+    margin: 0 0 3.5px 0;
+    color: #1f2937;
+    font-size: 12.5px;
+}
+
+.ats-skill-line strong {
+    color: #000000;
+}
+
+.ats-entry {
+    margin-bottom: 9px;
+}
+
+.ats-entry:last-child {
+    margin-bottom: 0;
+}
+
+.ats-entry-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ats-entry-title {
+    font-family: Calibri, Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #000000;
+    margin: 0;
+}
+
+.ats-entry-org {
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.ats-entry-date {
+    font-size: 11.8px;
+    font-weight: 600;
+    color: #374151;
+    white-space: nowrap;
+}
+
+.ats-entry-sub {
+    font-size: 11.5px;
+    color: #4b5563;
+    font-style: italic;
+    margin: 1px 0 3px 0;
+}
+
+.ats-bullet-list {
+    margin: 3px 0 0 0;
+    padding-left: 18px;
+    list-style-type: disc;
+}
+
+.ats-bullet-list li {
+    margin-bottom: 2.5px;
+    font-size: 12.5px;
+    color: #1f2937;
+}
+
+/* Score Ring */
+.score-ring {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.score-ring-inner {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Dedicated Print Root hidden on screen */
+#ats-print-root {
+    display: none;
+}
+
+/* Resaltado ortográfico interactivo directamente sobre el documento CV (solo en pantalla) */
+.ats-grammar-mark {
+    background-color: #fecdd3;
+    color: #881337;
+    border-bottom: 2px wavy #e11d48;
+    border-radius: 3px;
+    padding: 0 2px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ats-grammar-mark:hover {
+    background-color: #fda4af;
+}
+
+.ats-grammar-mark.active {
+    background-color: #fda4af;
+    box-shadow: 0 0 0 2px #e11d48;
+}
+
+/* ============================================================================
+   PRINT STYLES — GARANTIZA PDF VECTORIAL 100% LEGIBLE POR PARSERS ATS / IA
+   ============================================================================ */
+@media print {
+    /* margin: 0 elimina automáticamente fecha, hora, título y URL del navegador */
+    @page {
+        size: letter portrait;
+        margin: 0;
+    }
+
+    html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #intranet-app-root,
+    #auth-gate,
+    #toast-container,
+    #offer-detail-modal {
+        display: none !important;
+    }
+
+    #ats-print-root {
+        display: block !important;
+        padding: 1.3cm 1.5cm !important;
+    }
+
+    #ats-print-root .ats-cv-sheet {
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        border-radius: 0 !important;
+        font-size: 10.2pt !important;
+        line-height: 1.32 !important;
+    }
+
+    #ats-print-root .ats-name {
+        font-size: 16.5pt !important;
+    }
+
+    #ats-print-root .ats-headline {
+        font-size: 10.5pt !important;
+    }
+
+    #ats-print-root .ats-contact {
+        font-size: 8.8pt !important;
+    }
+
+    #ats-print-root .ats-section-title {
+        font-size: 10pt !important;
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
+    #ats-print-root .ats-entry {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    #ats-print-root .ats-body-text,
+    #ats-print-root .ats-skill-line,
+    #ats-print-root .ats-bullet-list li {
+        font-size: 9.6pt !important;
+    }
+}

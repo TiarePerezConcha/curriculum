@@ -1,0 +1,587 @@
+// ============================================================================
+// MOTOR DINÁMICO DE PORTFOLIO WEB (CARGA DESDE CLOUD FIRESTORE)
+// - En producción muestra el portfolio completo guardado en public_portfolio/main
+// - Omite automáticamente cualquier sección que esté vacía (sin huecos ni links muertos)
+// - Si alguien clona el repo en su propio proyecto vacío (o abre ?plantilla=1),
+//   muestra la guía visual con placeholders [Ingresa ...] lista para rellenar con IA
+// ============================================================================
+
+import { FIREBASE_CONFIG, isFirebaseConfigured } from '../intranet/js/firebase-config.js';
+
+const FIREBASE_SDK_VERSION = '10.14.1';
+
+const COLOR_MAP = {
+    blue:    { box: 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400', badge: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300', grad: 'from-blue-950/40 via-slate-900 to-indigo-950', accent: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/30', cardBg: 'bg-blue-50/50 dark:bg-slate-800/40 border-blue-200/70 dark:border-slate-700/60' },
+    indigo:  { box: 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400', badge: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300', grad: 'from-indigo-950/40 via-slate-900 to-blue-950', accent: 'text-indigo-600 dark:text-indigo-400', border: 'border-indigo-500/30', cardBg: 'bg-indigo-50/50 dark:bg-slate-800/40 border-indigo-200/70 dark:border-slate-700/60' },
+    cyan:    { box: 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400', badge: 'bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300', grad: 'from-cyan-950/40 via-slate-900 to-indigo-950', accent: 'text-cyan-600 dark:text-cyan-400', border: 'border-cyan-500/30', cardBg: 'bg-cyan-50/50 dark:bg-slate-800/40 border-cyan-200/70 dark:border-slate-700/60' },
+    emerald: { box: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300', grad: 'from-emerald-950/40 via-slate-900 to-teal-950', accent: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/30', cardBg: 'bg-emerald-50/50 dark:bg-slate-800/40 border-emerald-200/70 dark:border-slate-700/60' },
+    green:   { box: 'bg-green-100 dark:bg-green-950/60 text-green-600 dark:text-green-400', badge: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300', grad: 'from-green-950/40 via-slate-900 to-slate-900', accent: 'text-green-600 dark:text-green-400', border: 'border-green-500/30', cardBg: 'bg-green-50/50 dark:bg-slate-800/40 border-green-200/70 dark:border-slate-700/60' },
+    teal:    { box: 'bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400', badge: 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300', grad: 'from-teal-950/40 via-slate-900 to-slate-900', accent: 'text-teal-600 dark:text-teal-400', border: 'border-teal-500/30', cardBg: 'bg-teal-50/50 dark:bg-slate-800/40 border-teal-200/70 dark:border-slate-700/60' },
+    amber:   { box: 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400', badge: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300', grad: 'from-amber-950/40 via-slate-900 to-indigo-950', accent: 'text-amber-600 dark:text-amber-400', border: 'border-amber-500/30', cardBg: 'bg-amber-50/50 dark:bg-slate-800/40 border-amber-200/70 dark:border-slate-700/60' },
+    purple:  { box: 'bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400', badge: 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300', grad: 'from-purple-950/40 via-slate-900 to-indigo-950', accent: 'text-purple-600 dark:text-purple-400', border: 'border-purple-500/30', cardBg: 'bg-purple-50/50 dark:bg-slate-800/40 border-purple-200/70 dark:border-slate-700/60' },
+    violet:  { box: 'bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400', badge: 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300', grad: 'from-violet-950/40 via-slate-900 to-indigo-950', accent: 'text-violet-600 dark:text-violet-400', border: 'border-violet-500/30', cardBg: 'bg-violet-50/50 dark:bg-slate-800/40 border-violet-200/70 dark:border-slate-700/60' },
+    pink:    { box: 'bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400', badge: 'bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300', grad: 'from-pink-950/40 via-slate-900 to-purple-950', accent: 'text-pink-600 dark:text-pink-400', border: 'border-pink-500/30', cardBg: 'bg-pink-50/50 dark:bg-slate-800/40 border-pink-200/70 dark:border-slate-700/60' },
+    rose:    { box: 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400', badge: 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300', grad: 'from-rose-950/40 via-slate-900 to-slate-900', accent: 'text-rose-600 dark:text-rose-400', border: 'border-rose-500/30', cardBg: 'bg-rose-50/50 dark:bg-slate-800/40 border-rose-200/70 dark:border-slate-700/60' },
+    red:     { box: 'bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400', badge: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300', grad: 'from-red-950/40 via-slate-900 to-indigo-950', accent: 'text-red-600 dark:text-red-400', border: 'border-red-500/30', cardBg: 'bg-red-50/50 dark:bg-slate-800/40 border-red-200/70 dark:border-slate-700/60' },
+    sky:     { box: 'bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400', badge: 'bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300', grad: 'from-sky-950/40 via-slate-900 to-indigo-950', accent: 'text-sky-600 dark:text-sky-400', border: 'border-sky-500/30', cardBg: 'bg-sky-50/50 dark:bg-slate-800/40 border-sky-200/70 dark:border-slate-700/60' },
+    slate:   { box: 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200', badge: 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300', grad: 'from-slate-900 via-slate-800 to-slate-950', accent: 'text-slate-600 dark:text-slate-300', border: 'border-slate-600/40', cardBg: 'bg-slate-100/70 dark:bg-slate-800/40 border-slate-300 dark:border-slate-700' }
+};
+
+function getColor(key) {
+    return COLOR_MAP[key] || COLOR_MAP.blue;
+}
+
+function escapeHtml(str = '') {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function setSectionVisibility(sectionId, navHref, visible) {
+    const sec = document.getElementById(sectionId);
+    if (sec) sec.classList.toggle('hidden', !visible);
+    document.querySelectorAll(`a[href="${navHref}"]`).forEach(link => {
+        link.classList.toggle('hidden', !visible);
+    });
+}
+
+const OWNER_PROJECT_ID = 'curriculum-efcdf';
+const OWNER_ALLOWED_HOSTS = new Set(['tiareperezconcha.github.io', 'localhost', '127.0.0.1']);
+
+async function fetchPublicPortfolioData() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('plantilla') === '1' || params.get('template') === '1') {
+        return null;
+    }
+
+    // Protección al clonar: si alguien sube este repo a OTRO dominio (ej. amigo.github.io)
+    // sin cambiar todavía firebase-config.js, NO muestra los datos de Tiare sino la plantilla vacía.
+    const host = (window.location.hostname || '').toLowerCase();
+    if (FIREBASE_CONFIG.projectId === OWNER_PROJECT_ID && host && !OWNER_ALLOWED_HOSTS.has(host)) {
+        return null;
+    }
+
+    if (!isFirebaseConfigured()) {
+        // Fallback local si alguien está probando su propio portfolio sin Firebase
+        const localRaw = localStorage.getItem('tiare_intranet_public_portfolio_v1');
+        if (localRaw) {
+            try { return JSON.parse(localRaw); } catch {}
+        }
+        return null;
+    }
+
+    try {
+        const [appMod, storeMod] = await Promise.all([
+            import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-app.js`),
+            import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-firestore.js`)
+        ]);
+        const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(FIREBASE_CONFIG);
+        const db = storeMod.getFirestore(app);
+        const snap = await storeMod.getDoc(storeMod.doc(db, 'public_portfolio', 'main'));
+        if (snap.exists()) {
+            return snap.data();
+        }
+    } catch (err) {
+        console.warn('No se pudo cargar public_portfolio/main desde Firestore:', err.message);
+    }
+
+    const localRaw = localStorage.getItem('tiare_intranet_public_portfolio_v1');
+    if (localRaw) {
+        try { return JSON.parse(localRaw); } catch {}
+    }
+    return null;
+}
+
+function deriveTechCardsFromSkills(data) {
+    if (Array.isArray(data.techStackCards) && data.techStackCards.length > 0) {
+        return data.techStackCards;
+    }
+    const palette = ['blue', 'indigo', 'cyan', 'emerald', 'amber', 'purple', 'teal', 'rose'];
+    const cards = [];
+    (data.skillCategories || []).forEach((cat, cIdx) => {
+        const color = palette[cIdx % palette.length];
+        (cat.skills || []).forEach((skill, sIdx) => {
+            cards.push({
+                id: `auto-${cIdx}-${sIdx}`,
+                name: skill,
+                subtitle: cat.label,
+                icon: 'fa-solid fa-microchip',
+                color,
+                purpose: `Competencia perteneciente a ${cat.label}.`,
+                usage: `Aplicada en proyectos y experiencia profesional registrada en este perfil.`
+            });
+        });
+    });
+    return cards;
+}
+
+function renderPortfolio(data) {
+    const p = data.personal || {};
+    const fullName = (p.fullName || '').trim();
+    const shortName = (p.shortName || fullName || 'Tu Nombre').trim();
+    const initials = (p.initials || shortName.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'CV');
+
+    // Ocultar pantalla de plantilla vacía y mostrar portfolio
+    document.getElementById('template-onboarding-banner')?.classList.add('hidden');
+    document.getElementById('portfolio-main-content')?.classList.remove('hidden');
+
+    // Título SEO & Marca
+    document.title = p.roleSubtitle ? `${shortName} | ${p.roleSubtitle}` : `${shortName} | Portfolio & CV`;
+    document.querySelectorAll('[data-bind="initials"]').forEach(el => (el.textContent = initials));
+    document.querySelectorAll('[data-bind="brand-name"]').forEach(el => {
+        el.innerHTML = `${escapeHtml(shortName)}<span class="text-blue-600 dark:text-blue-400">${escapeHtml(p.brandSuffix || '.dev')}</span>`;
+    });
+
+    // Botones Descargar CV (se omiten automáticamente si no hay cvPdfUrl)
+    const hasCvPdf = Boolean(p.cvPdfUrl && p.cvPdfUrl.trim());
+    document.querySelectorAll('[data-bind="cv-download"]').forEach(a => {
+        if (hasCvPdf) {
+            a.setAttribute('href', p.cvPdfUrl);
+            a.setAttribute('download', p.cvPdfUrl.split('/').pop() || 'CV.pdf');
+            a.classList.remove('hidden');
+        } else {
+            a.classList.add('hidden');
+        }
+    });
+
+    // HERO / SOBRE MÍ
+    const badgeEl = document.getElementById('hero-availability-badge');
+    if (p.availabilityBadge) {
+        badgeEl.classList.remove('hidden');
+        document.getElementById('hero-availability-text').textContent = p.availabilityBadge;
+    } else {
+        badgeEl.classList.add('hidden');
+    }
+
+    document.getElementById('hero-name').textContent = shortName;
+    const roleEl = document.getElementById('hero-role');
+    roleEl.textContent = p.roleSubtitle || p.headline || '';
+    roleEl.classList.toggle('hidden', !roleEl.textContent);
+
+    const bioText = data.portfolioHeroBio || data.summaryBase || '';
+    const bioEl = document.getElementById('hero-bio');
+    bioEl.textContent = bioText;
+    bioEl.classList.toggle('hidden', !bioText);
+
+    // Estadísticas / Etiquetas Hero (se omiten si están vacías)
+    const statsGrid = document.getElementById('hero-stats-grid');
+    const stats = Array.isArray(data.portfolioStats) ? data.portfolioStats.filter(s => s.value || s.label) : [];
+    if (stats.length > 0) {
+        statsGrid.classList.remove('hidden');
+        statsGrid.innerHTML = stats.map(st => {
+            const c = getColor(st.color);
+            return `
+                <div class="stat-hero-card portfolio-card p-4 rounded-2xl flex items-center gap-3">
+                    <span class="stat-icon-wrap ${c.box}">
+                        <i class="${escapeHtml(st.icon || 'fa-solid fa-star')} text-sm"></i>
+                    </span>
+                    <div>
+                        <p class="text-2xl font-extrabold text-blue-600 dark:text-blue-400 font-heading leading-none">${escapeHtml(st.value)}</p>
+                        <p class="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight mt-1">${escapeHtml(st.label)}</p>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } else {
+        statsGrid.classList.add('hidden');
+    }
+
+    // Columna de Foto (se omite si no hay photoUrl, expandiendo la columna bio)
+    const bioCol = document.getElementById('hero-bio-col');
+    const photoCol = document.getElementById('hero-photo-col');
+    if (p.photoUrl && p.photoUrl.trim()) {
+        photoCol.classList.remove('hidden');
+        bioCol.className = 'lg:col-span-7 space-y-6';
+        const img = document.getElementById('hero-photo-img');
+        img.src = p.photoUrl;
+        img.alt = fullName || shortName;
+        const hwWrap = document.getElementById('hero-handwriting-wrap');
+        if (p.heroHandwriting) {
+            hwWrap.classList.remove('hidden');
+            document.getElementById('hero-handwriting-note').textContent = p.heroHandwriting;
+        } else {
+            hwWrap.classList.add('hidden');
+        }
+    } else {
+        photoCol.classList.add('hidden');
+        bioCol.className = 'lg:col-span-12 max-w-4xl space-y-6';
+    }
+
+    // SECCIÓN TECNOLOGÍAS & HERRAMIENTAS (se omite si no hay datos)
+    const techCards = deriveTechCardsFromSkills(data);
+    setSectionVisibility('habilidades', '#habilidades', techCards.length > 0);
+    if (techCards.length > 0) {
+        const track = document.getElementById('tech-carousel-track');
+        track.innerHTML = techCards.map(t => {
+            const c = getColor(t.color);
+            return `
+                <div class="tech-carousel-card cursor-pointer" data-tech-id="${escapeHtml(t.id)}">
+                    <div class="tech-icon-box ${c.box}">
+                        <i class="${escapeHtml(t.icon || 'fa-solid fa-code')} text-xl"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(t.name)}</p>
+                        <p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">${escapeHtml(t.subtitle || '')}</p>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        initDynamicTechDetail(techCards);
+        initHorizontalGridCarousel('tech-carousel-track', 'tech-prev-btn', 'tech-next-btn', 'tech-counter', '.tech-carousel-card');
+    }
+
+    // SECCIÓN PROYECTOS (se omite si no hay proyectos)
+    const projects = Array.isArray(data.projects) ? data.projects.filter(pr => pr.name) : [];
+    setSectionVisibility('proyectos', '#proyectos', projects.length > 0);
+    document.getElementById('hero-btn-projects')?.classList.toggle('hidden', projects.length === 0);
+    if (projects.length > 0) {
+        const projTrack = document.getElementById('projects-carousel-track');
+        projTrack.innerHTML = projects.map(pr => {
+            const c = getColor(pr.color || 'indigo');
+            const techPills = (pr.tech || []).map(tk => `<span class="px-2.5 py-1 rounded-md ${c.badge}">${escapeHtml(tk)}</span>`).join('');
+            return `
+                <div class="project-card-item portfolio-card rounded-3xl overflow-hidden flex flex-col justify-between group flex-shrink-0 snap-start">
+                    <div class="p-5 bg-gradient-to-tr ${c.grad} border-b border-slate-200 dark:border-slate-800 relative h-44 flex items-center justify-center overflow-hidden">
+                        <div class="w-full h-full bg-slate-950/85 rounded-2xl border ${c.border} p-4 flex flex-col justify-between shadow-lg group-hover:scale-[1.02] transition-transform font-mono text-xs">
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-2 text-slate-400">
+                                <span class="text-white font-bold truncate flex items-center gap-2">
+                                    <i class="${escapeHtml(pr.icon || 'fa-solid fa-folder-open')} text-sky-400"></i>
+                                    ${escapeHtml(pr.categoryLabel || 'Proyecto')}
+                                </span>
+                                <span class="text-[10px] text-emerald-400 font-semibold whitespace-nowrap">${escapeHtml(pr.type || 'Proyecto')}</span>
+                            </div>
+                            <div class="my-auto text-[11px] text-slate-300 leading-relaxed line-clamp-3">
+                                ${escapeHtml((pr.tech || []).join(' • ') || pr.name)}
+                            </div>
+                            <div class="flex items-center justify-between pt-1.5 border-t border-slate-800/80 text-[10px] text-slate-400">
+                                <span class="text-emerald-400 font-semibold">● Verificado</span>
+                                <span>Portfolio</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-6 space-y-4 flex-1 flex flex-col justify-between">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-mono font-bold tracking-wider uppercase ${c.accent} flex items-center gap-1.5">
+                                    <i class="${escapeHtml(pr.icon || 'fa-solid fa-code')}"></i> ${escapeHtml(pr.categoryLabel || 'Proyecto')}
+                                </span>
+                                ${pr.type ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">${escapeHtml(pr.type)}</span>` : ''}
+                            </div>
+                            <h4 class="text-lg font-bold text-slate-900 dark:text-white font-heading group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                ${escapeHtml(pr.name)}
+                            </h4>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                ${escapeHtml(pr.description || '')}
+                            </p>
+                        </div>
+                        ${techPills ? `<div class="pt-2"><div class="flex flex-wrap gap-1.5 text-[11px] font-mono font-semibold">${techPills}</div></div>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        initProjectsSlider();
+    }
+
+    // SECCIÓN EXPERIENCIA LABORAL (se omite si no hay experiencias)
+    const experiences = Array.isArray(data.experiences) ? data.experiences.filter(e => e.role || e.company) : [];
+    setSectionVisibility('experiencia', '#experiencia', experiences.length > 0);
+    if (experiences.length > 0) {
+        const lnk = document.getElementById('exp-linkedin-link');
+        if (p.linkedin) {
+            lnk.href = p.linkedin;
+            lnk.classList.remove('hidden');
+        } else {
+            lnk.classList.add('hidden');
+        }
+
+        const expTrack = document.getElementById('exp-carousel-track');
+        expTrack.innerHTML = experiences.map(exp => {
+            const tags = (exp.tags || exp.keywords?.slice(0, 4) || []).map(tg =>
+                `<span class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">${escapeHtml(tg)}</span>`
+            ).join('');
+            const bulletsHtml = (exp.bullets || []).length
+                ? `<ul class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed space-y-1.5 list-disc list-inside">${exp.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
+                : '';
+            return `
+                <div class="exp-carousel-card portfolio-card p-6 rounded-3xl space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <div>
+                            <h4 class="text-xl font-bold text-slate-900 dark:text-white font-heading">${escapeHtml(exp.role)}</h4>
+                            <p class="text-xs font-semibold text-blue-600 dark:text-blue-400">${escapeHtml(exp.company)}</p>
+                        </div>
+                        ${exp.period ? `<span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-mono font-bold w-fit">${escapeHtml(exp.period)}</span>` : ''}
+                    </div>
+                    ${bulletsHtml}
+                    ${tags ? `<div class="flex flex-wrap gap-2 text-[11px] font-mono font-semibold pt-1">${tags}</div>` : ''}
+                </div>
+            `;
+        }).join('');
+        initHorizontalGridCarousel('exp-carousel-track', 'exp-prev-btn', 'exp-next-btn', 'exp-counter', '.exp-carousel-card');
+    }
+
+    // SECCIÓN EDUCACIÓN Y CERTIFICACIONES (omite cada tarjeta vacía o toda la sección si ambas faltan)
+    const education = Array.isArray(data.education) ? data.education.filter(ed => ed.degree) : [];
+    const certifications = Array.isArray(data.certifications) ? data.certifications.filter(c => c.name) : [];
+    const hasEduOrCerts = education.length > 0 || certifications.length > 0;
+    setSectionVisibility('educacion', '#educacion', hasEduOrCerts);
+
+    if (hasEduOrCerts) {
+        const eduCard = document.getElementById('education-card-wrap');
+        const certCard = document.getElementById('certifications-card-wrap');
+        const eduGrid = document.getElementById('education-grid-wrap');
+
+        eduCard.classList.toggle('hidden', education.length === 0);
+        certCard.classList.toggle('hidden', certifications.length === 0);
+        eduGrid.className = (education.length > 0 && certifications.length > 0)
+            ? 'grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto'
+            : 'grid grid-cols-1 gap-8 max-w-3xl mx-auto';
+
+        if (education.length > 0) {
+            const dotColors = ['bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-teal-600'];
+            document.getElementById('education-timeline').innerHTML = education.map((ed, idx) => `
+                <div class="relative pl-6 border-l-2 border-blue-500/40 dark:border-blue-500/30 space-y-1.5">
+                    <span class="absolute -left-[9px] top-1 w-4 h-4 rounded-full ${dotColors[idx % dotColors.length]} border-2 border-white dark:border-[#0F172A]"></span>
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <h5 class="text-base font-bold text-slate-900 dark:text-white font-heading">${escapeHtml(ed.degree)}</h5>
+                        ${ed.period ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">${escapeHtml(ed.institution ? `${ed.institution} (${ed.period})` : ed.period)}</span>` : ''}
+                    </div>
+                    ${ed.details ? `<p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">${escapeHtml(ed.details)}</p>` : ''}
+                </div>
+            `).join('');
+        }
+
+        if (certifications.length > 0) {
+            const palette = ['blue', 'emerald', 'purple', 'rose', 'amber', 'cyan'];
+            document.getElementById('certifications-list').innerHTML = certifications.map((c, idx) => {
+                const col = getColor(c.color || palette[idx % palette.length]);
+                return `
+                    <div class="p-4 rounded-2xl ${col.cardBg} border flex items-start gap-3.5 transition-all">
+                        <div class="w-10 h-10 rounded-xl ${col.box} flex items-center justify-center text-base flex-shrink-0 mt-0.5 shadow-sm">
+                            <i class="${escapeHtml(c.icon || 'fa-solid fa-certificate')}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h5 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(c.name)}</h5>
+                            <p class="text-xs ${col.accent} font-medium">${escapeHtml(c.issuer || '')}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    // SECCIÓN CONTACTO (omite campos vacíos y el formulario si no hay Web3Forms key)
+    const hasContactInfo = Boolean(p.email || p.phone || p.location || p.linkedin || p.web3formsKey);
+    setSectionVisibility('contacto', '#contacto', hasContactInfo);
+    if (hasContactInfo) {
+        const badges = [];
+        if (p.email) badges.push(`<div class="flex items-center gap-3"><i class="fa-solid fa-envelope text-blue-200"></i><span>${escapeHtml(p.email)}</span></div>`);
+        if (p.phone) badges.push(`<div class="flex items-center gap-3"><i class="fa-solid fa-phone text-blue-200"></i><span>${escapeHtml(p.phone)}</span></div>`);
+        if (p.location) badges.push(`<div class="flex items-center gap-3"><i class="fa-solid fa-location-dot text-blue-200"></i><span>${escapeHtml(p.location)}</span></div>`);
+        document.getElementById('contact-direct-badges').innerHTML = badges.join('');
+
+        const contactLinkedIn = document.getElementById('contact-linkedin-btn');
+        if (p.linkedin) {
+            contactLinkedIn.href = p.linkedin;
+            contactLinkedIn.classList.remove('hidden');
+        } else {
+            contactLinkedIn.classList.add('hidden');
+        }
+
+        const formCol = document.getElementById('contact-form-col');
+        const infoCol = document.getElementById('contact-info-col');
+        if (p.web3formsKey && p.web3formsKey.trim()) {
+            formCol.classList.remove('hidden');
+            infoCol.className = 'lg:col-span-5 space-y-6';
+            document.getElementById('web3forms-access-key').value = p.web3formsKey.trim();
+            document.getElementById('web3forms-subject').value = `Nuevo Mensaje desde el Portfolio de ${shortName}`;
+        } else {
+            formCol.classList.add('hidden');
+            infoCol.className = 'lg:col-span-12 max-w-2xl space-y-6';
+        }
+    }
+
+    // FOOTER
+    document.getElementById('footer-brand-name').textContent = `${shortName}${p.brandSuffix || '.dev'}`;
+    document.getElementById('footer-tagline').textContent = p.footerTagline ? `| ${p.footerTagline}` : '';
+    document.getElementById('footer-copyright').textContent = `© ${new Date().getFullYear()} ${fullName || shortName}. Todos los derechos reservados.`;
+    const footerLn = document.getElementById('footer-linkedin');
+    if (p.linkedin) {
+        footerLn.href = p.linkedin;
+        footerLn.classList.remove('hidden');
+    } else {
+        footerLn.classList.add('hidden');
+    }
+}
+
+function showEmptyTemplateMode() {
+    document.getElementById('portfolio-main-content')?.classList.add('hidden');
+    document.getElementById('template-onboarding-banner')?.classList.remove('hidden');
+}
+
+// ==================== INTERACTIVE WIDGETS ====================
+
+function initDynamicTechDetail(techCards) {
+    const container = document.getElementById('tech-detail-card');
+    const cards = document.querySelectorAll('.tech-carousel-card[data-tech-id]');
+    if (!container || !cards.length) return;
+    const byId = new Map(techCards.map(t => [t.id, t]));
+    let activeId = null;
+
+    const close = () => {
+        activeId = null;
+        cards.forEach(c => c.classList.remove('active'));
+        container.innerHTML = '';
+    };
+
+    cards.forEach(card => {
+        card.addEventListener('click', () => {
+            const id = card.getAttribute('data-tech-id');
+            if (activeId === id) { close(); return; }
+            const data = byId.get(id);
+            if (!data) return;
+            activeId = id;
+            cards.forEach(c => c.classList.toggle('active', c.getAttribute('data-tech-id') === id));
+            const col = getColor(data.color);
+
+            container.innerHTML = `
+                <div class="animate-detail-card mt-5 max-w-4xl mx-auto rounded-2xl p-6 bg-white dark:bg-slate-900/90 border-2 border-indigo-200 dark:border-slate-800 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl ${col.box}">
+                                <i class="${escapeHtml(data.icon || 'fa-solid fa-code')}"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-bold text-slate-900 dark:text-white font-heading">${escapeHtml(data.name)}</h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 font-mono">${escapeHtml(data.subtitle || '')}</p>
+                            </div>
+                        </div>
+                        <button type="button" id="close-tech-detail-btn" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white text-xs font-bold">✕</button>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-4 text-xs sm:text-sm">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 space-y-1">
+                            <p class="font-bold text-blue-600 dark:text-blue-400">¿Para qué sirve?</p>
+                            <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(data.purpose || '')}</p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 space-y-1">
+                            <p class="font-bold text-emerald-600 dark:text-emerald-400">Cómo la he utilizado</p>
+                            <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(data.usage || '')}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('close-tech-detail-btn')?.addEventListener('click', close);
+        });
+    });
+}
+
+function initHorizontalGridCarousel(trackId, prevId, nextId, counterId, cardSelector) {
+    const track = document.getElementById(trackId);
+    const prevBtn = document.getElementById(prevId);
+    const nextBtn = document.getElementById(nextId);
+    const counter = document.getElementById(counterId);
+    if (!track) return;
+
+    const cards = track.querySelectorAll(cardSelector);
+    const totalCols = Math.max(1, Math.ceil(cards.length / 2));
+
+    const getStep = () => {
+        const card = track.querySelector(cardSelector);
+        if (!card) return 260;
+        const gap = parseFloat(window.getComputedStyle(track).columnGap) || 16;
+        return card.offsetWidth + gap;
+    };
+
+    const update = () => {
+        const step = getStep();
+        const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+        let col = Math.min(Math.round(track.scrollLeft / step) + 1, totalCols);
+        if (track.scrollLeft >= maxScroll - 10) col = totalCols;
+        if (counter) counter.textContent = `${col} / ${totalCols}`;
+        if (prevBtn) prevBtn.disabled = track.scrollLeft <= 10;
+        if (nextBtn) nextBtn.disabled = track.scrollLeft >= maxScroll - 10;
+    };
+
+    prevBtn?.addEventListener('click', () => track.scrollBy({ left: -getStep(), behavior: 'smooth' }));
+    nextBtn?.addEventListener('click', () => track.scrollBy({ left: getStep(), behavior: 'smooth' }));
+    track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+    window.addEventListener('resize', update);
+    update();
+}
+
+function initProjectsSlider() {
+    const track = document.getElementById('projects-carousel-track');
+    const prevBtn = document.getElementById('project-prev-btn');
+    const nextBtn = document.getElementById('project-next-btn');
+    const counter = document.getElementById('projects-counter');
+    if (!track) return;
+
+    const cards = track.querySelectorAll('.project-card-item');
+    const total = cards.length;
+    const getStep = () => {
+        if (!cards.length) return track.clientWidth;
+        const gap = parseFloat(window.getComputedStyle(track).gap) || 16;
+        return cards[0].offsetWidth + gap;
+    };
+    const update = () => {
+        if (!total) return;
+        const step = getStep();
+        const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+        let idx = Math.min(Math.round(track.scrollLeft / step) + 1, total);
+        if (track.scrollLeft >= maxScroll - 10) idx = total;
+        if (counter) counter.textContent = `${idx} / ${total}`;
+        if (prevBtn) prevBtn.disabled = track.scrollLeft <= 10;
+        if (nextBtn) nextBtn.disabled = track.scrollLeft >= maxScroll - 10;
+    };
+    prevBtn?.addEventListener('click', () => track.scrollBy({ left: -getStep(), behavior: 'smooth' }));
+    nextBtn?.addEventListener('click', () => track.scrollBy({ left: getStep(), behavior: 'smooth' }));
+    track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+    window.addEventListener('resize', update);
+    update();
+}
+
+function initThemeAndMobileMenu() {
+    const html = document.documentElement;
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') html.classList.remove('dark');
+    else html.classList.add('dark');
+
+    const syncThemeUI = () => {
+        const isDark = html.classList.contains('dark');
+        document.querySelectorAll('.theme-toggle-btn i').forEach(i => {
+            i.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-600';
+        });
+        document.querySelectorAll('.theme-toggle-btn .theme-label').forEach(l => {
+            l.textContent = isDark ? 'Modo Claro' : 'Modo Oscuro';
+        });
+    };
+    syncThemeUI();
+
+    document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            html.classList.toggle('dark');
+            localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+            syncThemeUI();
+        });
+    });
+
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    if (menuBtn && mobileMenu) {
+        menuBtn.addEventListener('click', () => mobileMenu.classList.toggle('hidden'));
+        mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+    }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    initThemeAndMobileMenu();
+    const data = await fetchPublicPortfolioData();
+    document.getElementById('portfolio-loading-overlay')?.classList.add('hidden');
+    if (data && data.personal?.fullName) {
+        renderPortfolio(data);
+    } else {
+        showEmptyTemplateMode();
+    }
+});

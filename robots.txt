@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /intranet/
+Disallow: /tiare/intranet/
+Disallow: /curriculum/intranet/
+Disallow: /curriculum/tiare/intranet/
