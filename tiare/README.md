@@ -1,30 +1,39 @@
-# 🚀 Página Web & Portfolio Interactivo — Tiare Pérez Concha
+# 🚀 Portfolio Web Dinámico & Intranet Privada CV ATS
 
-Este repositorio contiene la página web de currículum vitae y portfolio personal interactivo de **Tiare Pérez Concha** (Analista Programadora & Estudiante de Ingeniería en Informática), desarrollada con HTML5, Tailwind CSS, JavaScript moderno y optimizada para **GitHub Pages** (costo $0).
+Este módulo combina un **Portfolio Web interactivo dinámico** con una **Intranet Privada para generar currículums optimizados para filtros IA / ATS**, gestionar tu historial de postulaciones con PDFs guardados en base de datos y editar tu perfil visualmente con respaldo/rollback automático.
+
+> Si clonaste este repositorio para usarlo con tus propios datos, sigue también la guía rápida en [`GUIA_CLONAR_PLANTILLA.md`](GUIA_CLONAR_PLANTILLA.md) y el [`README.md`](../README.md) principal.
 
 ---
 
-## 🌟 Características Destacadas para Reclutadores
+## 🌟 Características Principales
 
-- **CyberShell (Terminal Interactivo CLI)**: Permite a los reclutadores y líderes técnicos interactuar con el perfil mediante comandos (`whoami`, `skills`, `projects`, `pentest`, `contact`).
-- **Exportador a PDF Integrado**: Generador de CV ejecutivo de 1-2 páginas al presionar el botón "Descargar CV".
-- **Filtro de Proyectos**: Permite filtrar proyectos por *Mobile (Kotlin)*, *Microservicios (Spring Boot)*, *Pentesting (Metasploit/OpenVAS)* y *Cloud (AWS/Docker)*.
-- **Formulario de Contacto en Tiempo Real**: Integrado con Web3Forms / Formspree para recibir correos a `tiare.perezconcha@gmail.com` sin servidor propio.
-- **Dark/Light Mode**: Selector de tema visual fluido.
-- **Diseño Ultra-Responsivo**: Adaptado para celulares, tablets y escritorios.
+- **Portfolio Dinámico desde Cloud Firestore**: actualiza tu sitio en vivo desde la intranet sin tocar HTML. Cualquier sección que quede vacía (foto, métricas, proyectos, certificaciones, contacto) se omite automáticamente.
+- **Intranet Privada con Google Auth + Firestore Rules**: protegida en servidor (no solo en frontend) y bloqueada para buscadores (`robots.txt` + `noindex`).
+- **Generador de CV ATS en 3 pasos**:
+  1. Analiza la oferta laboral y explica **por qué** recomienda cada habilidad, experiencia y proyecto (todos sin marcar por defecto).
+  2. Genera CV limpio estilo Harvard en **PDF vectorial (`jsPDF`)**, **Word (`.doc`)** y **TXT**.
+  3. Evalúa de **0 a 100%** tu probabilidad real de entrevista sobre el CV generado + corrector ortográfico interactivo sobre el documento.
+- **Historial de Postulaciones con Versionado**: guarda empresa, cargo, URL, oferta completa, notas, estado y el **PDF exacto en Firestore**, con edición en vivo y guardado de nuevas versiones (`v2`, `v3`...).
+- **Editor Visual `Mis Datos y Portfolio`**:
+  - Menú lateral fijo con colores, contadores y secciones colapsables.
+  - Subida de CV actual (**PDF / Word `.docx` / TXT / JSON**) para rellenar con IA corrigiendo ortografía.
+  - **Preguntas guiadas + Mini Test de Perfil Profesional** (gratis sin IA) + **Coach de Carrera conversacional con IA** (intereses, cargo/sueldo esperado y plan de mejora con o sin estudios extra).
+  - Subida de archivos de **Certificaciones / Cursos** (PDF o imagen comprimida).
+  - **Borrador seguro y Rollback automático** (últimos 5 respaldos en `profile/backups`).
+- **Panel `Acceso e IA`**: gestión de correos Google autorizados, API Key privada (Gemini / OpenAI / DeepSeek) y **configurador visual de Base de Datos** con diagrama para Firebase, Supabase o Modo Local.
 
+---
 
+## ⚙️ Cómo adaptarlo si clonaste este repositorio
 
-## 📁 Estructura del Proyecto
-
-```
-curriculumpage/
-├── index.html        # Estructura principal y contenido del CV
-├── css/
-│   └── custom.css    # Estilos de terminal, animaciones y reglas de impresión PDF
-├── js/
-│   └── main.js        # Lógica del terminal CyberShell, filtros y temas
-├── assets/
-│   └── profile.jpg   # Foto de perfil
-└── README.md         # Guía de despliegue y documentación
-```
+1. **Base de datos (Firebase Recomendado)**:
+   - Crea un proyecto en [Firebase Console](https://console.firebase.google.com/), habilita **Google Auth** y **Cloud Firestore**.
+   - Reemplaza `tiare/intranet/js/firebase-config.js` con tu propia configuración (o genéralo directo desde **Acceso e IA → Conectar tu propia Base de Datos**).
+   - Actualiza tu correo administrador en `tiare/intranet/firestore.rules` y despliega las reglas (`npx firebase-tools deploy --only firestore:rules --project TU_ID`).
+   - Guía detallada: [`intranet/FIREBASE_SETUP.md`](intranet/FIREBASE_SETUP.md).
+2. **Otra base de datos (Supabase / Local)**:
+   - Adapta únicamente [`intranet/js/storage-service.js`](intranet/js/storage-service.js) y la lectura pública en [`js/portfolio-dynamic.js`](js/portfolio-dynamic.js) siguiendo el diagrama en la pestaña **Acceso e IA**.
+3. **Tus datos y tu API Key**:
+   - Entra a `/intranet/`, inicia sesión con tu cuenta de Google, ingresa tu API Key en **Acceso e IA** (nunca se sube a GitHub) y carga tu CV en **Mis Datos y Portfolio**.
+   - Presiona **Guardar y Publicar en Portfolio** para ver tu sitio web actualizado al instante.

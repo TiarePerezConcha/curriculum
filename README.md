@@ -1,0 +1,125 @@
+# 🚀 Portfolio Dinámico & Intranet Privada Generadora de CV ATS (con IA)
+
+Aplicación web **100% estática y gratuita ($0)** lista para **GitHub Pages**, compuesta por:
+
+1. **Portfolio Web Público Dinámico (`/tiare/`)**: se construye automáticamente desde **Cloud Firestore** (o desde tu propia base de datos) y **omite cualquier sección que dejes vacía** (foto, métricas, proyectos, certificaciones, etc.) sin romper el diseño.
+2. **Intranet Privada (`/intranet/` → `/tiare/intranet/`)**: protegida con **Google Auth + Firestore Security Rules** (`noindex, nofollow`), diseñada para gestionar tu perfil maestro y postular a ofertas laborales con CVs que superan filtros automáticos de IA / ATS.
+
+> **Privacidad al clonar:** Este repositorio funciona como **plantilla limpia**. No contiene datos personales sensibles, semillas locales ni API Keys de IA. Si clonas este proyecto en otro PC o lo publicas en tu propio GitHub Pages, verás la plantilla vacía con campos `[Ingresa ...]` y el asistente IA listo para cargar tus propios datos.
+
+---
+
+## ✨ Funcionalidades Principales
+
+### 1. Generador de CV ATS en 3 Pasos Honestos
+- **Paso 1 — Análisis de Oferta**: pega texto + URL + empresa + cargo + notas. Detecta palabras clave técnicas/gestión y recomienda con justificación (**"Por qué"**) qué **Habilidades Técnicas**, **Experiencias** y **Proyectos** incluir — **todas sin marcar por defecto** para que tú decidas.
+- **Paso 2 — Generación y Exportación Limpia**:
+  - **PDF ATS Vectorial (`jsPDF`)**: texto 100% seleccionable por filtros IA, 1 columna estilo Harvard, sin fechas ni URLs del navegador en los márgenes.
+  - Exportación adicional a **Word (`.doc`)**, **Texto Plano (`.txt`)** y simulador *"Qué lee la IA"*.
+- **Paso 3 — Evaluación Real (0–100%)**: calcula la probabilidad de llamado a entrevista **exclusivamente sobre el CV generado** (cobertura de palabras clave, evidencia real y formato ATS).
+- **Corrector Ortográfico Inline**: detecta tildes y puntuación directo sobre el documento (LanguageTool ES + reglas técnicas) con popover flotante **Cambiar / Omitir** sin ensuciar el PDF exportado.
+
+### 2. Historial de Postulaciones con PDF en BD y Versiones
+- Guarda cada postulación con empresa, cargo, URL, texto de oferta, notas privadas, estado (*Postulada, Entrevista, Prueba técnica, Oferta, Descartada*) y el **PDF ATS exacto en Base64 dentro de Firestore**.
+- Botón **Editar** que recarga la oferta y tus casillas marcadas en vivo, más **Guardar como Nuevo CV (`v2`, `v3`...)** vinculado a la misma oferta para comparar variantes.
+
+### 3. Panel `Mis Datos y Portfolio` (Editor Visual + IA + Rollback)
+- **Menú lateral con colores y secciones colapsables**: edita datos personales, estadísticas, experiencias, proyectos, habilidades, educación, certificaciones (con **subida de diplomas PDF/Imagen o URL**) e idiomas sin tocar JSON.
+- **Subir CV actual (PDF / Word `.docx` / TXT / JSON)**: lee tu currículum en el navegador y la IA rellena todos los campos corrigiendo ortografía.
+- **Preguntas guiadas + Mini Test de Perfil Profesional**:
+  - **Modo gratis sin IA**: calcula tu estilo de trabajo y competencias blandas.
+  - **Coach de Carrera Conversacional (con API Key)**: conversa libremente sobre tus hobbies, cargo ideal, expectativa salarial y recibe recomendaciones concretas para mejorar tu CV **sin estudios adicionales** o **con cursos/certificaciones de alto retorno**.
+- **Borrador seguro + Rollback automático en BD**: vaciar plantilla solo limpia el borrador en pantalla (no toca Firestore hasta presionar **Guardar y Publicar**). Además, cada guardado respalda automáticamente los últimos 5 snapshots en `profile/backups` para volver atrás en 1 clic.
+
+---
+
+## 🧱 Arquitectura de Base de Datos (Firebase Recomendado / Supabase / Local)
+
+Toda la persistencia vive encapsulada en un único adaptador: [`tiare/intranet/js/storage-service.js`](tiare/intranet/js/storage-service.js).
+
+```text
+  🌐 Portfolio Público (tiare/index.html)      🔐 Intranet Privada (tiare/intranet/)
+                    \                                      /
+                     └──────────> storage-service.js <────┘
+                                         │
+          ┌──────────────────────────────┼──────────────────────────────┐
+          ▼                              ▼                              ▼
+  🔥 Cloud Firestore              ⚡ Supabase (Alternativa)      💻 Modo Local
+  (Recomendado - $0 sin pausas)   (PostgreSQL + Auth + RLS)      (localStorage + JSON)
+```
+
+### Esquema de Colecciones / Tablas
+| Colección / Tabla | Permisos | Contenido |
+|---|---|---|
+| `public_portfolio/main` | Lectura pública · Escritura solo Admin | Datos públicos mostrados en tu Portfolio Web |
+| `profile/master` | Solo usuarios autorizados | Perfil maestro completo (CV ATS + Portfolio) |
+| `profile/backups` | Solo usuarios autorizados | Últimos 5 snapshots automáticos para Rollback |
+| `applications/{id}` | Solo usuarios autorizados | Historial de postulaciones + PDF ATS Base64 |
+| `authorized_emails/{email}` | Lectura propia/Admin · Escritura Admin | Correos Google adicionales autorizados |
+| `settings/ai` | Solo usuarios autorizados | Proveedor IA, modelo y API Key privada |
+
+---
+
+## 🛠️ Guía Rápida para Clonar y Usar con Tus Propios Datos
+
+### Paso 1: Clonar o hacer Fork del repositorio
+```bash
+git clone https://github.com/TiarePerezConcha/curriculum.git
+cd curriculum
+```
+
+### Paso 2: Conectar tu propia Base de Datos (Firebase — Recomendado, $0)
+1. Crea un proyecto gratuito en [Firebase Console](https://console.firebase.google.com/) (Plan Spark).
+2. Activa **Authentication → Sign-in method → Google** y añade tu dominio (ej. `tu-usuario.github.io` y `localhost`) en **Settings → Authorized domains**.
+3. Activa **Cloud Firestore** en modo producción.
+4. En **Project Settings → Your apps → Web**, copia tu `firebaseConfig` y reemplázalo junto a tu correo Gmail en:
+   - `tiare/intranet/js/firebase-config.js` *(también puedes generarlo y descargarlo desde el configurador visual dentro de **Acceso e IA**)*
+   - `tiare/intranet/firestore.rules` (cambia los correos de `isPrimaryAdmin()` por tu correo) y despliega las reglas:
+     ```bash
+     npx firebase-tools login
+     npx firebase-tools deploy --only firestore:rules --project TU_PROJECT_ID
+     ```
+5. *(Opcional)* Si prefieres **Supabase** o una BD propia, solo debes adaptar los métodos CRUD de `tiare/intranet/js/storage-service.js` y la lectura pública en `tiare/js/portfolio-dynamic.js` usando el esquema de arriba.
+
+### Paso 3: Conectar tu propia API Key de IA (Opcional)
+- El generador ATS, el corrector ortográfico y el Mini Test funcionan **100% gratis sin API Key**.
+- Para activar el **Llenado automático desde CV**, **Refinamiento IA** y el **Coach de Carrera conversacional**, ingresa tu clave gratuita de **Google Gemini** (o OpenAI / DeepSeek) en la pestaña **Acceso e IA** de la intranet.
+- La clave se guarda **únicamente en tu documento privado `settings/ai` en Firestore** — nunca se sube a GitHub.
+
+### Paso 4: Cargar tus datos y publicar en GitHub Pages
+1. Abre `tu-sitio/intranet/` e inicia sesión con tu cuenta de Google autorizada.
+2. En **Mis Datos y Portfolio**, sube tu CV actual (**PDF / Word / TXT**) o completa tus tarjetas manualmente.
+3. Haz clic en **Guardar y Publicar en Portfolio**.
+4. Activa **GitHub Pages** en *Settings → Pages* apuntando a la rama `main` (`/`).
+
+---
+
+## 📁 Estructura del Repositorio
+
+```text
+curriculum/
+├── index.html                           # Redirección a tiare/
+├── intranet/index.html                  # Redirección a tiare/intranet/ (noindex)
+├── robots.txt                           # Bloquea indexación de la intranet
+├── README.md                            # Documentación general e instrucciones de clonado
+└── tiare/
+    ├── index.html                       # Portfolio público dinámico (plantilla limpia)
+    ├── README.md                        # Guía del módulo Portfolio & Intranet
+    ├── GUIA_CLONAR_PLANTILLA.md         # Checklist rápido para clones
+    ├── css/custom.css                   # Estilos del portfolio público
+    ├── js/portfolio-dynamic.js          # Motor Firestore + omisión de secciones vacías
+    └── intranet/
+        ├── index.html                   # SPA privada (Generador, Historial, Mis Datos, Acceso e IA)
+        ├── firestore.rules              # Reglas de seguridad Firestore
+        ├── FIREBASE_SETUP.md            # Guía detallada paso a paso de Firebase
+        ├── css/intranet.css             # Estilos ATS, impresión limpia y corrector inline
+        └── js/
+            ├── app.js                   # Controlador principal, chat Coach IA y rollback
+            ├── ats-engine.js            # Motor ATS 3 pasos + integración Gemini/OpenAI/DeepSeek
+            ├── cv-renderer.js           # Vista Harvard ATS + exportación PDF vectorial/Word/TXT
+            ├── grammar-assistant.js     # Corrector ortográfico inline (LanguageTool + reglas ES)
+            ├── profile-data.js          # Plantilla vacía base
+            ├── profile-editor-ui.js     # Editor visual por tarjetas + subida de certificados
+            ├── storage-service.js       # Adaptador único de BD (Firestore / Local + backups)
+            └── firebase-config.js       # Configuración Firebase del proyecto
+```

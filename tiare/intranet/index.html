@@ -695,6 +695,19 @@
                     </button>
                 </div>
 
+                <!-- Banner de Borrador sin Publicar (aparece al vaciar plantilla o editar antes de publicar) -->
+                <div id="profile-unsaved-banner" class="hidden p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-400/60 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400 text-base"></i>
+                        <span id="profile-unsaved-text">Estás editando un borrador local. Tus datos en Firestore y tu Portfolio Público NO cambiarán hasta que presiones "Guardar y Publicar".</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-discard-draft" type="button" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-amber-400/60 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left"></i> Volver atrás (Descartar borrador)
+                        </button>
+                    </div>
+                </div>
+
                 <!-- LAYOUT 2 COLUMNAS: MENÚ LATERAL STICKY + SECCIONES COLAPSABLES DE COLORES -->
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
 
@@ -777,8 +790,21 @@
                                 <a href="../index.html" target="_blank" class="w-full px-3 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5">
                                     <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i> Ver mi Portfolio en vivo
                                 </a>
-                                <button id="btn-reset-profile" type="button" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 text-slate-600 dark:text-slate-400 text-xs font-bold transition-colors">
-                                    <i class="fa-solid fa-eraser mr-1"></i> Vaciar Plantilla
+
+                                <!-- Respaldos / Rollback en BD (por si guardas o vacías por error) -->
+                                <details id="profile-backups-details" class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 space-y-2">
+                                    <summary class="cursor-pointer text-[11px] font-extrabold text-amber-800 dark:text-amber-300 flex items-center justify-between gap-1">
+                                        <span><i class="fa-solid fa-clock-rotate-left mr-1"></i> Respaldos BD (Rollback)</span>
+                                        <span id="nav-count-backups" class="px-1.5 py-0.5 rounded-full bg-amber-500/20 font-mono text-[10px]">0</span>
+                                    </summary>
+                                    <p class="text-[10px] text-slate-600 dark:text-slate-400 leading-snug">
+                                        Cada vez que publicas se guarda una copia automática en Firestore para volver atrás si hubo un error.
+                                    </p>
+                                    <div id="profile-backups-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                                </details>
+
+                                <button id="btn-reset-profile" type="button" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 text-slate-600 dark:text-slate-400 text-xs font-bold transition-colors" title="Solo limpia el borrador en pantalla; no modifica la BD hasta que presiones Guardar y Publicar">
+                                    <i class="fa-solid fa-eraser mr-1"></i> Vaciar Plantilla (Borrador)
                                 </button>
                             </div>
                         </div>
@@ -921,9 +947,65 @@
                                                 <i class="fa-solid fa-plus"></i> Añadir fortalezas a Habilidades
                                             </button>
                                             <button id="btn-send-discovery-to-ai" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
-                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Enriquecer mi Perfil con estas respuestas (IA)
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Corregir ortografía y enriquecer Perfil (IA)
                                             </button>
                                         </div>
+                                    </div>
+                                </div>
+
+                                <!-- Bloque C: Conversación Libre con Coach de Carrera IA (SOLO SI USA IA, SEPARADO DEL MODO GRATIS) -->
+                                <div class="space-y-3 pt-5 border-t-2 border-dashed border-fuchsia-300/60 dark:border-fuchsia-800/60">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <span class="px-2.5 py-0.5 rounded-full bg-purple-600/15 text-purple-700 dark:text-purple-300 text-[10px] font-mono font-extrabold uppercase">Solo con IA conectada (API Key)</span>
+                                            <h4 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2 mt-1">
+                                                <i class="fa-solid fa-comments text-purple-500"></i> 3. Conversación libre con tu Coach de Carrera IA (descubre habilidades, cargo ideal, renta y mejoras con o sin estudios extra)
+                                            </h4>
+                                        </div>
+                                        <button id="btn-clear-coach-chat" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-500 hover:text-rose-600">
+                                            Reiniciar chat
+                                        </button>
+                                    </div>
+
+                                    <!-- Temas sugeridos de 1 clic -->
+                                    <div class="space-y-1.5">
+                                        <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Sugerencias para empezar a conversar (haz clic o escribe tu propio tema):</p>
+                                        <div class="flex flex-wrap gap-2">
+                                            <button type="button" data-coach-prompt="Conversa conmigo sobre mis intereses, actividades cotidianas y proyectos para descubrir habilidades ocultas que pueda sumar a mi CV." class="px-3 py-1.5 rounded-full bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs font-bold transition-colors">
+                                                ✨ Descubrir habilidades ocultas
+                                            </button>
+                                            <button type="button" data-coach-prompt="Quiero conversar sobre el tipo de trabajo que busco y mi expectativa de sueldo. Pregúntame qué cargo y renta tengo en mente para orientarme." class="px-3 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-colors">
+                                                💼 Cargo deseado y expectativa de sueldo
+                                            </button>
+                                            <button type="button" data-coach-prompt="¿Cómo puedo mejorar hoy mismo mi currículum SIN estudiar una carrera ni cursos adicionales, aprovechando mejor lo que ya sé?" class="px-3 py-1.5 rounded-full bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-bold transition-colors">
+                                                🚀 Mejorar CV sin estudios extra
+                                            </button>
+                                            <button type="button" data-coach-prompt="¿Qué cursos cortos, certificaciones o estudios adicionales con mayor retorno me recomendarías para subir mi perfil y rango salarial?" class="px-3 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors">
+                                                🎓 Ruta con estudios / certificaciones
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Ventana de mensajes del chat -->
+                                    <div id="coach-chat-messages" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 min-h-[140px] max-h-[340px] overflow-y-auto space-y-3 text-xs sm:text-sm">
+                                        <p class="text-xs text-slate-500 dark:text-slate-400 italic">
+                                            Elige una sugerencia arriba o cuéntale al Coach IA sobre tus intereses, el trabajo que esperas obtener, tu expectativa de sueldo o cosas que haces en tu día a día. La IA corrige automáticamente tu ortografía si decides llevar los hallazgos al CV.
+                                        </p>
+                                    </div>
+
+                                    <!-- Input de conversación -->
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <input id="coach-chat-input" type="text" placeholder="Ej: Me gustaría un cargo remoto sobre $1.500.000, me gusta organizar procesos y ayudar a gente..." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-purple-500">
+                                        <button id="btn-coach-send" type="button" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                            <i class="fa-solid fa-paper-plane"></i> Enviar
+                                        </button>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Si descubres nuevas habilidades o logros en el chat, puedes pasarlos directo al borrador de tu perfil (con ortografía corregida).</span>
+                                        <button id="btn-apply-coach-to-profile" type="button" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Aplicar hallazgos de esta charla a mi Perfil
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -1105,17 +1187,121 @@
                     </div>
                 </div>
 
-                <!-- BLOQUE REFERENCIA FIREBASE -->
-                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-3">
-                    <div class="flex items-center justify-between flex-wrap gap-2">
-                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white font-heading">
-                            <i class="fa-solid fa-fire text-amber-500 mr-1.5"></i> Estado de Conexión Firebase (curriculum-efcdf)
-                        </h3>
-                        <span id="settings-firebase-status" class="text-xs font-mono font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800"></span>
+                <!-- PANEL CONFIGURACIÓN Y CONEXIÓN DE BASE DE DATOS (FIREBASE RECOMENDADO + DIAGRAMA SUPABASE / LOCAL) -->
+                <div class="bg-white dark:bg-slate-900 border-2 border-amber-500/30 rounded-3xl p-6 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                        <div class="space-y-1">
+                            <span class="text-[11px] font-mono font-extrabold uppercase text-amber-600 dark:text-amber-400">Base de Datos &amp; Despliegue Propio</span>
+                            <h3 class="text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-database text-amber-500"></i> Conectar tu propia Base de Datos (Firebase Recomendado / Supabase / Local)
+                            </h3>
+                        </div>
+                        <span id="settings-firebase-status" class="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800"></span>
                     </div>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Las reglas de seguridad en servidor se encuentran en <code class="font-mono">tiare/intranet/firestore.rules</code> y la guía paso a paso en <code class="font-mono">tiare/intranet/FIREBASE_SETUP.md</code>.
-                    </p>
+
+                    <div class="grid xl:grid-cols-12 gap-6 items-start">
+                        <!-- Izquierda: Configurador Firebase para nuevos usuarios que clonen -->
+                        <div class="xl:col-span-6 space-y-4">
+                            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1">
+                                <p class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-fire text-amber-500"></i> Opción 1 (Recomendada — $0 sin pausas): Cloud Firestore + Google Auth
+                                </p>
+                                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    Si clonaste este repositorio, pega aquí los datos de tu proyecto Firebase (<code class="font-mono">firebaseConfig</code>) y tu correo Google principal para generar automáticamente tu archivo <code class="font-mono">firebase-config.js</code> o probarlo en este navegador.
+                                </p>
+                            </div>
+
+                            <div class="grid sm:grid-cols-2 gap-3 text-xs">
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">Project ID *</label>
+                                    <input id="db-fb-projectId" type="text" placeholder="mi-portfolio-cv" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">API Key *</label>
+                                    <input id="db-fb-apiKey" type="text" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">Auth Domain *</label>
+                                    <input id="db-fb-authDomain" type="text" placeholder="mi-portfolio-cv.firebaseapp.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">Storage Bucket</label>
+                                    <input id="db-fb-storageBucket" type="text" placeholder="mi-portfolio-cv.firebasestorage.app" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">Messaging Sender ID</label>
+                                    <input id="db-fb-messagingSenderId" type="text" placeholder="1234567890" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">App ID *</label>
+                                    <input id="db-fb-appId" type="text" placeholder="1:123456:web:abcdef..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                                <div class="sm:col-span-2 space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300">Tu correo Google Administrador Principal *</label>
+                                    <input id="db-fb-adminEmail" type="email" placeholder="tu.correo@gmail.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button id="btn-download-fb-config" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-download"></i> Descargar firebase-config.js
+                                </button>
+                                <button id="btn-apply-fb-override" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plug"></i> Probar mi Firebase aquí
+                                </button>
+                                <button id="btn-reset-fb-override" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-bold">
+                                    Restaurar Firebase por defecto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Derecha: Diagrama visual de Arquitectura y Alternativas (Supabase / Local) -->
+                        <div class="xl:col-span-6 space-y-4">
+                            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
+                                <p class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-diagram-project text-indigo-500"></i> Diagrama de Arquitectura y Colecciones / Tablas (Adaptable a cualquier BD)
+                                </p>
+                                <!-- Diagrama visual limpio -->
+                                <div class="space-y-2 text-[11px] font-mono">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-800 dark:text-blue-200 text-center font-bold">
+                                            🌐 Portfolio Público<br><span class="text-[10px] font-normal">tiare/index.html</span>
+                                        </div>
+                                        <div class="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-800 dark:text-purple-200 text-center font-bold">
+                                            🔐 Intranet Privada<br><span class="text-[10px] font-normal">tiare/intranet/</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-center text-slate-400">↓ Capa única de persistencia: <strong class="text-emerald-600 dark:text-emerald-400">storage-service.js</strong> ↓</div>
+                                    <div class="grid sm:grid-cols-3 gap-2">
+                                        <div class="p-2.5 rounded-xl bg-amber-500/10 border-2 border-amber-500/40 space-y-1">
+                                            <p class="font-extrabold text-amber-800 dark:text-amber-300">🔥 Firebase (Actual)</p>
+                                            <p class="text-[10px] text-slate-600 dark:text-slate-400 font-sans">Plan Spark $0, sin pausa por inactividad, Google Auth + Firestore Rules.</p>
+                                        </div>
+                                        <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+                                            <p class="font-extrabold text-emerald-800 dark:text-emerald-300">⚡ Supabase (SQL)</p>
+                                            <p class="text-[10px] text-slate-600 dark:text-slate-400 font-sans">PostgreSQL + Auth + RLS. Reemplaza los 9 métodos en <code class="font-mono">storage-service.js</code>.</p>
+                                        </div>
+                                        <div class="p-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 space-y-1">
+                                            <p class="font-extrabold text-slate-800 dark:text-slate-200">💻 Local / JSON</p>
+                                            <p class="text-[10px] text-slate-600 dark:text-slate-400 font-sans">Sin servidor: <code class="font-mono">localStorage</code> + exportar/importar respaldo JSON.</p>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-900 text-emerald-300 space-y-1 leading-relaxed text-[11px]">
+                                        <p class="text-slate-400 font-bold">// Esquema exacto de colecciones / tablas:</p>
+                                        <p>• <span class="text-cyan-300">public_portfolio/main</span> → Lectura pública, escritura solo Admin</p>
+                                        <p>• <span class="text-blue-300">profile/master</span> → Perfil maestro privado (CV ATS + Portfolio)</p>
+                                        <p>• <span class="text-amber-300">profile/backups</span> → Últimos 5 snapshots automáticos (Rollback)</p>
+                                        <p>• <span class="text-purple-300">applications/{id}</span> → Historial de postulaciones + PDF Base64</p>
+                                        <p>• <span class="text-rose-300">authorized_emails/{email}</span> → Correos invitados autorizados</p>
+                                        <p>• <span class="text-emerald-300">settings/ai</span> → Proveedor, modelo y API Key privada del usuario</p>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Guías completas en <code class="font-mono">tiare/README.md</code>, <code class="font-mono">tiare/GUIA_CLONAR_PLANTILLA.md</code> y <code class="font-mono">tiare/intranet/FIREBASE_SETUP.md</code>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
         </main>

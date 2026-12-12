@@ -3,7 +3,14 @@
 // ============================================================================
 
 import { DEFAULT_PROFILE_DATA, isProfileEmpty } from './profile-data.js';
-import { isFirebaseConfigured, PRIMARY_ADMIN_EMAILS } from './firebase-config.js';
+import {
+    FIREBASE_CONFIG,
+    HAS_CUSTOM_FIREBASE_OVERRIDE,
+    isFirebaseConfigured,
+    PRIMARY_ADMIN_EMAILS,
+    saveCustomFirebaseOverride,
+    clearCustomFirebaseOverride
+} from './firebase-config.js';
 import { storageService } from './storage-service.js';
 import {
     analyzeOfferForRecommendations,
@@ -13,7 +20,8 @@ import {
     refineCVWithAI,
     testAIConnection,
     polishGrammarWithAI,
-    buildProfileFromFreeTextWithAI
+    buildProfileFromFreeTextWithAI,
+    chatWithCareerCoachAI
 } from './ats-engine.js';
 import { reviewCVGrammar, applyGrammarIssue, applyAllGrammarIssues, addIgnoredGrammarWord } from './grammar-assistant.js';
 import {
@@ -78,6 +86,9 @@ const state = {
     aiSettings: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite', language: 'es' },
     applications: [],
     authorizedEmails: [],
+    profileBackups: [],
+    hasUnsavedDraft: false,
+    coachChatHistory: [],
     currentAnalysis: null,
     currentCV: null,
     currentDiagnostics: null,
@@ -238,19 +249,24 @@ async function onAuthenticated(user) {
 
 async function loadAllData() {
     try {
-        const [profile, aiSettings, applications, authorizedEmails] = await Promise.all([
+        const [profile, aiSettings, applications, authorizedEmails, profileBackups] = await Promise.all([
             storageService.loadProfile(),
             storageService.loadAISettings(),
             storageService.listApplications(),
-            storageService.listAuthorizedEmails()
+            storageService.listAuthorizedEmails(),
+            storageService.listProfileBackups().catch(() => [])
         ]);
         state.profile = profile;
         state.aiSettings = aiSettings;
         state.applications = applications;
         state.authorizedEmails = authorizedEmails;
+        state.profileBackups = profileBackups;
+        setProfileUnsavedDraft(false);
 
         hydrateProfileForm();
         hydrateAISettingsForm();
+        hydrateDbConfigForm();
+        renderProfileBackups();
         renderAuthorizedEmails();
         renderHistory();
         await checkLocalSeedAvailability();
@@ -447,19 +463,73 @@ function bindWorkspaceUI() {
 
     document.getElementById('prof-json-editor')?.addEventListener('input', () => {
         jsonManuallyEdited = true;
+        setProfileUnsavedDraft(true);
     });
     document.getElementById('prof-hero-bio')?.addEventListener('input', (e) => {
         state.profile.portfolioHeroBio = e.target.value;
         jsonManuallyEdited = false;
         syncJsonEditorFromState();
+        setProfileUnsavedDraft(true);
     });
-    document.getElementById('btn-reset-profile')?.addEventListener('click', async () => {
-        if (!confirm('¿Vaciar la plantilla del perfil maestro? (Tu portfolio omitirá secciones vacías al publicar).')) return;
+    ['prof-name', 'prof-headline', 'prof-email', 'prof-phone', 'prof-location', 'prof-linkedin', 'prof-photo', 'prof-cv-pdf', 'prof-summary'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', () => setProfileUnsavedDraft(true));
+    });
+
+    // Vaciar Plantilla: SOLO limpia el borrador en pantalla (NO borra Firestore ni Portfolio hasta Guardar y Publicar)
+    document.getElementById('btn-reset-profile')?.addEventListener('click', () => {
+        if (!confirm('¿Vaciar el borrador en pantalla?\n\nTranquila: esto NO modificará tu base de datos ni tu Portfolio Público hasta que presiones "Guardar y Publicar". También podrás descartar el borrador o usar Respaldos BD (Rollback).')) return;
         state.profile = structuredClone(DEFAULT_PROFILE_DATA);
-        await storageService.saveProfile(state.profile);
         hydrateProfileForm();
-        resetGeneratorUIState();
-        showToast('Plantilla de perfil vaciada.', 'info');
+        setProfileUnsavedDraft(true, 'Plantilla vaciada solo en borrador. Tus datos reales siguen intactos en Firestore hasta que presiones "Guardar y Publicar".');
+        showToast('Borrador vaciado en pantalla (Firestore y Portfolio siguen intactos).', 'info');
+    });
+
+    document.getElementById('btn-discard-draft')?.addEventListener('click', async () => {
+        try {
+            state.profile = await storageService.loadProfile();
+            hydrateProfileForm();
+            setProfileUnsavedDraft(false);
+            showToast('Borrador descartado. Se recargaron tus datos guardados desde Firestore.', 'success');
+        } catch (err) {
+            showToast(`Error recargando datos: ${err.message}`, 'error');
+        }
+    });
+
+    // Coach de Carrera Conversacional con IA (solo con API Key)
+    document.querySelectorAll('[data-coach-prompt]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const prompt = btn.getAttribute('data-coach-prompt');
+            if (prompt) handleSendCoachMessage(prompt);
+        });
+    });
+    document.getElementById('btn-coach-send')?.addEventListener('click', () => {
+        const input = document.getElementById('coach-chat-input');
+        const msg = input?.value.trim();
+        if (msg) {
+            input.value = '';
+            handleSendCoachMessage(msg);
+        }
+    });
+    document.getElementById('coach-chat-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('btn-coach-send')?.click();
+        }
+    });
+    document.getElementById('btn-clear-coach-chat')?.addEventListener('click', () => {
+        state.coachChatHistory = [];
+        renderCoachChat();
+        showToast('Conversación reiniciada.', 'info');
+    });
+    document.getElementById('btn-apply-coach-to-profile')?.addEventListener('click', handleApplyCoachChatToProfile);
+
+    // Configurador de Base de Datos (Firebase / Supabase / Local)
+    document.getElementById('btn-download-fb-config')?.addEventListener('click', handleDownloadFirebaseConfigFile);
+    document.getElementById('btn-apply-fb-override')?.addEventListener('click', handleApplyFirebaseOverride);
+    document.getElementById('btn-reset-fb-override')?.addEventListener('click', () => {
+        clearCustomFirebaseOverride();
+        showToast('Restaurando configuración Firebase del proyecto...', 'info');
+        setTimeout(() => window.location.reload(), 600);
     });
 
     // Settings: Authorized emails
@@ -1711,6 +1781,68 @@ function hydrateProfileForm() {
     renderVisualProfileEditor(state.profile, () => {
         jsonManuallyEdited = false;
         syncJsonEditorFromState();
+        setProfileUnsavedDraft(true);
+    });
+}
+
+function setProfileUnsavedDraft(isDirty, customMessage = '') {
+    state.hasUnsavedDraft = Boolean(isDirty);
+    const banner = document.getElementById('profile-unsaved-banner');
+    const txt = document.getElementById('profile-unsaved-text');
+    if (!banner) return;
+    banner.classList.toggle('hidden', !state.hasUnsavedDraft);
+    if (customMessage && txt) {
+        txt.textContent = customMessage;
+    } else if (txt) {
+        txt.textContent = 'Tienes cambios sin publicar en borrador. Tus datos en Firestore y tu Portfolio Público NO cambiarán hasta que presiones "Guardar y Publicar".';
+    }
+}
+
+function renderProfileBackups() {
+    const listEl = document.getElementById('profile-backups-list');
+    const countEl = document.getElementById('nav-count-backups');
+    const backups = state.profileBackups || [];
+    if (countEl) countEl.textContent = String(backups.length);
+    if (!listEl) return;
+
+    if (!backups.length) {
+        listEl.innerHTML = '<p class="text-[10px] text-slate-500 italic">Aún no hay respaldos previos. Se creará uno automáticamente al publicar.</p>';
+        return;
+    }
+
+    listEl.innerHTML = backups.map((bk, idx) => {
+        const dt = bk.savedAt
+            ? new Date(bk.savedAt).toLocaleString('es-CL', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+            : '';
+        return `
+            <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-400/30 space-y-1">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">#${idx + 1} · ${escapeHtml(dt)}</span>
+                    <button type="button" data-restore-backup="${escapeHtml(bk.id)}" class="px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold">
+                        Restaurar
+                    </button>
+                </div>
+                <p class="text-[10px] text-slate-600 dark:text-slate-400 truncate" title="${escapeHtml(bk.summaryLabel || '')}">${escapeHtml(bk.summaryLabel || bk.reason || 'Versión guardada')}</p>
+            </div>
+        `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-restore-backup]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-restore-backup');
+            if (!confirm('¿Restaurar esta versión anterior en tu Perfil Maestro y Portfolio Público?\n(Tu versión actual también quedará respaldada antes de restaurar).')) return;
+            try {
+                state.profile = await storageService.restoreProfileBackup(id);
+                state.profileBackups = await storageService.listProfileBackups();
+                setProfileUnsavedDraft(false);
+                hydrateProfileForm();
+                renderProfileBackups();
+                updateProfileDbStatus();
+                showToast('¡Versión anterior restaurada en Firestore y publicada en tu Portfolio!', 'success');
+            } catch (err) {
+                showToast(`Error al restaurar: ${err.message}`, 'error');
+            }
+        });
     });
 }
 
@@ -1746,10 +1878,14 @@ async function handleAIFillProfile() {
                 ...(res.profile.personal || {})
             }
         };
-        state.profile = await storageService.saveProfile(merged);
+        state.profile = await storageService.saveProfile(merged, { backupReason: 'Antes de rellenar con IA' });
         await storageService.publishPublicPortfolio(state.profile);
+        state.profileBackups = await storageService.listProfileBackups().catch(() => state.profileBackups);
+        setProfileUnsavedDraft(false);
         hydrateProfileForm();
-        showToast('¡Perfil y Portfolio generados con IA y publicados! Las secciones vacías se omitirán automáticamente.', 'success');
+        renderProfileBackups();
+        updateProfileDbStatus();
+        showToast('¡Perfil y Portfolio actualizados con IA (con ortografía corregida) y respaldo guardado!', 'success');
     } catch (err) {
         console.error(err);
         showToast(err.message, 'error');
@@ -1790,12 +1926,15 @@ async function handleSaveProfile() {
             ...structuredOverride
         };
 
-        await storageService.saveProfile(state.profile);
+        state.profile = await storageService.saveProfile(state.profile, { backupReason: 'Antes de publicar cambios' });
         await storageService.publishPublicPortfolio(state.profile);
+        state.profileBackups = await storageService.listProfileBackups().catch(() => state.profileBackups);
+        setProfileUnsavedDraft(false);
         hydrateProfileForm();
+        renderProfileBackups();
         updateProfileDbStatus();
         if (state.currentAnalysis) handleAnalyzeOffer();
-        showToast('¡Datos guardados y Portfolio Web actualizado en Firestore!', 'success');
+        showToast('¡Datos guardados y Portfolio Web actualizado en Firestore! (Respaldo anterior guardado).', 'success');
     } catch (err) {
         showToast(`Error guardando perfil (revisa el JSON si editaste Modo Avanzado): ${err.message}`, 'error');
     }
@@ -1807,7 +1946,7 @@ function updateProfileDbStatus() {
     const isFb = state.user?.mode === 'firebase';
     const updated = state.profile?.updatedAt ? formatDate(state.profile.updatedAt) : '';
     txt.textContent = isFb
-        ? `Cloud Firestore (curriculum-efcdf)${updated ? ` · ${updated}` : ''}`
+        ? `Cloud Firestore (${FIREBASE_CONFIG.projectId})${updated ? ` · ${updated}` : ''}`
         : 'Modo Local (navegador)';
 }
 
@@ -1982,9 +2121,49 @@ function handleApplySoftSkillsLocal() {
         });
     }
     hydrateProfileForm();
+    setProfileUnsavedDraft(true);
     const skillsSec = document.getElementById('sec-skills');
     if (skillsSec) skillsSec.open = true;
-    showToast('Fortalezas blandas añadidas al bloque Habilidades. Recuerda presionar "Guardar y Publicar".', 'success');
+    showToast('Fortalezas blandas añadidas al borrador de Habilidades. Presiona "Guardar y Publicar" para aplicar.', 'success');
+}
+
+function cleanFastSpanishInput(text = '') {
+    const fixes = [
+        [/\btambien\b/gi, 'también'],
+        [/\bademas\b/gi, 'además'],
+        [/\bmas\b/gi, 'más'],
+        [/\bprogramacion\b/gi, 'programación'],
+        [/\binformacion\b/gi, 'información'],
+        [/\bautomatizacion\b/gi, 'automatización'],
+        [/\badministracion\b/gi, 'administración'],
+        [/\bgestion\b/gi, 'gestión'],
+        [/\bcomunicacion\b/gi, 'comunicación'],
+        [/\borganizacion\b/gi, 'organización'],
+        [/\bresolucion\b/gi, 'resolución'],
+        [/\banalisis\b/gi, 'análisis'],
+        [/\btecnico\b/gi, 'técnico'],
+        [/\btecnica\b/gi, 'técnica'],
+        [/\btecnologias\b/gi, 'tecnologías'],
+        [/\btecnologia\b/gi, 'tecnología'],
+        [/\bcurriculum\b/gi, 'currículum'],
+        [/\bingles\b/gi, 'inglés'],
+        [/\bespanol\b/gi, 'español'],
+        [/\blider\b/gi, 'líder'],
+        [/\brapido\b/gi, 'rápido'],
+        [/\bfacil\b/gi, 'fácil'],
+        [/\bdificil\b/gi, 'difícil'],
+        [/\blogre\b/gi, 'logré'],
+        [/\bdesarrolle\b/gi, 'desarrollé'],
+        [/\bimplemente\b/gi, 'implementé'],
+        [/\bdisene\b/gi, 'diseñé'],
+        [/\bmejore\b/gi, 'mejoré'],
+        [/\bautomatice\b/gi, 'automaticé'],
+        [/\bcoordine\b/gi, 'coordiné'],
+        [/\bcapacite\b/gi, 'capacité']
+    ];
+    let out = String(text || '').replace(/\s+/g, ' ').trim();
+    fixes.forEach(([rx, rep]) => { out = out.replace(rx, rep); });
+    return out;
 }
 
 async function handleSendDiscoveryToAI() {
@@ -1993,10 +2172,10 @@ async function handleSendDiscoveryToAI() {
         switchTab('settings');
         return;
     }
-    const qProblem = document.getElementById('disc-q-problem')?.value.trim() || '';
-    const qTools = document.getElementById('disc-q-tools')?.value.trim() || '';
-    const qLead = document.getElementById('disc-q-leadership')?.value.trim() || '';
-    const qGoal = document.getElementById('disc-q-goal')?.value.trim() || '';
+    const qProblem = cleanFastSpanishInput(document.getElementById('disc-q-problem')?.value || '');
+    const qTools = cleanFastSpanishInput(document.getElementById('disc-q-tools')?.value || '');
+    const qLead = cleanFastSpanishInput(document.getElementById('disc-q-leadership')?.value || '');
+    const qGoal = cleanFastSpanishInput(document.getElementById('disc-q-goal')?.value || '');
     const testRes = lastTestResult || computePersonalityProfile();
 
     if (!qProblem && !qTools && !qLead && !qGoal) {
@@ -2005,7 +2184,9 @@ async function handleSendDiscoveryToAI() {
     }
 
     const combinedText = `
-PERFIL ACTUAL DEL CANDIDATO (CONSERVAR TODO LO EXISTENTE Y SOLO ENRIQUECER CON LOS NUEVOS HALLAZGOS):
+INSTRUCCIÓN IMPORTANTE: Corrige cualquier falta de ortografía, tildes o redacción rápida del usuario antes de incorporar estos hallazgos al perfil. Conserva TODOS los datos reales actuales del perfil y solo agrega/enriquece con lo nuevo.
+
+PERFIL ACTUAL DEL CANDIDATO:
 ${JSON.stringify({
     personal: state.profile.personal,
     summaryBase: state.profile.summaryBase,
@@ -2017,7 +2198,7 @@ ${JSON.stringify({
     languages: state.profile.languages
 })}
 
-NUEVOS LOGROS Y DATOS RECORDADOS POR EL CANDIDATO:
+NUEVOS LOGROS Y DATOS RECORDADOS POR EL CANDIDATO (REVISAR Y CORREGIR ORTOGRAFÍA):
 - Problemas resueltos / mejoras logradas: ${qProblem || 'No indicado'}
 - Herramientas cotidianas que usa: ${qTools || 'No indicado'}
 - Liderazgo, proyectos propios o voluntariados: ${qLead || 'No indicado'}
@@ -2027,6 +2208,205 @@ NUEVOS LOGROS Y DATOS RECORDADOS POR EL CANDIDATO:
 
     document.getElementById('ai-onboarding-text').value = combinedText;
     await handleAIFillProfile();
+}
+
+// ==================== COACH DE CARRERA CONVERSACIONAL (SOLO IA) ====================
+
+function formatCoachMessageHtml(text = '') {
+    return escapeHtml(text)
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+}
+
+function renderCoachChat() {
+    const box = document.getElementById('coach-chat-messages');
+    const applyBtn = document.getElementById('btn-apply-coach-to-profile');
+    if (!box) return;
+
+    if (!state.coachChatHistory.length) {
+        box.innerHTML = `
+            <p class="text-xs text-slate-500 dark:text-slate-400 italic">
+                Elige una sugerencia arriba o cuéntale al Coach IA sobre tus intereses, el trabajo que esperas obtener, tu expectativa de sueldo o cosas que haces en tu día a día. La IA corrige automáticamente tu ortografía si decides llevar los hallazgos al CV.
+            </p>
+        `;
+        applyBtn?.classList.add('hidden');
+        return;
+    }
+
+    box.innerHTML = state.coachChatHistory.map(m => {
+        const isUser = m.role === 'user';
+        return `
+            <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[88%] px-3.5 py-2.5 rounded-2xl leading-relaxed ${
+                    isUser
+                        ? 'bg-purple-600 text-white rounded-br-sm'
+                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-bl-sm'
+                }">
+                    <p class="text-[10px] font-mono font-bold uppercase mb-1 ${isUser ? 'text-purple-200' : 'text-purple-600 dark:text-purple-400'}">
+                        ${isUser ? 'Tú' : 'Coach IA'}
+                    </p>
+                    <div>${formatCoachMessageHtml(m.content)}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+    applyBtn?.classList.toggle('hidden', state.coachChatHistory.length < 2);
+}
+
+async function handleSendCoachMessage(rawMessage) {
+    if (!state.aiSettings.apiKey) {
+        showToast('El Coach conversacional requiere tu API Key en "Acceso e IA" (el Mini Test de arriba sí es 100% gratis sin IA).', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const userMsg = String(rawMessage || '').trim();
+    if (!userMsg) return;
+
+    state.coachChatHistory.push({ role: 'user', content: userMsg });
+    renderCoachChat();
+
+    const btn = document.getElementById('btn-coach-send');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pensando...';
+
+    try {
+        const res = await chatWithCareerCoachAI(state.coachChatHistory, state.profile, state.aiSettings);
+        if (res.resolvedModel && res.resolvedModel !== state.aiSettings.model) {
+            state.aiSettings.model = res.resolvedModel;
+            document.getElementById('ai-model').value = res.resolvedModel;
+            storageService.saveAISettings(state.aiSettings).catch(() => {});
+        }
+        state.coachChatHistory.push({ role: 'assistant', content: res.reply });
+        renderCoachChat();
+    } catch (err) {
+        console.error(err);
+        state.coachChatHistory.pop();
+        renderCoachChat();
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+async function handleApplyCoachChatToProfile() {
+    if (!state.coachChatHistory.length) return;
+    const chatTranscript = state.coachChatHistory
+        .map(m => `${m.role === 'user' ? 'CANDIDATO' : 'COACH IA'}: ${cleanFastSpanishInput(m.content)}`)
+        .join('\n\n');
+
+    const combinedText = `
+INSTRUCCIÓN IMPORTANTE: Extrae únicamente las habilidades, logros, herramientas o enfoques REALES confirmados por el candidato durante esta conversación. Corrige TODA la ortografía, tildes y puntuación. Conserva intactos todos los datos reales existentes del perfil y solo enriquece lo nuevo.
+
+PERFIL ACTUAL:
+${JSON.stringify({
+    personal: state.profile.personal,
+    summaryBase: state.profile.summaryBase,
+    experiences: state.profile.experiences,
+    projects: state.profile.projects,
+    skillCategories: state.profile.skillCategories,
+    education: state.profile.education,
+    certifications: state.profile.certifications,
+    languages: state.profile.languages
+})}
+
+CONVERSACIÓN CON EL COACH IA:
+${chatTranscript}
+`.trim();
+
+    document.getElementById('ai-onboarding-text').value = combinedText;
+    await handleAIFillProfile();
+}
+
+// ==================== CONFIGURADOR VISUAL DE BASE DE DATOS (FIREBASE / SUPABASE / LOCAL) ====================
+
+function hydrateDbConfigForm() {
+    const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v || '';
+    };
+    setVal('db-fb-projectId', FIREBASE_CONFIG.projectId);
+    setVal('db-fb-apiKey', FIREBASE_CONFIG.apiKey);
+    setVal('db-fb-authDomain', FIREBASE_CONFIG.authDomain);
+    setVal('db-fb-storageBucket', FIREBASE_CONFIG.storageBucket);
+    setVal('db-fb-messagingSenderId', FIREBASE_CONFIG.messagingSenderId);
+    setVal('db-fb-appId', FIREBASE_CONFIG.appId);
+    setVal('db-fb-adminEmail', PRIMARY_ADMIN_EMAILS[0] || '');
+
+    document.getElementById('btn-reset-fb-override')?.classList.toggle('hidden', !HAS_CUSTOM_FIREBASE_OVERRIDE);
+}
+
+function readDbFirebaseForm() {
+    const cfg = {
+        apiKey: document.getElementById('db-fb-apiKey')?.value.trim() || '',
+        authDomain: document.getElementById('db-fb-authDomain')?.value.trim() || '',
+        projectId: document.getElementById('db-fb-projectId')?.value.trim() || '',
+        storageBucket: document.getElementById('db-fb-storageBucket')?.value.trim() || '',
+        messagingSenderId: document.getElementById('db-fb-messagingSenderId')?.value.trim() || '',
+        appId: document.getElementById('db-fb-appId')?.value.trim() || ''
+    };
+    const adminEmail = document.getElementById('db-fb-adminEmail')?.value.trim().toLowerCase() || '';
+    if (!cfg.projectId || !cfg.apiKey || !cfg.authDomain || !adminEmail) {
+        throw new Error('Completa Project ID, API Key, Auth Domain y tu correo Google Administrador.');
+    }
+    return { cfg, adminEmail };
+}
+
+function handleDownloadFirebaseConfigFile() {
+    try {
+        const { cfg, adminEmail } = readDbFirebaseForm();
+        const fileContent = `// Generado desde la Intranet CV ATS — Reemplaza tiare/intranet/js/firebase-config.js
+export const CUSTOM_FIREBASE_STORAGE_KEY = 'cv_intranet_custom_firebase_v1';
+
+export const PRIMARY_ADMIN_EMAILS = [
+    '${adminEmail}'
+];
+
+export const PRIMARY_ADMIN_EMAIL = PRIMARY_ADMIN_EMAILS[0];
+
+export const HAS_CUSTOM_FIREBASE_OVERRIDE = false;
+
+export const FIREBASE_CONFIG = ${JSON.stringify(cfg, null, 4)};
+
+export function saveCustomFirebaseOverride(firebaseConfig, adminEmails = []) {
+    localStorage.setItem(CUSTOM_FIREBASE_STORAGE_KEY, JSON.stringify({ firebaseConfig, adminEmails }));
+}
+
+export function clearCustomFirebaseOverride() {
+    localStorage.removeItem(CUSTOM_FIREBASE_STORAGE_KEY);
+}
+
+export function isFirebaseConfigured() {
+    return Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.authDomain);
+}
+`;
+        const blob = new Blob([fileContent], { type: 'application/javascript;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'firebase-config.js';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('firebase-config.js descargado. Reemplázalo en tiare/intranet/js/firebase-config.js.', 'success');
+    } catch (err) {
+        showToast(err.message, 'warning');
+    }
+}
+
+function handleApplyFirebaseOverride() {
+    try {
+        const { cfg, adminEmail } = readDbFirebaseForm();
+        saveCustomFirebaseOverride(cfg, [adminEmail]);
+        showToast(`Conectando con tu proyecto Firebase "${cfg.projectId}"...`, 'success');
+        setTimeout(() => window.location.reload(), 700);
+    } catch (err) {
+        showToast(err.message, 'warning');
+    }
 }
 
 // ==================== AUTHORIZED EMAILS & AI SETTINGS ====================

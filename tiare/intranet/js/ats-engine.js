@@ -1231,7 +1231,7 @@ A partir del texto proporcionado por el usuario, extrae y estructura sus datos r
 REGLAS ESTRICTAS:
 1. NO inventes empresas, fechas, títulos, proyectos ni tecnologías que no aparezcan en el texto.
 2. Si el usuario no menciona alguna sección (por ejemplo certificaciones, proyectos, foto o estadísticas), deja ese campo como cadena vacía "" o arreglo vacío [] (el portfolio omitirá automáticamente las secciones vacías).
-3. Redacta en español profesional con excelente ortografía y acentuación.
+3. CORRECCIÓN ORTOGRÁFICA OBLIGATORIA: el usuario puede escribir rápido, sin tildes, con errores de tipeo, abreviaturas o mala puntuación. Corrige TODA la ortografía, acentuación (tildes), mayúsculas y puntuación antes de generar cada campo, redactando en español profesional impecable (respetando los nombres técnicos exactos como React, Node.js, PostgreSQL, Azure, AWS, Excel, etc.).
 4. Devuelve ÚNICAMENTE un JSON válido sin texto extra ni markdown con esta estructura exacta:
 {
   "personal": {
@@ -1346,4 +1346,93 @@ ${rawText.slice(0, 10000)}`;
     const parsed = JSON.parse(match ? match[0] : cleaned);
 
     return { profile: parsed, resolvedModel };
+}
+
+/**
+ * Coach de Carrera Conversacional con IA (solo cuando hay API Key configurada).
+ * Permite conversar libremente sobre intereses, hobbies, cargo/sueldo deseado,
+ * descubrir habilidades ocultas y recibir recomendaciones para mejorar el CV
+ * tanto SIN estudios adicionales como CON formación/certificaciones opcionales.
+ */
+export async function chatWithCareerCoachAI(chatHistory, currentProfile, aiSettings) {
+    const { provider = 'gemini', apiKey = '', model = '' } = aiSettings || {};
+    if (!apiKey || !apiKey.trim()) {
+        throw new Error('Configura primero tu API Key en "Acceso e IA" para conversar con el Coach IA.');
+    }
+
+    const compactProfile = {
+        nombre: currentProfile?.personal?.fullName || 'Usuario',
+        titular: currentProfile?.personal?.headline || '',
+        resumen: currentProfile?.summaryBase || '',
+        habilidades: (currentProfile?.skillCategories || []).map(c => `${c.label}: ${(c.skills || []).join(', ')}`),
+        experiencias: (currentProfile?.experiences || []).map(e => `${e.role} en ${e.company} (${e.period})`),
+        proyectos: (currentProfile?.projects || []).map(p => `${p.name} [${(p.tech || []).join(', ')}]`),
+        educacion: (currentProfile?.education || []).map(ed => `${ed.degree} - ${ed.institution}`),
+        certificaciones: (currentProfile?.certifications || []).map(c => `${c.name} (${c.issuer})`)
+    };
+
+    const systemContext = `Eres un Coach de Carrera, Orientador Profesional y Especialista ATS senior, cercano, claro y práctico (en español de Chile/LATAM).
+
+PERFIL ACTUAL DEL USUARIO:
+${JSON.stringify(compactProfile)}
+
+TU MISIÓN EN ESTA CONVERSACIÓN:
+1. Ayuda al usuario a descubrir habilidades ocultas, logros cotidianos, fortalezas transferibles e intereses que le puedan servir en su currículum o portfolio.
+2. Si el usuario menciona un cargo objetivo o expectativa de sueldo/renta, da una orientación realista y concreta dividida en:
+   - **Mejoras SIN estudios adicionales** (cómo reenfocar su experiencia actual, logros medibles, proyectos demostrativos, palabras clave ATS y habilidades que ya posee).
+   - **Mejoras CON estudios/certificaciones opcionales** (solo si realmente suman valor: cursos cortos, certificaciones reconocidas o herramientas específicas de alto retorno).
+3. El usuario puede escribir rápido con errores de tipeo o sin tildes: comprende siempre su intención y redacta tus propuestas de frases/habilidades para el CV con **ortografía, tildes y puntuación impecables**.
+4. Haz 1 o 2 preguntas breves de seguimiento al final cuando ayude a seguir descubriendo habilidades nuevas.
+5. Sé conciso, estructurado con viñetas claras, honesto y prohibido inventar experiencia falsa.`;
+
+    const transcript = (chatHistory || [])
+        .slice(-12)
+        .map(m => `${m.role === 'user' ? 'USUARIO' : 'COACH IA'}: ${m.content}`)
+        .join('\n\n');
+
+    let replyText = '';
+    let resolvedModel = model.trim();
+
+    if (provider === 'gemini') {
+        const prompt = `${systemContext}\n\nHISTORIAL DE CONVERSACIÓN:\n${transcript}\n\nCOACH IA:`;
+        const res = await callGeminiGenerate(apiKey, model.trim() || 'gemini-3.5-flash-lite', prompt, false);
+        replyText = res.text.trim();
+        resolvedModel = res.resolvedModel;
+    } else {
+        const isDeepSeek = provider === 'deepseek';
+        const endpoint = isDeepSeek
+            ? 'https://api.deepseek.com/chat/completions'
+            : 'https://api.openai.com/v1/chat/completions';
+        const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
+        resolvedModel = chosenModel;
+
+        const messages = [
+            { role: 'system', content: systemContext },
+            ...(chatHistory || []).slice(-12).map(m => ({
+                role: m.role === 'user' ? 'user' : 'assistant',
+                content: m.content
+            }))
+        ];
+
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey.trim()}`
+            },
+            body: JSON.stringify({
+                model: chosenModel,
+                temperature: 0.55,
+                messages
+            })
+        });
+        if (!response.ok) {
+            const errData = await response.json().catch(() => ({}));
+            throw new Error(`Error ${provider.toUpperCase()} (${response.status}): ${errData.error?.message || response.statusText}`);
+        }
+        const data = await response.json();
+        replyText = (data.choices?.[0]?.message?.content || '').trim();
+    }
+
+    return { reply: replyText, resolvedModel };
 }

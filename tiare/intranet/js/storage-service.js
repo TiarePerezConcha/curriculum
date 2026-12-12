@@ -322,7 +322,24 @@ class IntranetStorageService {
         return defaults;
     }
 
-    async saveProfile(profile) {
+    async saveProfile(profile, options = {}) {
+        const { createBackup = true, backupReason = 'Antes de guardar cambios' } = options;
+        if (createBackup) {
+            try {
+                const currentInDb = await this.loadProfile();
+                const hasExistingData = Boolean(
+                    currentInDb?.personal?.fullName ||
+                    (currentInDb?.experiences || []).length ||
+                    (currentInDb?.projects || []).length
+                );
+                if (hasExistingData) {
+                    await this.saveProfileBackup(currentInDb, backupReason);
+                }
+            } catch (bkErr) {
+                console.warn('No se pudo crear snapshot de rollback previo:', bkErr);
+            }
+        }
+
         const cleanProfile = {
             ...profile,
             isTemplate: false,
@@ -335,6 +352,70 @@ class IntranetStorageService {
         }
         localStorage.setItem(LOCAL_KEYS.PROFILE, JSON.stringify(cleanProfile));
         return cleanProfile;
+    }
+
+    async listProfileBackups() {
+        if (this.mode === 'firebase' && this.db) {
+            const snap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'backups'));
+            if (snap.exists()) {
+                return Array.isArray(snap.data().snapshots) ? snap.data().snapshots : [];
+            }
+            return [];
+        }
+        try {
+            const raw = localStorage.getItem('tiare_intranet_profile_backups_v1');
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    }
+
+    async saveProfileBackup(profileSnapshot, reason = 'Respaldo automático') {
+        const currentList = await this.listProfileBackups();
+        const entry = {
+            id: `bk_${Date.now()}`,
+            savedAt: new Date().toISOString(),
+            reason,
+            summaryLabel: `${profileSnapshot?.personal?.fullName || 'Perfil'} · ${(profileSnapshot?.experiences || []).length} exp · ${(profileSnapshot?.projects || []).length} proy`,
+            profile: structuredClone(profileSnapshot)
+        };
+
+        // Mantener hasta 5 versiones, cuidando el límite de 1 MB por documento en Firestore
+        let nextList = [entry, ...currentList].slice(0, 5);
+        while (nextList.length > 1 && JSON.stringify({ snapshots: nextList }).length > 820000) {
+            nextList.pop();
+        }
+        // Si aun con 1 snapshot pesa demasiado por archivos adjuntos muy pesados, aligerar dataUrls en el respaldo
+        if (JSON.stringify({ snapshots: nextList }).length > 850000 && nextList[0]?.profile?.certifications) {
+            nextList[0].profile.certifications = nextList[0].profile.certifications.map(c => ({
+                ...c,
+                fileDataUrl: undefined
+            }));
+        }
+
+        if (this.mode === 'firebase' && this.db) {
+            await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'backups'), {
+                snapshots: nextList,
+                updatedAt: new Date().toISOString()
+            });
+            return nextList;
+        }
+        localStorage.setItem('tiare_intranet_profile_backups_v1', JSON.stringify(nextList));
+        return nextList;
+    }
+
+    async restoreProfileBackup(backupId) {
+        const list = await this.listProfileBackups();
+        const target = list.find(b => b.id === backupId);
+        if (!target?.profile) {
+            throw new Error('No se encontró la versión de respaldo seleccionada.');
+        }
+        const restored = await this.saveProfile(target.profile, {
+            createBackup: true,
+            backupReason: 'Antes de restaurar versión anterior'
+        });
+        await this.publishPublicPortfolio(restored);
+        return restored;
     }
 
     async publishPublicPortfolio(profile) {
