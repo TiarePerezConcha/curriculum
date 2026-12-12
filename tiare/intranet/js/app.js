@@ -21,7 +21,9 @@ import {
     testAIConnection,
     polishGrammarWithAI,
     buildProfileFromFreeTextWithAI,
-    chatWithCareerCoachAI
+    chatWithCareerCoachAI,
+    generateInterviewStudyPackAI,
+    runInterviewSimulatorTurnAI
 } from './ats-engine.js';
 import { reviewCVGrammar, applyGrammarIssue, applyAllGrammarIssues, addIgnoredGrammarWord } from './grammar-assistant.js';
 import {
@@ -55,11 +57,52 @@ const STATUS_BADGE_MAP = {
     'Postulada': 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
     'Borrador': 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
     'En revisión': 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+    'Simular entrevista': 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/40',
     'Entrevista': 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
     'Prueba técnica': 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30',
     'Oferta': 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
     'Descartada': 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
 };
+
+const INTERVIEW_ELIGIBLE_STATUSES = new Set(['Entrevista', 'Prueba técnica', 'Simular entrevista']);
+
+const ANON_COMPANY_REGEX = /^(an[oó]nim[ao]?|empresa\s*an[oó]nim[ao]?|confidencial|empresa\s*confidencial|reservad[ao]|sin\s*nombre|no\s*indica|desconocid[ao]|privad[ao]|n\/a|s\/n|emp-\d+)$/i;
+
+function getNextAnonymousFolio(applications = []) {
+    let maxNum = 0;
+    (applications || []).forEach(app => {
+        const candidates = [app.companyFolio || '', app.company || ''];
+        candidates.forEach(str => {
+            const m = String(str).match(/\bEMP-(\d+)\b/i);
+            if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
+        });
+    });
+    return `EMP-${String(maxNum + 1).padStart(2, '0')}`;
+}
+
+function resolveCompanyAndFolio(rawCompany, existingRecord = null) {
+    const clean = String(rawCompany || '').trim();
+    const existingFolio = existingRecord?.companyFolio || (String(clean).match(/\b(EMP-\d+)\b/i)?.[1]?.toUpperCase() || '');
+
+    // Si ya contiene EMP-XX, conservar ese folio
+    if (existingFolio && (/an[oó]nim|confidencial|emp-\d+/i.test(clean) || !clean)) {
+        const normalizedCompany = /\bEMP-\d+\b/i.test(clean)
+            ? clean
+            : `Empresa Anónima (${existingFolio})`;
+        return { company: normalizedCompany, companyFolio: existingFolio, isAnonymousCompany: true };
+    }
+
+    if (!clean || ANON_COMPANY_REGEX.test(clean)) {
+        const folio = existingFolio || getNextAnonymousFolio(state.applications);
+        return {
+            company: `Empresa Anónima (${folio})`,
+            companyFolio: folio,
+            isAnonymousCompany: true
+        };
+    }
+
+    return { company: clean, companyFolio: existingRecord?.companyFolio || '', isAnonymousCompany: false };
+}
 
 const SAMPLE_OFFER = {
     company: 'TechNova Chile',
@@ -89,6 +132,9 @@ const state = {
     profileBackups: [],
     hasUnsavedDraft: false,
     coachChatHistory: [],
+    activeInterviewAppId: null,
+    interviewSimHistory: [],
+    interviewStudyCache: {},
     currentAnalysis: null,
     currentCV: null,
     currentDiagnostics: null,
@@ -269,6 +315,7 @@ async function loadAllData() {
         renderProfileBackups();
         renderAuthorizedEmails();
         renderHistory();
+        renderInterviewTab();
         await checkLocalSeedAvailability();
 
         if (isProfileEmpty(state.profile)) {
@@ -321,6 +368,43 @@ function bindWorkspaceUI() {
 
     document.getElementById('btn-analyze-offer')?.addEventListener('click', handleAnalyzeOffer);
     document.getElementById('btn-generate-ats')?.addEventListener('click', () => handleBuildAndEvaluateCV(true));
+    document.getElementById('btn-set-anon-company')?.addEventListener('click', () => {
+        const nextFolio = getNextAnonymousFolio(state.applications);
+        const inp = document.getElementById('offer-company');
+        if (inp) inp.value = `Empresa Anónima (${nextFolio})`;
+        showToast(`Folio asignado: ${nextFolio}. Al guardar podrás buscarla fácilmente por "${nextFolio}".`, 'info');
+    });
+
+    // Entrevista y Entrenamiento con IA
+    document.getElementById('btn-interview-go-ai')?.addEventListener('click', () => switchTab('settings'));
+    document.getElementById('btn-generate-study-pack')?.addEventListener('click', handleGenerateStudyPack);
+    document.getElementById('btn-start-interview-sim')?.addEventListener('click', handleStartInterviewSim);
+    document.getElementById('btn-interview-sim-send')?.addEventListener('click', () => {
+        const inp = document.getElementById('interview-sim-input');
+        const txt = inp?.value.trim();
+        if (txt) {
+            inp.value = '';
+            handleSendInterviewSimReply(txt);
+        }
+    });
+    document.getElementById('interview-sim-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('btn-interview-sim-send')?.click();
+        }
+    });
+    document.getElementById('btn-sim-ask-tech-exercise')?.addEventListener('click', () => {
+        handleSendInterviewSimReply('Por favor dame ahora mismo un ejercicio práctico o pregunta de prueba técnica realista para este cargo, y evalúa mi respuesta cuando te conteste.');
+    });
+    document.getElementById('btn-sim-reset')?.addEventListener('click', () => {
+        state.interviewSimHistory = [];
+        renderInterviewSimMessages();
+        showToast('Simulación reiniciada.', 'info');
+    });
+    document.getElementById('btn-interview-view-offer')?.addEventListener('click', () => {
+        const app = state.applications.find(a => a.id === state.activeInterviewAppId);
+        if (app) openOfferModal(app);
+    });
 
     // AI Hybrid Refinement
     document.getElementById('btn-refine-ai')?.addEventListener('click', handleRefineWithAI);
@@ -1302,7 +1386,7 @@ async function handleSaveApplication(saveAsNewVersion = false) {
         return;
     }
 
-    const company = document.getElementById('offer-company').value.trim();
+    const rawCompany = document.getElementById('offer-company').value.trim();
     const jobTitle = document.getElementById('offer-title').value.trim();
     const offerUrl = document.getElementById('offer-url').value.trim();
     const offerText = document.getElementById('offer-text').value.trim();
@@ -1311,10 +1395,13 @@ async function handleSaveApplication(saveAsNewVersion = false) {
     const existingId = document.getElementById('editing-app-id').value.trim();
     const existingRecord = existingId ? state.applications.find(a => a.id === existingId) : null;
 
-    if (!company || !jobTitle) {
-        showToast('Completa al menos el nombre de la Empresa y el Cargo antes de guardar.', 'warning');
+    if (!jobTitle) {
+        showToast('Completa al menos el Cargo / Vacante antes de guardar (si la empresa es anónima se asignará un folio EMP-01 automáticamente).', 'warning');
         return;
     }
+
+    const { company, companyFolio, isAnonymousCompany } = resolveCompanyAndFolio(rawCompany, existingRecord);
+    document.getElementById('offer-company').value = company;
 
     // Generar y adjuntar el PDF vectorial exacto del CV para guardarlo en Firestore
     let pdfPayload = null;
@@ -1358,6 +1445,8 @@ async function handleSaveApplication(saveAsNewVersion = false) {
     const payload = {
         id: saveAsNewVersion ? undefined : (existingId || undefined),
         company,
+        companyFolio,
+        isAnonymousCompany,
         jobTitle,
         offerUrl,
         offerText,
@@ -1379,14 +1468,16 @@ async function handleSaveApplication(saveAsNewVersion = false) {
         state.applications = await storageService.listApplications();
         updateEditingModeBanner(saved);
         renderHistory();
+        renderInterviewTab();
         const pdfInfo = pdfPayload ? ` + PDF ATS (${pdfPayload.pdfSizeKb} KB)` : '';
+        const folioInfo = companyFolio ? ` [Folio ${companyFolio}]` : '';
         if (saveAsNewVersion && existingRecord) {
-            showToast(`Nuevo CV v${saved.versionNumber}${pdfInfo} guardado vinculado a la misma oferta.`, 'success');
+            showToast(`Nuevo CV v${saved.versionNumber}${folioInfo}${pdfInfo} guardado vinculado a la misma oferta.`, 'success');
         } else {
             showToast(
                 existingId
-                    ? `Postulación${pdfInfo} actualizada en Firestore.`
-                    : `Postulación${pdfInfo} guardada en tu historial.`,
+                    ? `Postulación${folioInfo}${pdfInfo} actualizada en Firestore.`
+                    : `Postulación${folioInfo}${pdfInfo} guardada en tu historial.`,
                 'success'
             );
         }
@@ -1430,7 +1521,7 @@ function renderHistory() {
     const filtered = list.filter(app => {
         if (statusFilter !== 'ALL' && app.status !== statusFilter) return false;
         if (!search) return true;
-        const hay = `${app.company} ${app.jobTitle} ${app.notes || ''} ${app.offerText || ''} ${(app.matchedKeywords || []).join(' ')}`.toLowerCase();
+        const hay = `${app.company} ${app.companyFolio || ''} ${app.jobTitle} ${app.notes || ''} ${app.offerText || ''} ${(app.matchedKeywords || []).join(' ')}`.toLowerCase();
         return hay.includes(search);
     });
 
@@ -1499,8 +1590,13 @@ function renderHistory() {
                                 ${app.refinedByAI ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">✨ Refinado con IA</span>' : ''}
                             </div>
 
-                            <!-- Etiquetas de Empresa, Fecha, Enfoque y Link -->
+                            <!-- Etiquetas de Empresa, Folio Anónimo, Fecha, Enfoque y Link -->
                             <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                ${app.companyFolio ? `
+                                    <span class="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40 font-mono font-extrabold" title="Folio correlativo para identificar empresa anónima">
+                                        <i class="fa-solid fa-hashtag mr-1"></i>${escapeHtml(app.companyFolio)}
+                                    </span>
+                                ` : ''}
                                 <span class="px-3 py-1 rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-bold">
                                     <i class="fa-solid fa-building mr-1.5"></i>${escapeHtml(app.company)}
                                 </span>
@@ -1523,8 +1619,14 @@ function renderHistory() {
                         <!-- Controles y Acciones -->
                         <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
                             <select data-status-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-bold ${badgeClass} bg-transparent cursor-pointer">
-                                ${Object.keys(STATUS_BADGE_MAP).map(st => `<option value="${st}" ${app.status === st ? 'selected' : ''} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">${st}</option>`).join('')}
+                                ${Object.keys(STATUS_BADGE_MAP).map(st => `<option value="${st}" ${app.status === st ? 'selected' : ''} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">${st === 'Simular entrevista' ? '⭐ Simular entrevista' : st}</option>`).join('')}
                             </select>
+
+                            ${INTERVIEW_ELIGIBLE_STATUSES.has(app.status) ? `
+                                <button type="button" data-action="train-interview" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs sm:text-sm font-bold shadow-sm" title="Abrir en Entrevista y Entrenamiento con IA">
+                                    <i class="fa-solid fa-microphone-lines mr-1.5"></i>Entrenar IA
+                                </button>
+                            ` : ''}
 
                             <button type="button" data-action="view-offer" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold">
                                 <i class="fa-solid fa-eye text-blue-500 mr-1.5"></i>Oferta
@@ -1572,7 +1674,12 @@ function renderHistory() {
                 const item = state.applications.find(a => a.id === id);
                 if (item) item.status = sel.value;
                 renderHistory();
-                showToast(`Estado actualizado a "${sel.value}".`, 'success');
+                renderInterviewTab();
+                if (INTERVIEW_ELIGIBLE_STATUSES.has(sel.value)) {
+                    showToast(`Estado actualizado a "${sel.value}". ¡Oferta añadida a Entrevista y Entrenamiento con IA!`, 'success');
+                } else {
+                    showToast(`Estado actualizado a "${sel.value}".`, 'success');
+                }
             } catch (err) {
                 showToast(`Error actualizando estado: ${err.message}`, 'error');
             }
@@ -1588,6 +1695,10 @@ function renderHistory() {
 
             if (action === 'view-offer') {
                 openOfferModal(app);
+            } else if (action === 'train-interview') {
+                selectInterviewOffer(app.id);
+                switchTab('interviews');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             } else if (action === 'load-cv') {
                 loadApplicationIntoGenerator(app);
             } else if (action === 'view-pdf') {
@@ -1599,10 +1710,269 @@ function renderHistory() {
                 await storageService.deleteApplication(id);
                 state.applications = await storageService.listApplications();
                 renderHistory();
+                renderInterviewTab();
                 showToast('Postulación eliminada.', 'info');
             }
         });
     });
+}
+
+// ==================== ENTREVISTA Y ENTRENAMIENTO CON IA ====================
+
+function renderInterviewTab() {
+    const eligible = (state.applications || []).filter(a => INTERVIEW_ELIGIBLE_STATUSES.has(a.status));
+    const count = eligible.length;
+
+    const navBadge = document.getElementById('nav-interview-count');
+    if (navBadge) navBadge.textContent = String(count);
+    document.querySelectorAll('.mobile-interview-count').forEach(el => (el.textContent = String(count)));
+    const panelCount = document.getElementById('interview-eligible-count');
+    if (panelCount) panelCount.textContent = String(count);
+
+    // Mostrar alerta si no hay API Key configurada (este módulo es 100% IA)
+    document.getElementById('interview-ai-warning')?.classList.toggle('hidden', Boolean(state.aiSettings?.apiKey));
+
+    const listEl = document.getElementById('interview-offers-list');
+    if (!listEl) return;
+
+    if (!eligible.length) {
+        state.activeInterviewAppId = null;
+        listEl.innerHTML = `
+            <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
+                <i class="fa-solid fa-microphone-slash text-2xl text-slate-400"></i>
+                <p class="text-xs font-bold text-slate-700 dark:text-slate-300">No tienes ofertas en entrevista todavía</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">En <strong>Historial</strong>, cambia una oferta a <strong>Entrevista</strong>, <strong>Prueba técnica</strong> o <strong>⭐ Simular entrevista</strong>.</p>
+            </div>
+        `;
+        document.getElementById('interview-empty-stage')?.classList.remove('hidden');
+        document.getElementById('interview-active-stage')?.classList.add('hidden');
+        return;
+    }
+
+    // Si la oferta activa ya no es elegible, limpiar selección
+    if (state.activeInterviewAppId && !eligible.some(a => a.id === state.activeInterviewAppId)) {
+        state.activeInterviewAppId = null;
+        state.interviewSimHistory = [];
+    }
+    if (!state.activeInterviewAppId) {
+        state.activeInterviewAppId = eligible[0].id;
+    }
+
+    listEl.innerHTML = eligible.map(app => {
+        const isActive = app.id === state.activeInterviewAppId;
+        const badgeStyle = STATUS_BADGE_MAP[app.status] || STATUS_BADGE_MAP['Entrevista'];
+        return `
+            <button type="button" data-interview-select="${escapeHtml(app.id)}" class="w-full text-left p-3.5 rounded-2xl border-2 transition-all space-y-1.5 ${
+                isActive
+                    ? 'border-purple-500 bg-purple-500/10 shadow-sm'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-purple-400/60'
+            }">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${badgeStyle}">${app.status === 'Simular entrevista' ? '⭐ Simular entrevista' : escapeHtml(app.status)}</span>
+                    <div class="flex items-center gap-1">
+                        ${app.companyFolio ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-extrabold">${escapeHtml(app.companyFolio)}</span>` : ''}
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold">ATS ${app.atsScore || 0}%</span>
+                    </div>
+                </div>
+                <p class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">${escapeHtml(app.jobTitle)}</p>
+                <p class="text-xs font-semibold text-blue-600 dark:text-blue-400 truncate">${escapeHtml(app.company)}</p>
+                ${app.notes ? `<p class="text-[11px] text-amber-700 dark:text-amber-300 truncate"><i class="fa-solid fa-note-sticky mr-1"></i>${escapeHtml(app.notes)}</p>` : ''}
+            </button>
+        `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-interview-select]').forEach(btn => {
+        btn.addEventListener('click', () => selectInterviewOffer(btn.getAttribute('data-interview-select')));
+    });
+
+    renderActiveInterviewStage();
+}
+
+function selectInterviewOffer(appId) {
+    if (state.activeInterviewAppId !== appId) {
+        state.activeInterviewAppId = appId;
+        state.interviewSimHistory = [];
+    }
+    renderInterviewTab();
+}
+
+function renderActiveInterviewStage() {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    const emptyEl = document.getElementById('interview-empty-stage');
+    const activeEl = document.getElementById('interview-active-stage');
+    if (!app) {
+        emptyEl?.classList.remove('hidden');
+        activeEl?.classList.add('hidden');
+        return;
+    }
+
+    emptyEl?.classList.add('hidden');
+    activeEl?.classList.remove('hidden');
+
+    const badgeStyle = STATUS_BADGE_MAP[app.status] || STATUS_BADGE_MAP['Entrevista'];
+    const badges = [
+        `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${badgeStyle}">${app.status === 'Simular entrevista' ? '⭐ Simular entrevista' : escapeHtml(app.status)}</span>`,
+        `<span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">ATS ${app.atsScore || 0}%</span>`
+    ];
+    if (app.companyFolio) {
+        badges.push(`<span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40"><i class="fa-solid fa-hashtag mr-0.5"></i>${escapeHtml(app.companyFolio)}</span>`);
+    }
+    document.getElementById('interview-active-badges').innerHTML = badges.join('');
+    document.getElementById('interview-active-title').textContent = app.jobTitle || 'Oferta';
+    document.getElementById('interview-active-company').textContent = `${app.company || ''}${app.notes ? ` · 📝 ${app.notes}` : ''}`;
+
+    // Preseleccionar modo según el estado si recién entra
+    const modeSel = document.getElementById('interview-mode-select');
+    if (modeSel && app.status === 'Prueba técnica' && !state.interviewSimHistory.length) {
+        modeSel.value = 'prueba_tecnica';
+    }
+
+    // Mostrar guía en caché si ya se generó para esta oferta
+    const cached = state.interviewStudyCache[app.id];
+    const packBox = document.getElementById('interview-study-pack-box');
+    const packContent = document.getElementById('interview-study-pack-content');
+    if (cached && packBox && packContent) {
+        packContent.innerHTML = formatCoachMessageHtml(cached);
+        packBox.classList.remove('hidden');
+    } else if (packBox) {
+        packBox.classList.add('hidden');
+    }
+
+    renderInterviewSimMessages();
+}
+
+function getInterviewOptions() {
+    return {
+        mode: document.getElementById('interview-mode-select')?.value || 'simulador_rrhh',
+        modality: document.getElementById('interview-modality-select')?.value || 'online'
+    };
+}
+
+async function handleGenerateStudyPack() {
+    const app = state.applications.find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    if (!state.aiSettings?.apiKey) {
+        showToast('Configura tu API Key en "Acceso e IA" para generar tu guía de estudio con IA.', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const btn = document.getElementById('btn-generate-study-pack');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparando guía y prueba técnica con IA...';
+
+    try {
+        const res = await generateInterviewStudyPackAI(app, state.profile, getInterviewOptions(), state.aiSettings);
+        if (res.resolvedModel && res.resolvedModel !== state.aiSettings.model) {
+            state.aiSettings.model = res.resolvedModel;
+            document.getElementById('ai-model').value = res.resolvedModel;
+            storageService.saveAISettings(state.aiSettings).catch(() => {});
+        }
+        state.interviewStudyCache[app.id] = res.content;
+        const packBox = document.getElementById('interview-study-pack-box');
+        const packContent = document.getElementById('interview-study-pack-content');
+        packContent.innerHTML = formatCoachMessageHtml(res.content);
+        packBox.classList.remove('hidden');
+        packBox.open = true;
+        showToast('¡Guía de estudio, preguntas probables y mini prueba técnica listas!', 'success');
+    } catch (err) {
+        console.error(err);
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+async function handleStartInterviewSim() {
+    const app = state.applications.find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    if (!state.aiSettings?.apiKey) {
+        showToast('Configura tu API Key en "Acceso e IA" para iniciar el simulador de entrevistas con IA.', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const opts = getInterviewOptions();
+    state.interviewSimHistory = [];
+    const opener = opts.mode === 'prueba_tecnica'
+        ? `Hola, estoy lista para iniciar la práctica de prueba técnica (${opts.modality}) para el cargo de ${app.jobTitle}. Hazme la primera pregunta o ejercicio.`
+        : `Hola, estoy lista para comenzar la simulación de entrevista (${opts.modality}) para el cargo de ${app.jobTitle}. Salúdame brevemente como entrevistador/a y hazme la primera pregunta.`;
+
+    await handleSendInterviewSimReply(opener, true);
+}
+
+async function handleSendInterviewSimReply(rawText, isAutoStart = false) {
+    const app = state.applications.find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    if (!state.aiSettings?.apiKey) {
+        showToast('Configura tu API Key en "Acceso e IA" para usar el simulador IA.', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const msg = String(rawText || '').trim();
+    if (!msg) return;
+
+    state.interviewSimHistory.push({ role: 'user', content: msg, isSystemStart: isAutoStart });
+    renderInterviewSimMessages();
+
+    const btn = document.getElementById('btn-interview-sim-send');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Evaluando...';
+
+    try {
+        const res = await runInterviewSimulatorTurnAI(state.interviewSimHistory, app, state.profile, getInterviewOptions(), state.aiSettings);
+        if (res.resolvedModel && res.resolvedModel !== state.aiSettings.model) {
+            state.aiSettings.model = res.resolvedModel;
+            document.getElementById('ai-model').value = res.resolvedModel;
+            storageService.saveAISettings(state.aiSettings).catch(() => {});
+        }
+        state.interviewSimHistory.push({ role: 'assistant', content: res.reply });
+        renderInterviewSimMessages();
+    } catch (err) {
+        console.error(err);
+        state.interviewSimHistory.pop();
+        renderInterviewSimMessages();
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
+
+function renderInterviewSimMessages() {
+    const box = document.getElementById('interview-sim-messages');
+    if (!box) return;
+    const visible = state.interviewSimHistory.filter(m => !m.isSystemStart);
+    if (!visible.length) {
+        box.innerHTML = `
+            <p class="text-xs text-slate-500 dark:text-slate-400 italic">
+                Presiona <strong>"Iniciar Simulación 1 a 1"</strong> arriba para que el entrevistador IA te dé la bienvenida y te haga la primera pregunta adaptada a esta oferta.
+            </p>
+        `;
+        return;
+    }
+    box.innerHTML = visible.map(m => {
+        const isUser = m.role === 'user';
+        return `
+            <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[90%] px-4 py-3 rounded-2xl leading-relaxed ${
+                    isUser
+                        ? 'bg-indigo-600 text-white rounded-br-sm'
+                        : 'bg-white dark:bg-slate-900 border border-purple-500/25 text-slate-800 dark:text-slate-200 rounded-bl-sm shadow-sm'
+                }">
+                    <p class="text-[10px] font-mono font-bold uppercase mb-1 ${isUser ? 'text-indigo-200' : 'text-purple-600 dark:text-purple-400'}">
+                        ${isUser ? 'Tu respuesta' : '🎙️ Entrevistador / Evaluador IA'}
+                    </p>
+                    <div>${formatCoachMessageHtml(m.content)}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
 }
 
 function loadApplicationIntoGenerator(app) {

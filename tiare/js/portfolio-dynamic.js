@@ -362,8 +362,8 @@ function renderPortfolio(data) {
         eduCard.classList.toggle('hidden', education.length === 0);
         certCard.classList.toggle('hidden', certifications.length === 0);
         eduGrid.className = (education.length > 0 && certifications.length > 0)
-            ? 'grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto'
-            : 'grid grid-cols-1 gap-8 max-w-3xl mx-auto';
+            ? 'grid lg:grid-cols-2 gap-8 w-full'
+            : 'grid grid-cols-1 gap-8 max-w-4xl mx-auto';
 
         if (education.length > 0) {
             const dotColors = ['bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-teal-600'];

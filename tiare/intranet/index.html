@@ -132,17 +132,20 @@
                 </div>
 
                 <!-- Navigation Tabs (Desktop) -->
-                <nav class="hidden lg:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-                    <button data-tab="generator" class="intra-tab-btn active px-4 py-2 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-2">
+                <nav class="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <button data-tab="generator" class="intra-tab-btn active px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-wand-magic-sparkles"></i> Generador CV ATS
                     </button>
-                    <button data-tab="history" class="intra-tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-2">
+                    <button data-tab="history" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-clock-rotate-left"></i> Historial <span id="nav-history-count" class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-xs">0</span>
                     </button>
-                    <button data-tab="profile" class="intra-tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-2">
+                    <button data-tab="interviews" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
+                        <i class="fa-solid fa-microphone-lines"></i> Entrevista y Entrenamiento <span id="nav-interview-count" class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-700 dark:text-purple-300 text-xs">0</span>
+                    </button>
+                    <button data-tab="profile" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-pen-ruler"></i> Mis Datos y Portfolio
                     </button>
-                    <button data-tab="settings" class="intra-tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-2">
+                    <button data-tab="settings" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-sliders"></i> Acceso e IA
                     </button>
                 </nav>
@@ -168,6 +171,9 @@
                 </button>
                 <button data-tab="history" class="intra-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <i class="fa-solid fa-clock-rotate-left"></i> Historial (<span class="mobile-history-count">0</span>)
+                </button>
+                <button data-tab="interviews" class="intra-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-microphone-lines"></i> Entrevista (<span class="mobile-interview-count">0</span>)
                 </button>
                 <button data-tab="profile" class="intra-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <i class="fa-solid fa-pen-ruler"></i> Mis Datos
@@ -216,8 +222,13 @@
 
                             <div class="grid sm:grid-cols-2 gap-3">
                                 <div class="space-y-1">
-                                    <label for="offer-company" class="text-xs font-bold text-slate-700 dark:text-slate-300">Empresa *</label>
-                                    <input id="offer-company" type="text" placeholder="Ej: Mercado Libre, Falabella, Banco..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-blue-500">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label for="offer-company" class="text-xs font-bold text-slate-700 dark:text-slate-300">Empresa *</label>
+                                        <button id="btn-set-anon-company" type="button" class="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline" title="Asigna automáticamente un folio correlativo EMP-01, EMP-02... al guardar">
+                                            <i class="fa-solid fa-user-secret mr-0.5"></i> Es anónima (+Folio)
+                                        </button>
+                                    </div>
+                                    <input id="offer-company" type="text" placeholder="Ej: Mercado Libre, o escribe 'Anónima' (crea folio EMP-01)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-blue-500">
                                 </div>
                                 <div class="space-y-1">
                                     <label for="offer-title" class="text-xs font-bold text-slate-700 dark:text-slate-300">Cargo / Vacante *</label>
@@ -236,6 +247,7 @@
                                         <option value="Postulada">Postulada</option>
                                         <option value="Borrador">En borrador</option>
                                         <option value="En revisión">En revisión</option>
+                                        <option value="Simular entrevista">⭐ Simular entrevista (Me interesa)</option>
                                         <option value="Entrevista">Entrevista</option>
                                         <option value="Prueba técnica">Prueba técnica</option>
                                         <option value="Oferta">Oferta</option>
@@ -650,13 +662,14 @@
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
                         <div class="relative flex-1 max-w-md">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input id="history-search" type="text" placeholder="Buscar por empresa, cargo, tecnología o notas..." class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+                            <input id="history-search" type="text" placeholder="Buscar por empresa, folio (EMP-01), cargo, tecnología o notas..." class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
                         </div>
                         <select id="history-status-filter" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
                             <option value="ALL">Todos los estados</option>
                             <option value="Postulada">Postulada</option>
                             <option value="Borrador">En borrador</option>
                             <option value="En revisión">En revisión</option>
+                            <option value="Simular entrevista">⭐ Simular entrevista (Me interesa)</option>
                             <option value="Entrevista">Entrevista</option>
                             <option value="Prueba técnica">Prueba técnica</option>
                             <option value="Oferta">Oferta</option>
@@ -675,6 +688,142 @@
 
                 <!-- Lista de Postulaciones -->
                 <div id="history-list" class="space-y-3"></div>
+            </section>
+
+            <!-- ==================== TAB 2.5: ENTREVISTA Y ENTRENAMIENTO (DINÁMICO CON IA) ==================== -->
+            <section id="tab-interviews" class="tab-panel hidden space-y-6">
+                <!-- Cabecera explicativa + aviso si falta API Key -->
+                <div class="bg-gradient-to-r from-indigo-600/10 via-purple-600/10 to-fuchsia-600/10 border-2 border-purple-500/30 rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <span class="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-[10px] font-mono font-extrabold uppercase">Estudio Técnico &amp; Simulador 100% IA</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                            <i class="fa-solid fa-microphone-lines text-purple-600 dark:text-purple-400"></i> Entrevista y Entrenamiento con IA
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                            Aquí aparecen automáticamente las ofertas en estado <strong>Entrevista</strong>, <strong>Prueba técnica</strong> o <strong>⭐ Simular entrevista</strong> para estudiar con IA y practicar preguntas reales online o presenciales.
+                        </p>
+                    </div>
+                    <div id="interview-ai-warning" class="hidden flex items-center gap-2 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-bold">
+                        <i class="fa-solid fa-key"></i>
+                        <span>Requiere tu API Key en Acceso e IA.</span>
+                        <button id="btn-interview-go-ai" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-extrabold">Configurar</button>
+                    </div>
+                </div>
+
+                <div class="grid lg:grid-cols-12 gap-6 items-start">
+                    <!-- Columna Izquierda: Lista de ofertas elegibles -->
+                    <div class="lg:col-span-4 space-y-3">
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <i class="fa-solid fa-list-check text-indigo-500"></i> Ofertas listas para entrenar
+                                </h3>
+                                <span id="interview-eligible-count" class="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 text-xs font-mono font-bold">0</span>
+                            </div>
+                            <div id="interview-offers-list" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Columna Derecha: Estudio Interactivo de Entrevista & Prueba Técnica -->
+                    <div class="lg:col-span-8 space-y-5">
+                        <!-- Estado vacío cuando no hay oferta seleccionada -->
+                        <div id="interview-empty-stage" class="bg-white dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-3xl p-10 text-center space-y-3">
+                            <div class="w-14 h-14 mx-auto rounded-2xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center text-2xl">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                            </div>
+                            <h3 class="text-lg font-extrabold text-slate-900 dark:text-white font-heading">Selecciona una oferta para comenzar a entrenar</h3>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
+                                Cambia cualquier postulación en tu <strong>Historial</strong> al estado <strong>Entrevista</strong>, <strong>Prueba técnica</strong> o <strong>⭐ Simular entrevista</strong> y selecciónala a la izquierda para activar tu entrenador IA.
+                            </p>
+                        </div>
+
+                        <!-- Estudio Activo de la oferta seleccionada -->
+                        <div id="interview-active-stage" class="hidden space-y-5">
+                            <!-- Cabecera Oferta Activa + Selector de Modo y Modalidad -->
+                            <div class="bg-white dark:bg-slate-900 border-2 border-indigo-500/30 rounded-3xl p-5 space-y-4 shadow-sm">
+                                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                                    <div class="space-y-1">
+                                        <div id="interview-active-badges" class="flex flex-wrap items-center gap-2"></div>
+                                        <h3 id="interview-active-title" class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading"></h3>
+                                        <p id="interview-active-company" class="text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400"></p>
+                                    </div>
+                                    <button id="btn-interview-view-offer" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5">
+                                        <i class="fa-solid fa-eye text-blue-500"></i> Ver oferta
+                                    </button>
+                                </div>
+
+                                <div class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                                    <div class="space-y-1">
+                                        <label for="interview-mode-select" class="text-xs font-bold text-slate-700 dark:text-slate-300">Tipo de entrenamiento</label>
+                                        <select id="interview-mode-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                                            <option value="simulador_rrhh">🎙️ Entrevista RR.HH. / Competencias y Fit</option>
+                                            <option value="prueba_tecnica">💻 Estudio y Práctica de Prueba Técnica</option>
+                                            <option value="entrevista_tecnica">🧠 Entrevista Técnica con Líder / Jefe</option>
+                                        </select>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label for="interview-modality-select" class="text-xs font-bold text-slate-700 dark:text-slate-300">Modalidad de la entrevista</label>
+                                        <select id="interview-modality-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                                            <option value="online">💻 Online (Videollamada / Compartir pantalla)</option>
+                                            <option value="presencial">🏢 Presencial (Oficina / Pizarra / Cara a cara)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                                    <button id="btn-generate-study-pack" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-2">
+                                        <i class="fa-solid fa-book-open-reader"></i> Generar Guía de Estudio + Preguntas + Mini Prueba (IA)
+                                    </button>
+                                    <button id="btn-start-interview-sim" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-2">
+                                        <i class="fa-solid fa-play"></i> Iniciar Simulación 1 a 1 (Entrevistador IA)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Guía de Estudio Generada (colapsable) -->
+                            <details id="interview-study-pack-box" class="hidden bg-white dark:bg-slate-900 border-2 border-indigo-500/35 border-l-8 border-l-indigo-600 rounded-3xl overflow-hidden shadow-sm" open>
+                                <summary class="cursor-pointer p-4 sm:p-5 bg-indigo-500/[0.07] flex items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                                    <span><i class="fa-solid fa-graduation-cap text-indigo-500 mr-2"></i> Guía de Estudio, Preguntas Probables y Mini Prueba Técnica</span>
+                                    <span class="text-xs font-normal text-slate-500">Clic para contraer/abrir</span>
+                                </summary>
+                                <div id="interview-study-pack-content" class="p-5 sm:p-6 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-2 max-h-[480px] overflow-y-auto"></div>
+                            </details>
+
+                            <!-- Simulador Interactivo 1 a 1 con IA -->
+                            <div class="bg-white dark:bg-slate-900 border-2 border-purple-500/35 border-l-8 border-l-purple-600 rounded-3xl p-5 space-y-4 shadow-sm">
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                                    <div>
+                                        <h4 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                            <i class="fa-solid fa-comments text-purple-500"></i> Simulador de Entrevista / Prueba Técnica en Vivo
+                                        </h4>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400">Responde como si estuvieras en la entrevista real: la IA evalúa tu respuesta (1–10), te dice qué mejorar y pasa a la siguiente pregunta.</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button id="btn-sim-ask-tech-exercise" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
+                                            🧪 Dame un ejercicio técnico
+                                        </button>
+                                        <button id="btn-sim-reset" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:text-rose-600 text-xs font-bold text-slate-500">
+                                            Reiniciar
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="interview-sim-messages" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 min-h-[180px] max-h-[400px] overflow-y-auto space-y-3 text-xs sm:text-sm">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 italic">
+                                        Presiona <strong>"Iniciar Simulación 1 a 1"</strong> arriba para que el entrevistador IA te dé la bienvenida y te haga la primera pregunta adaptada a esta oferta.
+                                    </p>
+                                </div>
+
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <textarea id="interview-sim-input" rows="2" placeholder="Escribe aquí tu respuesta a la pregunta del entrevistador (o pide una pista / explicación)..." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-purple-500 resize-none"></textarea>
+                                    <button id="btn-interview-sim-send" type="button" class="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                        <i class="fa-solid fa-paper-plane"></i> Responder
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- ==================== TAB 3: MIS DATOS Y PORTFOLIO (MENÚ LATERAL + ASISTENTE IA + TEST + EDITOR VISUAL) ==================== -->

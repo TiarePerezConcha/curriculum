@@ -19,9 +19,14 @@ Aplicación web **100% estática y gratuita ($0)** lista para **GitHub Pages**, 
 - **Paso 3 — Evaluación Real (0–100%)**: calcula la probabilidad de llamado a entrevista **exclusivamente sobre el CV generado** (cobertura de palabras clave, evidencia real y formato ATS).
 - **Corrector Ortográfico Inline**: detecta tildes y puntuación directo sobre el documento (LanguageTool ES + reglas técnicas) con popover flotante **Cambiar / Omitir** sin ensuciar el PDF exportado.
 
-### 2. Historial de Postulaciones con PDF en BD y Versiones
-- Guarda cada postulación con empresa, cargo, URL, texto de oferta, notas privadas, estado (*Postulada, Entrevista, Prueba técnica, Oferta, Descartada*) y el **PDF ATS exacto en Base64 dentro de Firestore**.
+### 2. Historial de Postulaciones con PDF en BD, Folio Anónimo y Versiones
+- Guarda cada postulación con empresa, cargo, URL, texto de oferta, notas privadas, estado (*Postulada, Borrador, En revisión, ⭐ Simular entrevista, Entrevista, Prueba técnica, Oferta, Descartada*) y el **PDF ATS exacto en Base64 dentro de Firestore**.
+- **Folio automático para empresas anónimas**: al escribir `Anónima` o `Confidencial` (o usar el botón rápido), asigna automáticamente un folio correlativo **`EMP-01`**, **`EMP-02`**, etc., buscable en el historial para nunca confundir ofertas.
 - Botón **Editar** que recarga la oferta y tus casillas marcadas en vivo, más **Guardar como Nuevo CV (`v2`, `v3`...)** vinculado a la misma oferta para comparar variantes.
+
+### 2.5. Panel `Entrevista y Entrenamiento` (100% Dinámico con IA)
+- Las ofertas en estado **Entrevista**, **Prueba técnica** o **⭐ Simular entrevista** aparecen automáticamente en este estudio interactivo.
+- Genera **Guía de Estudio + Preguntas Probables + Mini Prueba Técnica** adaptada al cargo y a tu CV enviado, más un **Simulador 1 a 1 en vivo** (modalidad **Online** o **Presencial**) donde la IA evalúa cada respuesta (1–10) y entrega feedback concreto.
 
 ### 3. Panel `Mis Datos y Portfolio` (Editor Visual + IA + Rollback)
 - **Menú lateral con colores y secciones colapsables**: edita datos personales, estadísticas, experiencias, proyectos, habilidades, educación, certificaciones (con **subida de diplomas PDF/Imagen o URL**) e idiomas sin tocar JSON.

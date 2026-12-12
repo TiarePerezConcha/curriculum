@@ -182,6 +182,16 @@ html.dark .hero-bg-blob-2 {
     max-width: 88vw;
     position: relative;
 }
+@media (min-width: 1280px) {
+    .hero-photo-wrap {
+        width: 360px;
+    }
+}
+@media (min-width: 1536px) {
+    .hero-photo-wrap {
+        width: 400px;
+    }
+}
 
 /* Floating organic geometric shapes (Light mode) */
 .hero-shapes-container {

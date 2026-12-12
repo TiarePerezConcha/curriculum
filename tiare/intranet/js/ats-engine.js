@@ -1436,3 +1436,155 @@ TU MISIÓN EN ESTA CONVERSACIÓN:
 
     return { reply: replyText, resolvedModel };
 }
+
+/**
+ * Helper interno para enviar un prompt de texto libre al proveedor IA configurado
+ * (Gemini con fallback automático de modelo, OpenAI o DeepSeek).
+ */
+async function callFreeformLLM(promptText, systemRole, aiSettings, temperature = 0.45) {
+    const { provider = 'gemini', apiKey = '', model = '' } = aiSettings || {};
+    if (!apiKey || !apiKey.trim()) {
+        throw new Error('Configura primero tu API Key en la pestaña "Acceso e IA" para usar Entrevista y Entrenamiento con IA.');
+    }
+
+    if (provider === 'gemini') {
+        const fullPrompt = `${systemRole}\n\n${promptText}`;
+        const res = await callGeminiGenerate(apiKey, model.trim() || 'gemini-3.5-flash-lite', fullPrompt, false);
+        return { text: res.text.trim(), resolvedModel: res.resolvedModel };
+    }
+
+    const isDeepSeek = provider === 'deepseek';
+    const endpoint = isDeepSeek
+        ? 'https://api.deepseek.com/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+    const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
+
+    const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey.trim()}`
+        },
+        body: JSON.stringify({
+            model: chosenModel,
+            temperature,
+            messages: [
+                { role: 'system', content: systemRole },
+                { role: 'user', content: promptText }
+            ]
+        })
+    });
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(`Error ${provider.toUpperCase()} (${response.status}): ${errData.error?.message || response.statusText}`);
+    }
+    const data = await response.json();
+    return { text: (data.choices?.[0]?.message?.content || '').trim(), resolvedModel: chosenModel };
+}
+
+function summarizeCandidateForInterview(application, profile) {
+    const cv = application?.cvSnapshot;
+    const src = cv || profile || {};
+    return {
+        nombre: src.personal?.fullName || profile?.personal?.fullName || 'Candidata',
+        titular: cv?.headline || profile?.personal?.headline || '',
+        resumen: cv?.summary || profile?.summaryBase || '',
+        habilidades: (src.skillCategories || []).map(c => `${c.label}: ${(c.skills || []).join(', ')}`),
+        experiencias: (src.experiences || []).filter(e => e.included !== false).map(e => `${e.role} en ${e.company} (${e.period}): ${(e.bullets || []).slice(0, 2).join(' | ')}`),
+        proyectos: (src.projects || []).filter(p => p.included !== false).map(p => `${p.name} [${(p.tech || []).join(', ')}]: ${p.description || ''}`)
+    };
+}
+
+/**
+ * Genera una Guía de Estudio + Preguntas Probables + Desafío de Prueba Técnica
+ * 100% adaptada a una oferta específica en estado Entrevista / Prueba técnica / Simular entrevista.
+ */
+export async function generateInterviewStudyPackAI(application, profile, options, aiSettings) {
+    const mode = options?.mode || 'simulador_rrhh';
+    const modality = options?.modality || 'online';
+    const modeLabels = {
+        simulador_rrhh: 'Entrevista de RR.HH., Competencias y Fit Cultural',
+        prueba_tecnica: 'Estudio Intensivo y Práctica para Prueba Técnica',
+        entrevista_tecnica: 'Entrevista Técnica con Líder / Jefe de Área (Arquitectura, Procesos y Casos)'
+    };
+    const modalityLabel = modality === 'presencial'
+        ? 'Presencial (en oficina / sala con pizarra o entrevista cara a cara)'
+        : 'Online (videollamada Teams/Meet/Zoom, compartir pantalla o live coding)';
+
+    const candidate = summarizeCandidateForInterview(application, profile);
+
+    const systemRole = 'Eres un entrevistador técnico senior, reclutador TI y mentor de pruebas técnicas en Chile/LATAM. Hablas en español claro, directo, motivador y extremadamente práctico.';
+
+    const prompt = `Prepara un KIT COMPLETO DE ENTRENAMIENTO personalizado para esta oferta laboral.
+
+DATOS DE LA OFERTA:
+- Empresa: ${application.company || 'Anónima'} ${application.companyFolio ? `(Folio ${application.companyFolio})` : ''}
+- Cargo: ${application.jobTitle || 'Vacante'}
+- Modalidad de la entrevista: ${modalityLabel}
+- Enfoque elegido: ${modeLabels[mode] || modeLabels.simulador_rrhh}
+- Notas privadas de la candidata: ${application.notes || 'Ninguna'}
+- Texto de la oferta:
+${(application.offerText || '').slice(0, 5000)}
+
+PERFIL / CV REAL QUE ENVIÓ LA CANDIDATA:
+${JSON.stringify(candidate)}
+
+ENTREGA EXACTAMENTE ESTAS 4 SECCIONES BIEN FORMATEADAS (usando títulos claros y viñetas):
+1. **🎯 Temas Prioritarios para Estudiar (Qué repasar sí o sí)**: lista de 4 a 6 temas concretos basados en los requisitos de la oferta y posibles brechas frente al CV, indicando prioridad (Alta/Media) y qué concepto dominar.
+2. **💬 6 Preguntas Muy Probables + Cómo Responder con TU Experiencia Real**: incluye preguntas reales que harían en esta vacante y sugiere cómo responder citando proyectos o experiencias reales del perfil de la candidata (sin inventar nada).
+3. **🧪 Ejercicio / Mini Prueba Técnica Simulada**: diseña 1 ejercicio práctico realista (de código, SQL, arquitectura, QA o análisis de procesos según el cargo) con enunciado claro para que la candidata practique ahora mismo.
+4. **✅ Consejos Tácticos para Modalidad ${modality === 'presencial' ? 'Presencial' : 'Online'}**: 4 recomendaciones concretas y 2 preguntas inteligentes que la candidata puede hacerle al entrevistador al final.`;
+
+    const res = await callFreeformLLM(prompt, systemRole, aiSettings, 0.45);
+    return { content: res.text, resolvedModel: res.resolvedModel };
+}
+
+/**
+ * Simulador interactivo turno a turno con IA (entrevista online/presencial o práctica de prueba técnica).
+ */
+export async function runInterviewSimulatorTurnAI(chatHistory, application, profile, options, aiSettings) {
+    const mode = options?.mode || 'simulador_rrhh';
+    const modality = options?.modality || 'online';
+    const modeInstructions = {
+        simulador_rrhh: 'Actúas como Reclutador/a Senior de RR.HH. evalúando motivación, logros STAR, trabajo en equipo, expectativas y claridad comunicacional.',
+        prueba_tecnica: 'Actúas como Evaluador/a de Prueba Técnica: propones preguntas técnicas concretas, ejercicios cortos de lógica/SQL/código/procesos o debugging, revisas la respuesta de la candidata, corriges errores con claridad y subes gradualmente la dificultad.',
+        entrevista_tecnica: 'Actúas como Tech Lead / Jefe de Área: haces preguntas situacionales sobre decisiones técnicas, proyectos del CV, manejo de incidencias, arquitectura, seguridad, QA o gestión de proyectos.'
+    };
+    const modalityNote = modality === 'presencial'
+        ? 'La entrevista es PRESENCIAL (en oficina). Incluye de vez en cuando breves tips de postura, pizarra o interacción cara a cara.'
+        : 'La entrevista es ONLINE (videollamada). Incluye de vez en cuando breves tips de cámara, compartir pantalla o claridad verbal.';
+
+    const candidate = summarizeCandidateForInterview(application, profile);
+
+    const systemRole = `Eres un Simulador Interactivo de Entrevistas y Pruebas Técnicas personalizado para una oferta laboral real.
+${modeInstructions[mode] || modeInstructions.simulador_rrhh}
+${modalityNote}
+
+OFERTA OBJETIVO:
+- Empresa: ${application.company || 'Empresa Confidencial'} ${application.companyFolio ? `(${application.companyFolio})` : ''}
+- Cargo: ${application.jobTitle || 'Vacante'}
+- Descripción de la oferta: ${(application.offerText || '').slice(0, 3500)}
+
+CV REAL DE LA CANDIDATA:
+${JSON.stringify(candidate)}
+
+REGLAS DE LA SIMULACIÓN:
+1. Haz SIEMPRE **solo UNA pregunta o ejercicio por turno** para que sea una práctica real e interactiva.
+2. Cuando la candidata responda:
+   - Primero entrega feedback estructurado breve:
+     • **✅ Qué estuvo bien**
+     • **🛠️ Qué mejorar** (si hubo algún error técnico o de ortografía/claridad, corrígelo con amabilidad)
+     • **📊 Evaluación del turno:** X/10
+     • **💡 Ejemplo de frase potente** (opcional, 1-2 líneas)
+   - Luego pasa inmediatamente a la **siguiente pregunta o ejercicio** adaptado al cargo.
+3. Si la candidata pide ayuda, pista o solución de un ejercicio técnico, explícalo paso a paso de forma didáctica y luego propón un nuevo reto para afianzar lo aprendido.`;
+
+    const transcript = (chatHistory || [])
+        .slice(-14)
+        .map(m => `${m.role === 'user' ? 'CANDIDATA' : 'ENTREVISTADOR IA'}: ${m.content}`)
+        .join('\n\n');
+
+    const prompt = `HISTORIAL DE LA SIMULACIÓN:\n${transcript}\n\nENTREVISTADOR IA:`;
+    const res = await callFreeformLLM(prompt, systemRole, aiSettings, 0.5);
+    return { reply: res.text, resolvedModel: res.resolvedModel };
+}
