@@ -28,6 +28,8 @@
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
     <link rel="stylesheet" href="css/intranet.css">
 </head>
 <body class="bg-slate-50 dark:bg-[#0B1120] text-slate-800 dark:text-slate-200 min-h-screen transition-colors duration-200">
@@ -675,7 +677,7 @@
                 <div id="history-list" class="space-y-3"></div>
             </section>
 
-            <!-- ==================== TAB 3: MI PERFIL MAESTRO + ASISTENTE LLM + PORTFOLIO ==================== -->
+            <!-- ==================== TAB 3: MIS DATOS Y PORTFOLIO (MENÚ LATERAL + ASISTENTE IA + TEST + EDITOR VISUAL) ==================== -->
             <section id="tab-profile" class="tab-panel hidden space-y-6">
 
                 <!-- Botón local solo visible si existe tiare-seed.local.js en tu PC (ignorado por Git) -->
@@ -685,7 +687,7 @@
                             <i class="fa-solid fa-cloud-arrow-up text-amber-500"></i> Migración a Cloud Firestore lista (Archivo local privado)
                         </p>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                            Presiona este botón 1 vez para subir todos tus datos actuales de Tiare (Perfil Maestro + Portfolio Público) a tu Firebase <strong>curriculum-efcdf</strong>. Así el repositorio de GitHub queda como plantilla limpia sin tus datos.
+                            Presiona este botón 1 vez para subir/restaurar tus datos base de Tiare (Perfil Maestro + Portfolio Público) a tu Firebase <strong>curriculum-efcdf</strong>. Así el repositorio de GitHub queda como plantilla limpia sin tus datos.
                         </p>
                     </div>
                     <button id="btn-sync-tiare-seed" type="button" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg whitespace-nowrap flex items-center gap-2">
@@ -693,111 +695,328 @@
                     </button>
                 </div>
 
-                <!-- ASISTENTE IA PARA RELLENAR PERFIL (IDEAL PARA QUIEN CLONE EL REPO) -->
-                <div class="bg-white dark:bg-slate-900 border-2 border-purple-500/30 rounded-3xl p-6 space-y-4">
-                    <div class="space-y-1">
-                        <span class="text-xs font-mono font-extrabold uppercase text-purple-600 dark:text-purple-400">Asistente IA de Llenado Rápido</span>
-                        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
-                            <i class="fa-solid fa-wand-magic-sparkles text-purple-500"></i> ¿Clonaste este proyecto o quieres actualizar tu perfil desde un texto?
-                        </h2>
-                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                            Pega tu currículum antiguo, tu LinkedIn o cuéntale a la IA tu nombre, experiencia, proyectos, herramientas, estudios y habilidades. La IA completará todos los campos automáticamente y cualquier sección que quede vacía se omitirá en tu portfolio web.
-                        </p>
-                    </div>
-                    <textarea id="ai-onboarding-text" rows="4" placeholder="[Pega aquí tu currículum actual, experiencia, proyectos, herramientas usadas, educación, certificaciones, correo o LinkedIn...]" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-purple-500"></textarea>
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Requiere configurar tu API Key (Gemini gratis / OpenAI / DeepSeek) en <strong>Acceso e IA</strong>.</p>
-                        <button id="btn-ai-fill-profile" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-2">
-                            <i class="fa-solid fa-sparkles"></i> Rellenar Perfil y Portfolio con IA
-                        </button>
-                    </div>
-                </div>
+                <!-- LAYOUT 2 COLUMNAS: MENÚ LATERAL STICKY + SECCIONES COLAPSABLES DE COLORES -->
+                <div class="grid lg:grid-cols-12 gap-6 items-start">
 
-                <!-- EDITOR DE PERFIL MAESTRO Y PORTFOLIO WEB -->
-                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-                        <div>
-                            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white font-heading">Perfil Maestro &amp; Portfolio Web</h2>
-                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                                Al guardar y publicar, actualizas tanto tu Generador CV ATS como tu página pública (las secciones vacías se omiten automáticamente).
-                            </p>
+                    <!-- PANEL LATERAL DE NAVEGACIÓN RÁPIDA -->
+                    <aside class="lg:col-span-3 lg:sticky lg:top-20 space-y-4">
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 shadow-sm space-y-4">
+                            <div class="space-y-1 border-b border-slate-200 dark:border-slate-800 pb-3">
+                                <p class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">Navegación rápida</p>
+                                <h2 class="text-base font-extrabold text-slate-900 dark:text-white font-heading">Mis Datos &amp; Portfolio</h2>
+                                <div id="profile-db-status" class="pt-1 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                    <span id="profile-db-status-text">Sincronizado con Cloud Firestore</span>
+                                </div>
+                            </div>
+
+                            <!-- Botón Principal Guardar + Expandir/Contraer -->
+                            <div class="space-y-2">
+                                <button id="btn-save-profile-sidebar" type="button" class="w-full px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Guardar y Publicar
+                                </button>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button id="btn-expand-all-sections" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1">
+                                        <i class="fa-solid fa-angles-down text-[10px]"></i> Abrir todo
+                                    </button>
+                                    <button id="btn-collapse-all-sections" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1">
+                                        <i class="fa-solid fa-angles-up text-[10px]"></i> Cerrar todo
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Menú de saltos por sección con colores y contadores -->
+                            <nav id="profile-sidebar-nav" class="space-y-1 text-xs font-bold">
+                                <button type="button" data-jump-section="sec-ai-upload" class="w-full text-left px-3 py-2 rounded-xl hover:bg-purple-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-purple-500 flex-shrink-0"></span> Subir CV / IA</span>
+                                    <span class="px-1.5 py-0.5 rounded-md bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10px]">IA</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-discovery-test" class="w-full text-left px-3 py-2 rounded-xl hover:bg-fuchsia-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-fuchsia-500 flex-shrink-0"></span> Preguntas &amp; Test</span>
+                                    <span class="px-1.5 py-0.5 rounded-md bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 text-[10px]">Extra</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-personal-info" class="w-full text-left px-3 py-2 rounded-xl hover:bg-sky-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 flex-shrink-0"></span> Datos Personales</span>
+                                    <i class="fa-solid fa-id-card text-[10px] text-sky-500"></i>
+                                </button>
+                                <button type="button" data-jump-section="sec-stats" class="w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500 flex-shrink-0"></span> Etiquetas / Stats</span>
+                                    <span id="nav-count-stats" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-experiences" class="w-full text-left px-3 py-2 rounded-xl hover:bg-blue-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 flex-shrink-0"></span> Experiencias</span>
+                                    <span id="nav-count-experiences" class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-projects" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500 flex-shrink-0"></span> Proyectos</span>
+                                    <span id="nav-count-projects" class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-skills" class="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0"></span> Habilidades</span>
+                                    <span id="nav-count-skills" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-education" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 flex-shrink-0"></span> Educación</span>
+                                    <span id="nav-count-education" class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-certifications" class="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 flex-shrink-0"></span> Certificaciones</span>
+                                    <span id="nav-count-certifications" class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-languages" class="w-full text-left px-3 py-2 rounded-xl hover:bg-teal-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-teal-500 flex-shrink-0"></span> Idiomas</span>
+                                    <span id="nav-count-languages" class="px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[10px] font-mono">0</span>
+                                </button>
+                                <button type="button" data-jump-section="sec-json-advanced" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-500/10 text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 flex-shrink-0"></span> Modo JSON</span>
+                                    <i class="fa-solid fa-code text-[10px]"></i>
+                                </button>
+                            </nav>
+
+                            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+                                <a href="../index.html" target="_blank" class="w-full px-3 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i> Ver mi Portfolio en vivo
+                                </a>
+                                <button id="btn-reset-profile" type="button" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 text-slate-600 dark:text-slate-400 text-xs font-bold transition-colors">
+                                    <i class="fa-solid fa-eraser mr-1"></i> Vaciar Plantilla
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button id="btn-reset-profile" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold">
-                                Vaciar Plantilla
-                            </button>
-                            <button id="btn-save-profile" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5">
+                    </aside>
+
+                    <!-- CONTENIDO PRINCIPAL DE SECCIONES COLAPSABLES -->
+                    <div class="lg:col-span-9 space-y-5">
+
+                        <!-- 1. ASISTENTE IA + SUBIR CV ACTUAL (PDF / DOCX / TXT) -->
+                        <details id="sec-ai-upload" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-purple-500/35 border-l-8 border-l-purple-600 rounded-3xl shadow-sm overflow-hidden">
+                            <summary class="cursor-pointer p-5 bg-purple-500/[0.06] dark:bg-purple-500/[0.08] flex flex-wrap items-center justify-between gap-3">
+                                <div class="space-y-0.5">
+                                    <span class="text-[11px] font-mono font-extrabold uppercase text-purple-600 dark:text-purple-400">Asistente IA de Llenado Rápido</span>
+                                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-purple-500"></i> Subir tu CV actual (PDF / Word / TXT) o pegar texto para rellenar con IA
+                                    </h3>
+                                </div>
+                                <span class="px-3 py-1 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 text-xs font-bold">Ideal al clonar</span>
+                            </summary>
+
+                            <div class="p-5 sm:p-6 space-y-4">
+                                <!-- Zona de subida de archivo CV -->
+                                <div class="p-4 rounded-2xl border-2 border-dashed border-purple-400/50 bg-purple-50/50 dark:bg-purple-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                    <div class="space-y-1">
+                                        <p class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                            <i class="fa-solid fa-file-arrow-up text-purple-600 dark:text-purple-400"></i> Cargar archivo de tu Currículum actual
+                                        </p>
+                                        <p id="cv-upload-status" class="text-xs text-slate-500 dark:text-slate-400">
+                                            Soporta <strong>PDF</strong>, <strong>Word (.docx)</strong>, <strong>TXT</strong> o <strong>JSON</strong>. Se lee localmente en tu navegador y pasa el texto a la IA.
+                                        </p>
+                                    </div>
+                                    <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-sm flex items-center gap-2 whitespace-nowrap">
+                                        <i class="fa-solid fa-upload"></i> Elegir archivo CV
+                                        <input id="input-upload-cv-file" type="file" accept=".pdf,.docx,.txt,.md,.json" class="hidden">
+                                    </label>
+                                </div>
+
+                                <textarea id="ai-onboarding-text" rows="5" placeholder="[Sube tu archivo CV arriba o pega aquí tu currículum actual, LinkedIn, experiencia, proyectos, herramientas, educación, certificaciones y correo...]" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-purple-500"></textarea>
+
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Requiere tu API Key (Gemini gratis / OpenAI / DeepSeek) en <strong>Acceso e IA</strong>.</p>
+                                    <button id="btn-ai-fill-profile" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-2">
+                                        <i class="fa-solid fa-sparkles"></i> Rellenar Perfil y Portfolio con IA
+                                    </button>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- 2. PREGUNTAS GUIADAS + MINI TEST DE PERSONALIDAD PROFESIONAL -->
+                        <details id="sec-discovery-test" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-fuchsia-500/35 border-l-8 border-l-fuchsia-600 rounded-3xl shadow-sm overflow-hidden">
+                            <summary class="cursor-pointer p-5 bg-fuchsia-500/[0.06] dark:bg-fuchsia-500/[0.08] flex flex-wrap items-center justify-between gap-3">
+                                <div class="space-y-0.5">
+                                    <span class="text-[11px] font-mono font-extrabold uppercase text-fuchsia-600 dark:text-fuchsia-400">Descubridor de Talento &amp; Autoconocimiento</span>
+                                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                        <i class="fa-solid fa-brain text-fuchsia-500"></i> Preguntas para recordar logros ocultos + Mini Test de Perfil Profesional
+                                    </h3>
+                                </div>
+                                <span class="px-3 py-1 rounded-full bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 text-xs font-bold">Opcional</span>
+                            </summary>
+
+                            <div class="p-5 sm:p-6 space-y-6">
+                                <!-- Bloque A: Preguntas para recordar lo que suele pasarse por alto -->
+                                <div class="space-y-3">
+                                    <h4 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-lightbulb text-amber-500"></i> 1. Preguntas rápidas para detectar experiencia que a veces olvidamos incluir
+                                    </h4>
+                                    <div class="grid md:grid-cols-2 gap-3">
+                                        <div class="space-y-1">
+                                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">¿Qué problema difícil resolviste o qué mejoraste (ahorro de tiempo, orden, automatización)?</label>
+                                            <textarea id="disc-q-problem" rows="2" placeholder="Ej: Automaticé reportes semanales en Excel/Python, ordené tickets o reduje errores..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">¿Qué herramientas usas en tu día a día que diste por obvias?</label>
+                                            <textarea id="disc-q-tools" rows="2" placeholder="Ej: Excel avanzado, Power BI, Jira, Trello, Notion, Canva, SQL, Git, CRM, SAP..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">¿Has liderado algo, capacitado a alguien o hecho proyectos personales / voluntariados?</label>
+                                            <textarea id="disc-q-leadership" rows="2" placeholder="Ej: Coordiné equipo en proyecto universitario, hice sitio web a un emprendimiento, ayudé a nuevos ingresos..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">¿A qué tipo de cargos o industrias te gustaría apuntar?</label>
+                                            <textarea id="disc-q-goal" rows="2" placeholder="Ej: Analista de Procesos, Desarrolladora Full-Stack, QA, Gestión de Proyectos TI..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Bloque B: Mini Test de Personalidad / Estilo de Trabajo -->
+                                <div class="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                                    <h4 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-compass text-fuchsia-500"></i> 2. Mini Test de Estilo Profesional (detecta tus fortalezas blandas para CV y entrevistas)
+                                    </h4>
+                                    <div class="grid md:grid-cols-2 gap-3 text-xs sm:text-sm">
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                                            <label class="font-bold text-slate-800 dark:text-slate-200">Ante un proyecto nuevo, ¿qué haces primero?</label>
+                                            <select id="test-q1" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                                                <option value="analitico">Analizo requisitos, datos, riesgos y armo un plan claro</option>
+                                                <option value="constructor">Armo un prototipo rápido y pruebo soluciones en código/práctica</option>
+                                                <option value="coordinador">Alineo al equipo, defino prioridades, tiempos y responsables</option>
+                                                <option value="creativo">Exploro ideas innovadoras y cómo mejorar la experiencia del usuario</option>
+                                            </select>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                                            <label class="font-bold text-slate-800 dark:text-slate-200">En un equipo de trabajo, ¿qué rol tomas naturalmente?</label>
+                                            <select id="test-q2" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                                                <option value="coordinador">Organizar, destrabar bloqueos y comunicar avances</option>
+                                                <option value="analitico">Verificar calidad, detectar errores y asegurar cumplimiento</option>
+                                                <option value="constructor">Ejecutar las partes técnicas más desafiantes</option>
+                                                <option value="creativo">Proponer mejoras visuales, de producto o de procesos</option>
+                                            </select>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                                            <label class="font-bold text-slate-800 dark:text-slate-200">Cuando surge una urgencia o error crítico:</label>
+                                            <select id="test-q3" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                                                <option value="analitico">Mantengo la calma, reviso logs/causa raíz y documento solución</option>
+                                                <option value="constructor">Actúo rápido para restaurar el servicio y luego optimizo</option>
+                                                <option value="coordinador">Informo a las partes clave y coordino a quien corresponda</option>
+                                                <option value="creativo">Busco una alternativa creativa para sortear el obstáculo</option>
+                                            </select>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                                            <label class="font-bold text-slate-800 dark:text-slate-200">¿Qué te motiva más en un trabajo?</label>
+                                            <select id="test-q4" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                                                <option value="constructor">Construir productos reales y aprender nuevas tecnologías</option>
+                                                <option value="analitico">Optimizar procesos, calidad, seguridad y métricas (KPI/SLA)</option>
+                                                <option value="coordinador">Impactar personas, clientes y lograr objetivos en equipo</option>
+                                                <option value="creativo">Innovar, diseñar soluciones intuitivas y mejorar la experiencia</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Resultado del Test -->
+                                    <div id="personality-test-result" class="hidden p-4 rounded-2xl bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-indigo-500/10 border-2 border-fuchsia-400/40 space-y-2"></div>
+
+                                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                        <button id="btn-run-personality-test" type="button" class="px-4 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="fa-solid fa-chart-pie"></i> Ver mi Resultado y Fortalezas (Gratis sin IA)
+                                        </button>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <button id="btn-apply-softskills-local" type="button" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                                <i class="fa-solid fa-plus"></i> Añadir fortalezas a Habilidades
+                                            </button>
+                                            <button id="btn-send-discovery-to-ai" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Enriquecer mi Perfil con estas respuestas (IA)
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- 3. DATOS PERSONALES, FOTO, CV PDF Y RESUMEN (COLAPSABLE CON COLOR PROPIO SKY/BLUE) -->
+                        <details id="sec-personal-info" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-sky-500/35 border-l-8 border-l-sky-500 rounded-3xl shadow-sm overflow-hidden" open>
+                            <summary class="cursor-pointer p-5 bg-sky-500/[0.06] dark:bg-sky-500/[0.08] flex flex-wrap items-center justify-between gap-3">
+                                <div class="space-y-0.5">
+                                    <span class="text-[11px] font-mono font-extrabold uppercase text-sky-600 dark:text-sky-400">Cabecera &amp; Identidad</span>
+                                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                        <i class="fa-solid fa-id-card text-sky-500"></i> Perfil Maestro &amp; Datos Personales del Portfolio Web
+                                    </h3>
+                                </div>
+                                <button id="btn-save-profile" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Guardar y Publicar
+                                </button>
+                            </summary>
+
+                            <div class="p-5 sm:p-6 space-y-5">
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Nombre completo</label>
+                                        <input id="prof-name" type="text" placeholder="[Ingresa tu nombre completo]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Titular profesional</label>
+                                        <input id="prof-headline" type="text" placeholder="[Ingresa tu titular, ej: Desarrollador Full-Stack]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Correo electrónico</label>
+                                        <input id="prof-email" type="email" placeholder="[Ingresa tu correo electrónico]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Teléfono</label>
+                                        <input id="prof-phone" type="text" placeholder="[Ingresa tu teléfono]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Ubicación</label>
+                                        <input id="prof-location" type="text" placeholder="[Ingresa ciudad y país]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">LinkedIn</label>
+                                        <input id="prof-linkedin" type="url" placeholder="[Ingresa URL de tu LinkedIn]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Imagen de perfil (opcional — vacío para omitir)</label>
+                                        <input id="prof-photo" type="text" placeholder="[Ej: assets/profile.jpg o URL]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">URL de CV PDF descargable (opcional)</label>
+                                        <input id="prof-cv-pdf" type="text" placeholder="[Ej: assets/mi_cv.pdf — vacío para omitir botón]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                    </div>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Resumen Profesional Base (usado en tu CV ATS)</label>
+                                    <textarea id="prof-summary" rows="4" placeholder="[Ingresa tu resumen profesional, años de experiencia, enfoque y fortalezas clave...]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Biografía corta del Hero (Portfolio Público — opcional)</label>
+                                    <textarea id="prof-hero-bio" rows="2" placeholder="[Texto breve de presentación en la portada de tu página web; si lo dejas vacío se usa el resumen base]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- 4–10. SECCIONES VISUALES DE COLORES CON BOTONES "+ AGREGAR" EN CADA CABECERA -->
+                        <div id="visual-profile-editor" class="space-y-5"></div>
+
+                        <!-- 11. MODO AVANZADO JSON (COLAPSABLE CON COLOR SLATE) -->
+                        <details id="sec-json-advanced" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 border-l-8 border-l-slate-500 rounded-3xl overflow-hidden">
+                            <summary class="cursor-pointer p-5 bg-slate-500/[0.06] flex items-center justify-between gap-2 text-sm font-extrabold text-slate-700 dark:text-slate-300">
+                                <span class="flex items-center gap-2"><i class="fa-solid fa-code text-slate-500"></i> Modo Avanzado: Ver / Editar JSON completo</span>
+                                <span class="text-xs font-normal text-slate-500">Sincronizado automáticamente</span>
+                            </summary>
+                            <div class="p-5 space-y-2">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">
+                                    Opcional para ediciones masivas o respaldo. Deja cualquier lista vacía (<code class="font-mono">[]</code>) para omitir esa sección en tu página web pública.
+                                </p>
+                                <textarea id="prof-json-editor" rows="16" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-800"></textarea>
+                            </div>
+                        </details>
+
+                        <!-- BARRA FINAL DE GUARDADO -->
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Al guardar y publicar, tus cambios se guardan en <strong>Cloud Firestore</strong> y actualizan el Generador CV ATS + tu Portfolio Web.
+                            </p>
+                            <button id="btn-save-profile-bottom" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5">
                                 <i class="fa-solid fa-cloud-arrow-up"></i> Guardar y Publicar en Portfolio
                             </button>
                         </div>
-                    </div>
-
-                    <div class="grid md:grid-cols-2 gap-4">
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">Nombre completo</label>
-                            <input id="prof-name" type="text" placeholder="[Ingresa tu nombre completo]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">Titular profesional</label>
-                            <input id="prof-headline" type="text" placeholder="[Ingresa tu titular, ej: Desarrollador Full-Stack]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">Correo electrónico</label>
-                            <input id="prof-email" type="email" placeholder="[Ingresa tu correo electrónico]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">Teléfono</label>
-                            <input id="prof-phone" type="text" placeholder="[Ingresa tu teléfono]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">Ubicación</label>
-                            <input id="prof-location" type="text" placeholder="[Ingresa ciudad y país]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">LinkedIn</label>
-                            <input id="prof-linkedin" type="url" placeholder="[Ingresa URL de tu LinkedIn]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">Imagen de perfil (opcional — dejar vacío si no deseas foto)</label>
-                            <input id="prof-photo" type="text" placeholder="[Ingresa ruta o URL de imagen, ej: assets/profile.jpg]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-xs font-bold">URL de CV PDF descargable (opcional)</label>
-                            <input id="prof-cv-pdf" type="text" placeholder="[Ej: assets/mi_cv.pdf — dejar vacío para omitir botón]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                        </div>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold">Resumen Profesional Base (usado en tu CV ATS)</label>
-                        <textarea id="prof-summary" rows="4" placeholder="[Ingresa tu resumen profesional, años de experiencia, enfoque y fortalezas clave...]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold">Biografía corta del Hero (Portfolio Público — opcional)</label>
-                        <textarea id="prof-hero-bio" rows="2" placeholder="[Texto breve de presentación en la portada de tu página web; si lo dejas vacío se usa el resumen base]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
-                    </div>
-
-                    <!-- EDITOR VISUAL POR TARJETAS (EXPERIENCIAS, PROYECTOS, HABILIDADES, STATS, EDUCACIÓN, CERTIFICADOS, IDIOMAS) -->
-                    <div id="visual-profile-editor" class="space-y-4"></div>
-
-                    <!-- Editor JSON avanzado (colapsado por defecto, sincronizado con el editor visual) -->
-                    <details class="border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-                        <summary class="cursor-pointer text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400">
-                            <i class="fa-solid fa-code mr-1.5"></i> Modo Avanzado: Ver / Editar JSON completo (se sincroniza automáticamente)
-                        </summary>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2 mb-2">
-                            Opcional para ediciones masivas o respaldo. Deja cualquier lista vacía (<code class="font-mono">[]</code>) para omitir esa sección en tu página web pública.
-                        </p>
-                        <textarea id="prof-json-editor" rows="16" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-800"></textarea>
-                    </details>
-
-                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Los cambios se reflejan de inmediato en el Generador CV ATS y en tu Portfolio Público.
-                        </p>
-                        <button id="btn-save-profile-bottom" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5">
-                            <i class="fa-solid fa-cloud-arrow-up"></i> Guardar y Publicar en Portfolio
-                        </button>
                     </div>
                 </div>
             </section>

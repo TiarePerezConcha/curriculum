@@ -49,7 +49,19 @@ function setSectionVisibility(sectionId, navHref, visible) {
 }
 
 const OWNER_PROJECT_ID = 'curriculum-efcdf';
-const OWNER_ALLOWED_HOSTS = new Set(['tiareperezconcha.github.io', 'localhost', '127.0.0.1']);
+const OWNER_PROD_HOST = 'tiareperezconcha.github.io';
+
+async function isOwnerLocalDevMachine() {
+    // Solo el PC local de Tiare tiene tiare-seed.local.js (excluido por .gitignore).
+    // Si alguien clona el repo en OTRO PC y corre localhost, este archivo NO existe (404),
+    // por lo que verá la plantilla vacía en vez de los datos de Tiare.
+    try {
+        const res = await fetch('intranet/js/tiare-seed.local.js', { method: 'HEAD', cache: 'no-store' });
+        return res.ok;
+    } catch {
+        return false;
+    }
+}
 
 async function fetchPublicPortfolioData() {
     const params = new URLSearchParams(window.location.search);
@@ -57,11 +69,25 @@ async function fetchPublicPortfolioData() {
         return null;
     }
 
-    // Protección al clonar: si alguien sube este repo a OTRO dominio (ej. amigo.github.io)
-    // sin cambiar todavía firebase-config.js, NO muestra los datos de Tiare sino la plantilla vacía.
     const host = (window.location.hostname || '').toLowerCase();
-    if (FIREBASE_CONFIG.projectId === OWNER_PROJECT_ID && host && !OWNER_ALLOWED_HOSTS.has(host)) {
-        return null;
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+
+    // Protección al clonar (tanto en otro dominio como en localhost de otro PC):
+    // si sigue configurado curriculum-efcdf fuera del sitio oficial de Tiare, solo
+    // permite leer desde Firestore en el PC local de la dueña (que posee tiare-seed.local.js).
+    if (FIREBASE_CONFIG.projectId === OWNER_PROJECT_ID && host !== OWNER_PROD_HOST) {
+        if (!isLocalHost) {
+            return null;
+        }
+        const isOwnerPc = await isOwnerLocalDevMachine();
+        if (!isOwnerPc) {
+            // En otro PC clonado, solo muestra datos locales si el propio usuario guardó algo en su navegador
+            const localRaw = localStorage.getItem('tiare_intranet_public_portfolio_v1');
+            if (localRaw) {
+                try { return JSON.parse(localRaw); } catch {}
+            }
+            return null;
+        }
     }
 
     if (!isFirebaseConfigured()) {
@@ -357,18 +383,48 @@ function renderPortfolio(data) {
             const palette = ['blue', 'emerald', 'purple', 'rose', 'amber', 'cyan'];
             document.getElementById('certifications-list').innerHTML = certifications.map((c, idx) => {
                 const col = getColor(c.color || palette[idx % palette.length]);
+                const hasAttachment = Boolean(c.fileDataUrl || c.url);
+                const viewHref = c.fileDataUrl || c.url || '';
                 return `
-                    <div class="p-4 rounded-2xl ${col.cardBg} border flex items-start gap-3.5 transition-all">
-                        <div class="w-10 h-10 rounded-xl ${col.box} flex items-center justify-center text-base flex-shrink-0 mt-0.5 shadow-sm">
-                            <i class="${escapeHtml(c.icon || 'fa-solid fa-certificate')}"></i>
+                    <div class="p-4 rounded-2xl ${col.cardBg} border flex items-start justify-between gap-3 transition-all">
+                        <div class="flex items-start gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${col.box} flex items-center justify-center text-base flex-shrink-0 mt-0.5 shadow-sm">
+                                <i class="${escapeHtml(c.icon || 'fa-solid fa-certificate')}"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h5 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(c.name)}</h5>
+                                <p class="text-xs ${col.accent} font-medium">${escapeHtml(c.issuer || '')}</p>
+                            </div>
                         </div>
-                        <div class="min-w-0">
-                            <h5 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(c.name)}</h5>
-                            <p class="text-xs ${col.accent} font-medium">${escapeHtml(c.issuer || '')}</p>
-                        </div>
+                        ${hasAttachment ? (
+                            c.fileDataUrl
+                                ? `<button type="button" data-cert-open="${idx}" class="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap flex items-center gap-1 flex-shrink-0">
+                                        <i class="fa-solid fa-file-arrow-up text-[10px]"></i> Ver archivo
+                                   </button>`
+                                : `<a href="${escapeHtml(viewHref)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap flex items-center gap-1 flex-shrink-0">
+                                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Ver
+                                   </a>`
+                        ) : ''}
                     </div>
                 `;
             }).join('');
+
+            document.querySelectorAll('[data-cert-open]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const cert = certifications[Number(btn.getAttribute('data-cert-open'))];
+                    if (!cert?.fileDataUrl) return;
+                    try {
+                        const [meta, b64] = cert.fileDataUrl.split(',');
+                        const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+                        const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+                        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+                        window.open(url, '_blank', 'noopener');
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                    } catch {
+                        window.open(cert.fileDataUrl, '_blank', 'noopener');
+                    }
+                });
+            });
         }
     }
 

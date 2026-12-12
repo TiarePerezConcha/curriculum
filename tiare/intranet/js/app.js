@@ -257,8 +257,11 @@ async function loadAllData() {
 
         if (isProfileEmpty(state.profile)) {
             switchTab('profile');
-            showToast('Perfil vacío detectado: usa el Asistente IA o completa tus datos para generar tu portfolio y CV.', 'info');
+            const aiSec = document.getElementById('sec-ai-upload');
+            if (aiSec) aiSec.open = true;
+            showToast('Perfil vacío detectado: sube tu CV o usa el Asistente IA para generar tu portfolio.', 'info');
         }
+        updateProfileDbStatus();
     } catch (err) {
         console.error(err);
         showToast(`Error cargando datos: ${err.message}`, 'error');
@@ -412,10 +415,36 @@ function bindWorkspaceUI() {
         switchTab('generator');
     });
 
-    // Profile Editor + Asistente IA de Onboarding
-    document.getElementById('btn-save-profile')?.addEventListener('click', handleSaveProfile);
+    // Profile Editor + Asistente IA de Onboarding + Sidebar + Subida CV + Test de Perfil
+    document.getElementById('btn-save-profile')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handleSaveProfile();
+    });
+    document.getElementById('btn-save-profile-sidebar')?.addEventListener('click', handleSaveProfile);
     document.getElementById('btn-save-profile-bottom')?.addEventListener('click', handleSaveProfile);
     document.getElementById('btn-ai-fill-profile')?.addEventListener('click', handleAIFillProfile);
+    document.getElementById('input-upload-cv-file')?.addEventListener('change', handleUploadCVFile);
+    document.getElementById('btn-run-personality-test')?.addEventListener('click', handleRunPersonalityTest);
+    document.getElementById('btn-apply-softskills-local')?.addEventListener('click', handleApplySoftSkillsLocal);
+    document.getElementById('btn-send-discovery-to-ai')?.addEventListener('click', handleSendDiscoveryToAI);
+
+    document.getElementById('btn-expand-all-sections')?.addEventListener('click', () => {
+        document.querySelectorAll('#tab-profile details.profile-collapsible').forEach(d => { d.open = true; });
+    });
+    document.getElementById('btn-collapse-all-sections')?.addEventListener('click', () => {
+        document.querySelectorAll('#tab-profile details.profile-collapsible').forEach(d => { d.open = false; });
+    });
+    document.querySelectorAll('[data-jump-section]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-jump-section');
+            const target = document.getElementById(targetId);
+            if (!target) return;
+            if (target.tagName === 'DETAILS') target.open = true;
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+
     document.getElementById('prof-json-editor')?.addEventListener('input', () => {
         jsonManuallyEdited = true;
     });
@@ -1764,11 +1793,240 @@ async function handleSaveProfile() {
         await storageService.saveProfile(state.profile);
         await storageService.publishPublicPortfolio(state.profile);
         hydrateProfileForm();
+        updateProfileDbStatus();
         if (state.currentAnalysis) handleAnalyzeOffer();
         showToast('¡Datos guardados y Portfolio Web actualizado en Firestore!', 'success');
     } catch (err) {
         showToast(`Error guardando perfil (revisa el JSON si editaste Modo Avanzado): ${err.message}`, 'error');
     }
+}
+
+function updateProfileDbStatus() {
+    const txt = document.getElementById('profile-db-status-text');
+    if (!txt) return;
+    const isFb = state.user?.mode === 'firebase';
+    const updated = state.profile?.updatedAt ? formatDate(state.profile.updatedAt) : '';
+    txt.textContent = isFb
+        ? `Cloud Firestore (curriculum-efcdf)${updated ? ` · ${updated}` : ''}`
+        : 'Modo Local (navegador)';
+}
+
+// ==================== CARGA DE ARCHIVO CV (PDF / DOCX / TXT / JSON) ====================
+
+async function extractTextFromPdfFile(file) {
+    if (!window.pdfjsLib) {
+        throw new Error('La librería PDF.js aún está cargando. Espera 2 segundos y vuelve a intentar.');
+    }
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const lineText = content.items.map(it => it.str).join(' ');
+        pages.push(lineText);
+    }
+    return pages.join('\n\n').trim();
+}
+
+async function handleUploadCVFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById('cv-upload-status');
+    const textarea = document.getElementById('ai-onboarding-text');
+    const nameLower = file.name.toLowerCase();
+
+    if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-purple-500 mr-1"></i> Leyendo <strong>${escapeHtml(file.name)}</strong>...`;
+
+    try {
+        let extracted = '';
+        if (nameLower.endsWith('.pdf')) {
+            extracted = await extractTextFromPdfFile(file);
+        } else if (nameLower.endsWith('.docx')) {
+            if (!window.mammoth) throw new Error('El lector de Word (.docx) aún está cargando. Intenta nuevamente.');
+            const ab = await file.arrayBuffer();
+            const res = await window.mammoth.extractRawText({ arrayBuffer: ab });
+            extracted = (res.value || '').trim();
+        } else if (nameLower.endsWith('.json')) {
+            const text = await file.text();
+            try {
+                const parsed = JSON.parse(text);
+                if (parsed.personal && (parsed.experiences || parsed.projects || parsed.skillCategories)) {
+                    state.profile = { ...structuredClone(DEFAULT_PROFILE_DATA), ...parsed };
+                    hydrateProfileForm();
+                    if (statusEl) statusEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ Respaldo JSON cargado (${escapeHtml(file.name)}). Presiona "Guardar y Publicar" para subirlo a Firestore.</span>`;
+                    showToast('Respaldo JSON importado en el editor visual.', 'success');
+                    return;
+                }
+            } catch {}
+            extracted = text.trim();
+        } else {
+            extracted = (await file.text()).trim();
+        }
+
+        if (!extracted || extracted.length < 25) {
+            throw new Error('No se pudo extraer texto legible del archivo (si es un PDF escaneado como imagen, pega el texto manualmente).');
+        }
+
+        textarea.value = extracted;
+        if (statusEl) {
+            statusEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ Archivo "${escapeHtml(file.name)}" leído (${extracted.length} caracteres).</span> Ahora haz clic en <strong>Rellenar Perfil y Portfolio con IA</strong>.`;
+        }
+        showToast(`CV "${file.name}" leído con éxito. Ahora presiona "Rellenar Perfil y Portfolio con IA".`, 'success');
+    } catch (err) {
+        console.error(err);
+        if (statusEl) statusEl.innerHTML = `<span class="text-rose-600 dark:text-rose-400 font-bold">✕ ${escapeHtml(err.message)}</span>`;
+        showToast(err.message, 'error');
+    } finally {
+        e.target.value = '';
+    }
+}
+
+// ==================== PREGUNTAS GUIADAS + MINI TEST DE PERFIL PROFESIONAL ====================
+
+const PERSONALITY_ARCHETYPES = {
+    analitico: {
+        title: 'Perfil Analítico-Estratégico & Calidad',
+        badge: 'Foco en Datos, Procesos y Calidad',
+        summary: 'Destacas por estructurar problemas complejos, detectar causa raíz, ordenar procesos, cuidar la calidad/seguridad y tomar decisiones respaldadas en métricas (KPI/SLA).',
+        softSkills: ['Pensamiento Analítico', 'Resolución de Problemas Complejos', 'Atención al Detalle', 'Documentación Técnica', 'Orientación a Calidad y Mejora Continua'],
+        interviewTip: 'En entrevistas, respalda tus respuestas con el método STAR (Situación → Tarea → Acción → Resultado medible).'
+    },
+    constructor: {
+        title: 'Perfil Constructor Resolutivo & Técnico',
+        badge: 'Foco en Ejecución, Producto y Tecnología',
+        summary: 'Te mueves con agilidad de la idea al código funcionando, aprendes nuevas herramientas rápido y aportas soluciones concretas frente a desafíos técnicos reales.',
+        softSkills: ['Aprendizaje Autónomo Acelerado', 'Resolución Práctica de Incidencias', 'Adaptabilidad Tecnológica', 'Orientación a Resultados', 'Proactividad'],
+        interviewTip: 'En entrevistas, lleva 2 proyectos concretos para explicar qué decisión técnica tomaste y por qué.'
+    },
+    coordinador: {
+        title: 'Perfil Coordinador & Puente entre Negocio y Tecnología',
+        badge: 'Foco en Equipos, Clientes y Gestión',
+        summary: 'Traduce necesidades de usuarios/clientes en prioridades claras, mantienes al equipo alineado, comunicas con claridad y cuidas el cumplimiento de plazos y compromisos.',
+        softSkills: ['Comunicación Efectiva', 'Trabajo Colaborativo Multidisciplinario', 'Gestión de Prioridades y Tiempos', 'Empatía con el Usuario/Cliente', 'Liderazgo Facilitador'],
+        interviewTip: 'En entrevistas, destaca cómo coordinaste a distintas áreas o personas para sacar adelante un entregable a tiempo.'
+    },
+    creativo: {
+        title: 'Perfil Innovador de Producto & Experiencia',
+        badge: 'Foco en Mejora UX, Creatividad y Valor',
+        summary: 'Encuentras formas frescas y prácticas de mejorar flujos, interfaces y soluciones, conectando tecnología con una experiencia simple y útil para las personas.',
+        softSkills: ['Pensamiento Crítico e Innovación', 'Enfoque Centrado en el Usuario', 'Creatividad Aplicada', 'Mejora Continua de Procesos', 'Comunicación Visual'],
+        interviewTip: 'En entrevistas, muestra ejemplos de cómo simplificaste un flujo o hiciste más fácil el trabajo de otros.'
+    }
+};
+
+let lastTestResult = null;
+
+function computePersonalityProfile() {
+    const votes = { analitico: 0, constructor: 0, coordinador: 0, creativo: 0 };
+    ['test-q1', 'test-q2', 'test-q3', 'test-q4'].forEach(id => {
+        const val = document.getElementById(id)?.value;
+        if (val && val in votes) votes[val] += 1;
+    });
+    const sorted = Object.entries(votes).sort((a, b) => b[1] - a[1]);
+    const primaryKey = sorted[0][0];
+    const secondaryKey = sorted[1][1] > 0 ? sorted[1][0] : null;
+    const primary = PERSONALITY_ARCHETYPES[primaryKey];
+    const secondary = secondaryKey ? PERSONALITY_ARCHETYPES[secondaryKey] : null;
+    const mergedSkills = [...new Set([
+        ...primary.softSkills,
+        ...(secondary ? secondary.softSkills.slice(0, 2) : [])
+    ])];
+    return { primaryKey, primary, secondary, mergedSkills };
+}
+
+function handleRunPersonalityTest() {
+    const res = computePersonalityProfile();
+    lastTestResult = res;
+    const box = document.getElementById('personality-test-result');
+    const applyBtn = document.getElementById('btn-apply-softskills-local');
+    if (!box) return;
+
+    box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-fuchsia-600 text-white text-[11px] font-bold">${escapeHtml(res.primary.badge)}</span>
+                <h5 class="text-base font-extrabold text-slate-900 dark:text-white mt-1">${escapeHtml(res.primary.title)}${res.secondary ? ` + matiz ${escapeHtml(res.secondary.title.replace('Perfil ', ''))}` : ''}</h5>
+            </div>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(res.primary.summary)}</p>
+        <div class="space-y-1">
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100">Competencias blandas detectadas para tu CV:</p>
+            <div class="flex flex-wrap gap-1.5">
+                ${res.mergedSkills.map(s => `<span class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-fuchsia-400/40 text-fuchsia-700 dark:text-fuchsia-300 text-xs font-bold">${escapeHtml(s)}</span>`).join('')}
+            </div>
+        </div>
+        <p class="text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 rounded-xl px-3 py-2">
+            <i class="fa-solid fa-star mr-1"></i><strong>Tip para entrevistas:</strong> ${escapeHtml(res.primary.interviewTip)}
+        </p>
+    `;
+    box.classList.remove('hidden');
+    applyBtn?.classList.remove('hidden');
+    showToast('Resultado del test calculado. Puedes añadir tus fortalezas a Habilidades o combinarlas con la IA.', 'success');
+}
+
+function handleApplySoftSkillsLocal() {
+    const res = lastTestResult || computePersonalityProfile();
+    state.profile.skillCategories = state.profile.skillCategories || [];
+    const existing = state.profile.skillCategories.find(c =>
+        c.id === 'cat-soft-skills' || /blandas|transversales|estilo profesional/i.test(c.label || '')
+    );
+    if (existing) {
+        existing.skills = [...new Set([...(existing.skills || []), ...res.mergedSkills])];
+    } else {
+        state.profile.skillCategories.push({
+            id: 'cat-soft-skills',
+            label: 'Competencias Blandas & Estilo Profesional',
+            skills: res.mergedSkills
+        });
+    }
+    hydrateProfileForm();
+    const skillsSec = document.getElementById('sec-skills');
+    if (skillsSec) skillsSec.open = true;
+    showToast('Fortalezas blandas añadidas al bloque Habilidades. Recuerda presionar "Guardar y Publicar".', 'success');
+}
+
+async function handleSendDiscoveryToAI() {
+    if (!state.aiSettings.apiKey) {
+        showToast('Configura primero tu API Key (Gemini gratis / OpenAI / DeepSeek) en "Acceso e IA".', 'warning');
+        switchTab('settings');
+        return;
+    }
+    const qProblem = document.getElementById('disc-q-problem')?.value.trim() || '';
+    const qTools = document.getElementById('disc-q-tools')?.value.trim() || '';
+    const qLead = document.getElementById('disc-q-leadership')?.value.trim() || '';
+    const qGoal = document.getElementById('disc-q-goal')?.value.trim() || '';
+    const testRes = lastTestResult || computePersonalityProfile();
+
+    if (!qProblem && !qTools && !qLead && !qGoal) {
+        showToast('Responde al menos una de las preguntas de arriba antes de enviar a la IA.', 'warning');
+        return;
+    }
+
+    const combinedText = `
+PERFIL ACTUAL DEL CANDIDATO (CONSERVAR TODO LO EXISTENTE Y SOLO ENRIQUECER CON LOS NUEVOS HALLAZGOS):
+${JSON.stringify({
+    personal: state.profile.personal,
+    summaryBase: state.profile.summaryBase,
+    experiences: state.profile.experiences,
+    projects: state.profile.projects,
+    skillCategories: state.profile.skillCategories,
+    education: state.profile.education,
+    certifications: state.profile.certifications,
+    languages: state.profile.languages
+})}
+
+NUEVOS LOGROS Y DATOS RECORDADOS POR EL CANDIDATO:
+- Problemas resueltos / mejoras logradas: ${qProblem || 'No indicado'}
+- Herramientas cotidianas que usa: ${qTools || 'No indicado'}
+- Liderazgo, proyectos propios o voluntariados: ${qLead || 'No indicado'}
+- Cargos o industrias objetivo: ${qGoal || 'No indicado'}
+- Resultado Mini Test de Estilo Profesional: ${testRes.primary.title} (${testRes.mergedSkills.join(', ')})
+`.trim();
+
+    document.getElementById('ai-onboarding-text').value = combinedText;
+    await handleAIFillProfile();
 }
 
 // ==================== AUTHORIZED EMAILS & AI SETTINGS ====================
