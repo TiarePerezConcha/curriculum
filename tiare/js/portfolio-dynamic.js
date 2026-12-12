@@ -106,9 +106,16 @@ async function fetchPublicPortfolioData() {
         ]);
         const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(FIREBASE_CONFIG);
         const db = storeMod.getFirestore(app);
-        const snap = await storeMod.getDoc(storeMod.doc(db, 'public_portfolio', 'main'));
-        if (snap.exists()) {
-            return snap.data();
+        const [mainSnap, mediaSnap] = await Promise.all([
+            storeMod.getDoc(storeMod.doc(db, 'public_portfolio', 'main')),
+            storeMod.getDoc(storeMod.doc(db, 'public_portfolio', 'media')).catch(() => null)
+        ]);
+        if (mainSnap.exists()) {
+            const data = mainSnap.data();
+            if (mediaSnap && mediaSnap.exists()) {
+                data._media = mediaSnap.data();
+            }
+            return data;
         }
     } catch (err) {
         console.warn('No se pudo cargar public_portfolio/main desde Firestore:', err.message);
@@ -116,7 +123,14 @@ async function fetchPublicPortfolioData() {
 
     const localRaw = localStorage.getItem('tiare_intranet_public_portfolio_v1');
     if (localRaw) {
-        try { return JSON.parse(localRaw); } catch {}
+        try {
+            const parsed = JSON.parse(localRaw);
+            const mediaRaw = localStorage.getItem('tiare_intranet_public_media_v1');
+            if (mediaRaw) {
+                try { parsed._media = JSON.parse(mediaRaw); } catch {}
+            }
+            return parsed;
+        } catch {}
     }
     return null;
 }
@@ -161,12 +175,39 @@ function renderPortfolio(data) {
         el.innerHTML = `${escapeHtml(shortName)}<span class="text-blue-600 dark:text-blue-400">${escapeHtml(p.brandSuffix || '.dev')}</span>`;
     });
 
-    // Botones Descargar CV (se omiten automáticamente si no hay cvPdfUrl)
-    const hasCvPdf = Boolean(p.cvPdfUrl && p.cvPdfUrl.trim());
+    // Botones Descargar CV (soporta PDF guardado en Firestore public_portfolio/media O URL externa; se omite si está vacío)
+    const media = data._media || {};
+    const cvDataUrl = media.cvPdfDataUrl || '';
+    const cvExternalUrl = (p.cvPdfUrl || '').trim();
+    const hasCvPdf = Boolean(cvDataUrl || cvExternalUrl);
     document.querySelectorAll('[data-bind="cv-download"]').forEach(a => {
         if (hasCvPdf) {
-            a.setAttribute('href', p.cvPdfUrl);
-            a.setAttribute('download', p.cvPdfUrl.split('/').pop() || 'CV.pdf');
+            if (cvDataUrl) {
+                a.setAttribute('href', '#');
+                a.removeAttribute('download');
+                a.onclick = (ev) => {
+                    ev.preventDefault();
+                    try {
+                        const [meta, b64] = cvDataUrl.split(',');
+                        const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/pdf';
+                        const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+                        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+                        const tmp = document.createElement('a');
+                        tmp.href = url;
+                        tmp.download = media.cvPdfFileName || `CV_${shortName.replace(/\s+/g, '_')}.pdf`;
+                        document.body.appendChild(tmp);
+                        tmp.click();
+                        tmp.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                    } catch {
+                        window.open(cvDataUrl, '_blank', 'noopener');
+                    }
+                };
+            } else {
+                a.onclick = null;
+                a.setAttribute('href', cvExternalUrl);
+                a.setAttribute('download', cvExternalUrl.split('/').pop() || 'CV.pdf');
+            }
             a.classList.remove('hidden');
         } else {
             a.classList.add('hidden');
@@ -215,14 +256,15 @@ function renderPortfolio(data) {
         statsGrid.classList.add('hidden');
     }
 
-    // Columna de Foto (se omite si no hay photoUrl, expandiendo la columna bio)
+    // Columna de Foto (soporta foto en Firestore public_portfolio/media O URL; se omite si está vacía)
     const bioCol = document.getElementById('hero-bio-col');
     const photoCol = document.getElementById('hero-photo-col');
-    if (p.photoUrl && p.photoUrl.trim()) {
+    const resolvedPhoto = media.photoDataUrl || (p.photoUrl && p.photoUrl.trim()) || '';
+    if (resolvedPhoto) {
         photoCol.classList.remove('hidden');
         bioCol.className = 'lg:col-span-7 space-y-6';
         const img = document.getElementById('hero-photo-img');
-        img.src = p.photoUrl;
+        img.src = resolvedPhoto;
         img.alt = fullName || shortName;
         const hwWrap = document.getElementById('hero-handwriting-wrap');
         if (p.heroHandwriting) {
@@ -444,6 +486,37 @@ function renderPortfolio(data) {
             contactLinkedIn.classList.remove('hidden');
         } else {
             contactLinkedIn.classList.add('hidden');
+        }
+
+        const contactGithub = document.getElementById('contact-github-btn');
+        if (contactGithub) {
+            if (p.github) {
+                contactGithub.href = p.github;
+                contactGithub.classList.remove('hidden');
+            } else {
+                contactGithub.classList.add('hidden');
+            }
+        }
+
+        const contactOther = document.getElementById('contact-other-social-btn');
+        if (contactOther) {
+            if (p.otherSocialUrl) {
+                contactOther.href = p.otherSocialUrl;
+                contactOther.innerHTML = `<i class="fa-solid fa-globe text-sm"></i> ${escapeHtml(p.otherSocialLabel || 'Red Social')} ↗`;
+                contactOther.classList.remove('hidden');
+            } else {
+                contactOther.classList.add('hidden');
+            }
+        }
+
+        const contactHw = document.getElementById('contact-handwriting-note');
+        if (contactHw) {
+            if (p.contactHandwriting) {
+                contactHw.textContent = p.contactHandwriting;
+                contactHw.classList.remove('hidden');
+            } else {
+                contactHw.classList.add('hidden');
+            }
         }
 
         const formCol = document.getElementById('contact-form-col');

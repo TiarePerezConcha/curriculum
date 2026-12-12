@@ -126,11 +126,13 @@ Deseable (plus):
 const state = {
     user: null,
     profile: structuredClone(DEFAULT_PROFILE_DATA),
-    aiSettings: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite', language: 'es' },
+    publicMedia: { photoDataUrl: '', photoFileName: '', cvPdfDataUrl: '', cvPdfFileName: '' },
+    aiSettings: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite', language: 'es', customEndpoint: '' },
     applications: [],
     authorizedEmails: [],
     profileBackups: [],
     hasUnsavedDraft: false,
+    aiAlertDismissed: false,
     coachChatHistory: [],
     activeInterviewAppId: null,
     interviewSimHistory: [],
@@ -199,7 +201,16 @@ async function bootstrapAuth() {
     }
 
     try {
-        await storageService.initFirebase();
+        const initRes = await storageService.initFirebase();
+        if (!initRes.configured) {
+            firebaseActions.classList.add('hidden');
+            setupNeeded.classList.remove('hidden');
+            localPreviewBtn.classList.remove('hidden');
+            if (initRes.clonedTemplate) {
+                localPreviewBtn.innerHTML = '<i class="fa-solid fa-laptop-code"></i> Entrar en Modo Plantilla Local (sin BD conectada)';
+            }
+            return;
+        }
         storageService.subscribeAuth(
             async (user) => {
                 await onAuthenticated(user);
@@ -209,7 +220,7 @@ async function bootstrapAuth() {
             },
             (deniedEmail, detail) => {
                 showAuthGate(
-                    `Acceso denegado para <strong>${escapeHtml(deniedEmail || 'esta cuenta')}</strong>. Solo cuentas autorizadas por Tiare Pérez pueden entrar.` +
+                    `Acceso denegado para <strong>${escapeHtml(deniedEmail || 'esta cuenta')}</strong>. Solo cuentas autorizadas en Firebase pueden entrar.` +
                     (detail ? `<br><span class="opacity-80">Detalle: ${escapeHtml(detail)}</span>` : '')
                 );
             }
@@ -295,14 +306,21 @@ async function onAuthenticated(user) {
 
 async function loadAllData() {
     try {
-        const [profile, aiSettings, applications, authorizedEmails, profileBackups] = await Promise.all([
+        const [profile, aiSettings, applications, authorizedEmails, profileBackups, publicMedia] = await Promise.all([
             storageService.loadProfile(),
             storageService.loadAISettings(),
             storageService.listApplications(),
             storageService.listAuthorizedEmails(),
-            storageService.listProfileBackups().catch(() => [])
+            storageService.listProfileBackups().catch(() => []),
+            storageService.loadPublicMedia().catch(() => ({}))
         ]);
         state.profile = profile;
+        state.publicMedia = {
+            photoDataUrl: publicMedia?.photoDataUrl || '',
+            photoFileName: publicMedia?.photoFileName || '',
+            cvPdfDataUrl: publicMedia?.cvPdfDataUrl || '',
+            cvPdfFileName: publicMedia?.cvPdfFileName || ''
+        };
         state.aiSettings = aiSettings;
         state.applications = applications;
         state.authorizedEmails = authorizedEmails;
@@ -312,6 +330,7 @@ async function loadAllData() {
         hydrateProfileForm();
         hydrateAISettingsForm();
         hydrateDbConfigForm();
+        updateGlobalConnectionAlerts();
         renderProfileBackups();
         renderAuthorizedEmails();
         renderHistory();
@@ -506,14 +525,72 @@ function bindWorkspaceUI() {
         showToast('Archivo .TXT ATS descargado.', 'success');
     });
 
-    // History filters & actions
+    // History filters & actions (búsqueda tolerante a errores + estado + fecha/mes/orden)
     document.getElementById('history-search')?.addEventListener('input', renderHistory);
     document.getElementById('history-status-filter')?.addEventListener('change', renderHistory);
+    document.getElementById('history-sort-order')?.addEventListener('change', renderHistory);
+    document.getElementById('history-month-filter')?.addEventListener('change', () => {
+        const df = document.getElementById('history-date-filter');
+        if (df) df.value = '';
+        renderHistory();
+    });
+    document.getElementById('history-date-filter')?.addEventListener('change', () => {
+        const mf = document.getElementById('history-month-filter');
+        if (mf) mf.value = '';
+        renderHistory();
+    });
+    document.getElementById('btn-clear-history-filters')?.addEventListener('click', () => {
+        const s = document.getElementById('history-search');
+        const st = document.getElementById('history-status-filter');
+        const so = document.getElementById('history-sort-order');
+        const mf = document.getElementById('history-month-filter');
+        const df = document.getElementById('history-date-filter');
+        if (s) s.value = '';
+        if (st) st.value = 'ALL';
+        if (so) so.value = 'newest';
+        if (mf) mf.value = '';
+        if (df) df.value = '';
+        renderHistory();
+    });
     document.getElementById('btn-export-csv')?.addEventListener('click', exportHistoryCSV);
     document.getElementById('btn-new-application')?.addEventListener('click', () => {
         resetGeneratorForm();
         switchTab('generator');
     });
+
+    // Alertas globales BD / IA
+    document.getElementById('btn-alert-connect-db')?.addEventListener('click', () => switchTab('settings'));
+    document.getElementById('btn-alert-connect-ai')?.addEventListener('click', () => switchTab('settings'));
+    document.getElementById('btn-dismiss-ai-alert')?.addEventListener('click', () => {
+        state.aiAlertDismissed = true;
+        updateGlobalConnectionAlerts();
+    });
+
+    // Subida de Foto de Perfil y CV PDF descargable a BD + JSON IA Externa
+    document.getElementById('input-upload-photo-file')?.addEventListener('change', handleUploadProfilePhotoFile);
+    document.getElementById('btn-remove-photo')?.addEventListener('click', () => {
+        state.publicMedia.photoDataUrl = '';
+        state.publicMedia.photoFileName = '';
+        const inp = document.getElementById('prof-photo');
+        if (inp) inp.value = '';
+        renderPublicMediaStatus();
+        setProfileUnsavedDraft(true);
+    });
+    document.getElementById('input-upload-cv-pdf-file')?.addEventListener('change', handleUploadPublicCvPdfFile);
+    document.getElementById('btn-view-public-cv-pdf')?.addEventListener('click', () => {
+        if (state.publicMedia.cvPdfDataUrl) openDataUrlInNewTabApp(state.publicMedia.cvPdfDataUrl);
+    });
+    document.getElementById('btn-remove-public-cv-pdf')?.addEventListener('click', () => {
+        state.publicMedia.cvPdfDataUrl = '';
+        state.publicMedia.cvPdfFileName = '';
+        const inp = document.getElementById('prof-cv-pdf');
+        if (inp) inp.value = '';
+        renderPublicMediaStatus();
+        setProfileUnsavedDraft(true);
+    });
+    document.getElementById('btn-copy-external-ai-prompt')?.addEventListener('click', handleCopyExternalAIPrompt);
+    document.getElementById('input-import-json-file')?.addEventListener('change', handleImportJsonFile);
+    document.getElementById('btn-apply-json-to-editor')?.addEventListener('click', handleApplyJsonToEditor);
 
     // Profile Editor + Asistente IA de Onboarding + Sidebar + Subida CV + Test de Perfil
     document.getElementById('btn-save-profile')?.addEventListener('click', (e) => {
@@ -622,9 +699,12 @@ function bindWorkspaceUI() {
     // Settings: AI config
     document.getElementById('ai-provider')?.addEventListener('change', (e) => {
         const modelInput = document.getElementById('ai-model');
+        const customWrap = document.getElementById('ai-custom-endpoint-wrap');
         if (e.target.value === 'gemini') modelInput.value = 'gemini-3.5-flash-lite';
         if (e.target.value === 'openai') modelInput.value = 'gpt-4o-mini';
         if (e.target.value === 'deepseek') modelInput.value = 'deepseek-chat';
+        if (e.target.value === 'custom') modelInput.value = 'llama-3.3-70b-versatile';
+        customWrap?.classList.toggle('hidden', e.target.value !== 'custom');
     });
     document.getElementById('btn-toggle-apikey')?.addEventListener('click', () => {
         const input = document.getElementById('ai-apikey');
@@ -1499,10 +1579,71 @@ function resetGeneratorForm() {
     resetGeneratorUIState();
 }
 
+function normalizeSearchText(str = '') {
+    return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s\-_#+.]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function levenshteinDistance(a = '', b = '') {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    const curr = new Array(b.length + 1);
+    for (let i = 1; i <= a.length; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        }
+        for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+    }
+    return prev[b.length];
+}
+
+function fuzzyMatchesHistoryQuery(rawHaystack, rawQuery) {
+    const q = normalizeSearchText(rawQuery);
+    if (!q) return true;
+    const hay = normalizeSearchText(rawHaystack);
+    if (hay.includes(q)) return true;
+
+    const hayTokens = hay.split(' ').filter(Boolean);
+    const queryTokens = q.split(' ').filter(Boolean);
+
+    return queryTokens.every(qt => {
+        if (hay.includes(qt)) return true;
+        const maxDist = qt.length >= 7 ? 2 : (qt.length >= 4 ? 1 : 0);
+        if (maxDist === 0) return false;
+        return hayTokens.some(ht => {
+            if (ht.startsWith(qt) || qt.startsWith(ht)) return true;
+            return levenshteinDistance(qt, ht) <= maxDist;
+        });
+    });
+}
+
+function toLocalYMD(isoStr) {
+    if (!isoStr) return '';
+    try {
+        const d = new Date(isoStr);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    } catch {
+        return '';
+    }
+}
+
 function renderHistory() {
     const list = state.applications || [];
     const total = list.length;
-    const activeCount = list.filter(a => ['Postulada', 'En revisión', 'Entrevista', 'Prueba técnica'].includes(a.status)).length;
+    const activeCount = list.filter(a => ['Postulada', 'En revisión', 'Entrevista', 'Prueba técnica', 'Simular entrevista'].includes(a.status)).length;
     const offersCount = list.filter(a => a.status === 'Oferta').length;
     const avgScore = total
         ? Math.round(list.reduce((acc, item) => acc + (Number(item.atsScore) || 0), 0) / total)
@@ -1515,15 +1656,27 @@ function renderHistory() {
     document.getElementById('kpi-avg-score').textContent = `${avgScore}%`;
     document.getElementById('kpi-offers').textContent = offersCount;
 
-    const search = (document.getElementById('history-search')?.value || '').trim().toLowerCase();
+    const search = (document.getElementById('history-search')?.value || '').trim();
     const statusFilter = document.getElementById('history-status-filter')?.value || 'ALL';
+    const sortOrder = document.getElementById('history-sort-order')?.value || 'newest';
+    const monthFilter = (document.getElementById('history-month-filter')?.value || '').trim(); // YYYY-MM
+    const dateFilter = (document.getElementById('history-date-filter')?.value || '').trim();   // YYYY-MM-DD
 
-    const filtered = list.filter(app => {
-        if (statusFilter !== 'ALL' && app.status !== statusFilter) return false;
-        if (!search) return true;
-        const hay = `${app.company} ${app.companyFolio || ''} ${app.jobTitle} ${app.notes || ''} ${app.offerText || ''} ${(app.matchedKeywords || []).join(' ')}`.toLowerCase();
-        return hay.includes(search);
-    });
+    const filtered = list
+        .filter(app => {
+            if (statusFilter !== 'ALL' && app.status !== statusFilter) return false;
+            const ymd = toLocalYMD(app.createdAt);
+            if (dateFilter && ymd !== dateFilter) return false;
+            if (monthFilter && !ymd.startsWith(monthFilter)) return false;
+            if (!search) return true;
+            const hay = `${app.company} ${app.companyFolio || ''} ${app.jobTitle} ${app.trackLabel || ''} ${app.notes || ''} ${app.offerText || ''} ${(app.matchedKeywords || []).join(' ')}`;
+            return fuzzyMatchesHistoryQuery(hay, search);
+        })
+        .sort((a, b) => {
+            if (sortOrder === 'oldest') return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+            if (sortOrder === 'score_desc') return (Number(b.atsScore) || 0) - (Number(a.atsScore) || 0);
+            return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        });
 
     const container = document.getElementById('history-list');
     if (filtered.length === 0) {
@@ -2096,6 +2249,266 @@ function syncJsonEditorFromState() {
     if (jsonEl) jsonEl.value = JSON.stringify(structuredPart, null, 2);
 }
 
+function updateGlobalConnectionAlerts() {
+    const isConnectedDb = state.user?.mode === 'firebase';
+    document.getElementById('global-no-db-alert')?.classList.toggle('hidden', isConnectedDb);
+    const hasAI = Boolean(state.aiSettings?.apiKey && state.aiSettings.apiKey.trim());
+    document.getElementById('global-no-ai-alert')?.classList.toggle('hidden', hasAI || state.aiAlertDismissed);
+}
+
+function openDataUrlInNewTabApp(dataUrl) {
+    if (!dataUrl) return;
+    try {
+        const [meta, b64] = dataUrl.split(',');
+        const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+        const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+        window.open(dataUrl, '_blank', 'noopener');
+    }
+}
+
+async function fetchLocalAssetAsDataUrl(relativePath) {
+    try {
+        const res = await fetch(relativePath, { cache: 'no-store' });
+        if (!res.ok) return '';
+        const blob = await res.blob();
+        return await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('No se pudo leer archivo local'));
+            reader.readAsDataURL(blob);
+        });
+    } catch {
+        return '';
+    }
+}
+
+function renderPublicMediaStatus() {
+    const previewImg = document.getElementById('prof-photo-preview');
+    const photoStatus = document.getElementById('prof-photo-status');
+    const rmPhotoBtn = document.getElementById('btn-remove-photo');
+    const photoSrc = state.publicMedia.photoDataUrl || (document.getElementById('prof-photo')?.value || '').trim();
+
+    if (photoSrc) {
+        if (previewImg) {
+            previewImg.src = photoSrc.startsWith('assets/') ? `../${photoSrc}` : photoSrc;
+            previewImg.classList.remove('hidden');
+        }
+        if (photoStatus) {
+            photoStatus.innerHTML = state.publicMedia.photoDataUrl
+                ? `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ Foto guardada en BD (${escapeHtml(state.publicMedia.photoFileName || 'imagen')})</span>`
+                : 'Usando URL/ruta externa indicada abajo.';
+        }
+        rmPhotoBtn?.classList.remove('hidden');
+    } else {
+        previewImg?.classList.add('hidden');
+        if (photoStatus) photoStatus.textContent = 'Sin foto cargada (la columna de foto se omitirá en tu página pública).';
+        rmPhotoBtn?.classList.add('hidden');
+    }
+
+    const cvStatus = document.getElementById('prof-cv-pdf-status');
+    const viewCvBtn = document.getElementById('btn-view-public-cv-pdf');
+    const rmCvBtn = document.getElementById('btn-remove-public-cv-pdf');
+    const hasDbCv = Boolean(state.publicMedia.cvPdfDataUrl);
+    if (hasDbCv) {
+        if (cvStatus) cvStatus.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ PDF guardado en BD (${escapeHtml(state.publicMedia.cvPdfFileName || 'CV.pdf')})</span>`;
+        viewCvBtn?.classList.remove('hidden');
+        rmCvBtn?.classList.remove('hidden');
+    } else {
+        if (cvStatus) cvStatus.textContent = 'O pega una URL externa abajo (vacío = se omite el botón Descargar CV).';
+        viewCvBtn?.classList.add('hidden');
+        rmCvBtn?.classList.add('hidden');
+    }
+}
+
+async function handleUploadProfilePhotoFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+        const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('Imagen no válida.'));
+                img.onload = () => {
+                    const maxDim = 900;
+                    let { width, height } = img;
+                    if (width > maxDim || height > maxDim) {
+                        const r = Math.min(maxDim / width, maxDim / height);
+                        width = Math.round(width * r);
+                        height = Math.round(height * r);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    resolve(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+        state.publicMedia.photoDataUrl = dataUrl;
+        state.publicMedia.photoFileName = file.name;
+        renderPublicMediaStatus();
+        setProfileUnsavedDraft(true);
+        showToast('Foto cargada en borrador. Presiona "Guardar y Publicar" para guardarla en tu BD.', 'success');
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        e.target.value = '';
+    }
+}
+
+async function handleUploadPublicCvPdfFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+        if (file.size > 600 * 1024) {
+            throw new Error(`El PDF pesa ${Math.round(file.size / 1024)} KB (máx 600 KB para incrustar directo en Firestore). Comprímelo o usa una URL externa.`);
+        }
+        const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('No se pudo leer el PDF.'));
+            reader.onload = () => resolve(reader.result);
+            reader.readAsDataURL(file);
+        });
+        state.publicMedia.cvPdfDataUrl = dataUrl;
+        state.publicMedia.cvPdfFileName = file.name;
+        renderPublicMediaStatus();
+        setProfileUnsavedDraft(true);
+        showToast('CV PDF cargado en borrador. Presiona "Guardar y Publicar" para subirlo a tu BD.', 'success');
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        e.target.value = '';
+    }
+}
+
+async function handleCopyExternalAIPrompt() {
+    const externalPrompt = `Convierte mi currículum/información profesional en un ÚNICO bloque JSON válido (sin comentarios ni texto extra, con excelente ortografía en español) usando EXACTAMENTE este esquema compatible con la Intranet CV ATS y Portfolio Dinámico. Deja vacío "" o [] cualquier sección que no aplique (se omitirá automáticamente):
+
+{
+  "personal": {
+    "fullName": "Nombre Completo",
+    "shortName": "Nombre Apellido",
+    "brandSuffix": ".dev",
+    "initials": "XX",
+    "headline": "Titular profesional ATS",
+    "roleSubtitle": "Cargo o especialidad",
+    "availabilityBadge": "Disponible para oportunidades",
+    "heroHandwriting": "",
+    "contactHandwriting": "",
+    "footerTagline": "Especialidad | País",
+    "location": "Ciudad, País",
+    "phone": "",
+    "email": "",
+    "linkedin": "",
+    "github": "",
+    "otherSocialLabel": "",
+    "otherSocialUrl": "",
+    "web3formsKey": ""
+  },
+  "summaryBase": "Resumen profesional de 3 a 4 líneas.",
+  "portfolioHeroBio": "Bio cercana para portada del portfolio.",
+  "portfolioStats": [
+    { "value": "+2", "label": "Años de experiencia", "icon": "fa-solid fa-briefcase", "color": "blue" }
+  ],
+  "skillCategories": [
+    { "id": "cat-1", "label": "Categoría", "skills": ["Habilidad 1", "Habilidad 2"] }
+  ],
+  "experiences": [
+    {
+      "id": "exp-1",
+      "role": "Cargo",
+      "company": "Empresa",
+      "location": "Ciudad",
+      "period": "2023 – Actualidad",
+      "tags": ["Tag1", "Tag2"],
+      "keywords": ["tag1", "tag2"],
+      "bullets": ["Logro medible 1.", "Logro medible 2."]
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-1",
+      "name": "Nombre del Proyecto",
+      "type": "Implementado",
+      "categoryLabel": "Web / Datos / Gestión",
+      "color": "indigo",
+      "icon": "fa-solid fa-code",
+      "tech": ["Tech 1", "Tech 2"],
+      "keywords": ["tech1", "tech2"],
+      "description": "Descripción concisa del proyecto e impacto."
+    }
+  ],
+  "education": [
+    { "id": "edu-1", "degree": "Título / Carrera", "institution": "Institución", "period": "2020 – 2024", "details": "" }
+  ],
+  "certifications": [
+    { "name": "Certificación / Curso", "issuer": "Entidad", "url": "", "icon": "fa-solid fa-certificate", "color": "rose" }
+  ],
+  "languages": [
+    { "language": "Español", "level": "Nativo" }
+  ]
+}
+
+A continuación pego mis datos / currículum:
+[PEGA AQUÍ TU CV O EXPERIENCIA]`;
+
+    try {
+        await navigator.clipboard.writeText(externalPrompt);
+        showToast('¡Prompt + Formato JSON copiado! Pégalo en ChatGPT, Claude, Gemini o DeepSeek junto a tu CV.', 'success');
+    } catch {
+        const ta = document.getElementById('prof-json-editor');
+        if (ta) ta.value = externalPrompt;
+        showToast('Formato copiado al editor JSON.', 'info');
+    }
+}
+
+async function handleImportJsonFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+        const text = await file.text();
+        document.getElementById('prof-json-editor').value = text;
+        handleApplyJsonToEditor();
+    } catch (err) {
+        showToast(`Error leyendo archivo JSON: ${err.message}`, 'error');
+    } finally {
+        e.target.value = '';
+    }
+}
+
+function handleApplyJsonToEditor() {
+    try {
+        const raw = (document.getElementById('prof-json-editor')?.value || '').trim();
+        const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        const parsed = JSON.parse(cleaned);
+        state.profile = {
+            ...state.profile,
+            ...parsed,
+            personal: {
+                ...(state.profile.personal || {}),
+                ...(parsed.personal || {})
+            }
+        };
+        hydrateProfileForm();
+        setProfileUnsavedDraft(true);
+        if (state.user?.mode !== 'firebase') {
+            showToast('JSON aplicado al editor visual. ⚠️ Recuerda conectar tu Base de Datos en "Acceso e IA" para que se guarde en la nube.', 'warning');
+        } else {
+            showToast('¡JSON aplicado a todas las secciones visuales! Revisa y presiona "Guardar y Publicar".', 'success');
+        }
+    } catch (err) {
+        showToast(`El JSON tiene un error de formato: ${err.message}`, 'error');
+    }
+}
+
 async function checkLocalSeedAvailability() {
     const banner = document.getElementById('local-seed-banner');
     const syncBtn = document.getElementById('btn-sync-tiare-seed');
@@ -2108,13 +2521,30 @@ async function checkLocalSeedAvailability() {
             syncBtn.onclick = async () => {
                 const orig = syncBtn.innerHTML;
                 syncBtn.disabled = true;
-                syncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo a Firestore...';
+                syncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo datos + Foto + CV a Firestore...';
                 try {
                     const seedData = structuredClone(localTiareSeedModule.TIARE_MASTER_PROFILE);
-                    state.profile = await storageService.saveProfile(seedData);
+                    // También subir tu foto y CV PDF locales a public_portfolio/media en Firestore para no depender de Git
+                    const [photoDataUrl, cvPdfDataUrl] = await Promise.all([
+                        fetchLocalAssetAsDataUrl('../assets/profile.jpg'),
+                        fetchLocalAssetAsDataUrl('../assets/curriculum_vitae_CV_Tiare_Perez.pdf')
+                    ]);
+                    if (photoDataUrl || cvPdfDataUrl) {
+                        state.publicMedia = await storageService.savePublicMedia({
+                            photoDataUrl: photoDataUrl || state.publicMedia.photoDataUrl,
+                            photoFileName: 'profile.jpg',
+                            cvPdfDataUrl: cvPdfDataUrl || state.publicMedia.cvPdfDataUrl,
+                            cvPdfFileName: 'CV_Tiare_Perez_Concha.pdf'
+                        });
+                    }
+                    state.profile = await storageService.saveProfile(seedData, { backupReason: 'Antes de migrar semilla Tiare' });
                     await storageService.publishPublicPortfolio(state.profile);
+                    state.profileBackups = await storageService.listProfileBackups().catch(() => state.profileBackups);
+                    setProfileUnsavedDraft(false);
                     hydrateProfileForm();
-                    showToast('¡Listo! Perfil Maestro y Portfolio Público de Tiare guardados en Cloud Firestore (curriculum-efcdf).', 'success');
+                    renderProfileBackups();
+                    updateProfileDbStatus();
+                    showToast('¡Listo! Perfil, Portfolio, Foto y CV PDF de Tiare guardados en Cloud Firestore (sin depender de Git).', 'success');
                 } catch (err) {
                     console.error(err);
                     showToast(`Error subiendo datos: ${err.message}`, 'error');
@@ -2132,19 +2562,31 @@ async function checkLocalSeedAvailability() {
 
 function hydrateProfileForm() {
     const p = state.profile.personal || {};
-    document.getElementById('prof-name').value = p.fullName || '';
-    document.getElementById('prof-headline').value = p.headline || '';
-    document.getElementById('prof-email').value = p.email || '';
-    document.getElementById('prof-phone').value = p.phone || '';
-    document.getElementById('prof-location').value = p.location || '';
-    document.getElementById('prof-linkedin').value = p.linkedin || '';
-    const photoInput = document.getElementById('prof-photo');
-    if (photoInput) photoInput.value = p.photoUrl || '';
-    const cvPdfInput = document.getElementById('prof-cv-pdf');
-    if (cvPdfInput) cvPdfInput.value = p.cvPdfUrl || '';
-    document.getElementById('prof-summary').value = state.profile.summaryBase || '';
-    const heroBioInput = document.getElementById('prof-hero-bio');
-    if (heroBioInput) heroBioInput.value = state.profile.portfolioHeroBio || '';
+    const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v || '';
+    };
+    setVal('prof-name', p.fullName);
+    setVal('prof-headline', p.headline);
+    setVal('prof-email', p.email);
+    setVal('prof-phone', p.phone);
+    setVal('prof-location', p.location);
+    setVal('prof-linkedin', p.linkedin);
+    setVal('prof-github', p.github);
+    setVal('prof-other-social-label', p.otherSocialLabel);
+    setVal('prof-other-social-url', p.otherSocialUrl);
+    setVal('prof-photo', p.photoUrl);
+    setVal('prof-cv-pdf', p.cvPdfUrl);
+    setVal('prof-availability-badge', p.availabilityBadge);
+    setVal('prof-hero-handwriting', p.heroHandwriting);
+    setVal('prof-contact-handwriting', p.contactHandwriting);
+    setVal('prof-brand-suffix', p.brandSuffix);
+    setVal('prof-footer-tagline', p.footerTagline);
+    setVal('prof-web3forms-key', p.web3formsKey);
+    setVal('prof-summary', state.profile.summaryBase);
+    setVal('prof-hero-bio', state.profile.portfolioHeroBio);
+
+    renderPublicMediaStatus();
 
     jsonManuallyEdited = false;
     syncJsonEditorFromState();
@@ -2272,8 +2714,9 @@ async function handleSaveProfile() {
             const jsonRaw = document.getElementById('prof-json-editor').value;
             structuredOverride = JSON.parse(jsonRaw);
         }
-        const fullName = document.getElementById('prof-name').value.trim();
-        const headline = document.getElementById('prof-headline').value.trim();
+        const val = (id) => document.getElementById(id)?.value.trim() || '';
+        const fullName = val('prof-name');
+        const headline = val('prof-headline');
         const heroBioVal = document.getElementById('prof-hero-bio')?.value.trim() ?? (state.profile.portfolioHeroBio || '');
 
         state.profile = {
@@ -2284,27 +2727,41 @@ async function handleSaveProfile() {
                 shortName: state.profile.personal?.shortName || fullName.split(/\s+/).slice(0, 2).join(' '),
                 headline,
                 roleSubtitle: state.profile.personal?.roleSubtitle || headline,
-                email: document.getElementById('prof-email').value.trim(),
-                phone: document.getElementById('prof-phone').value.trim(),
-                location: document.getElementById('prof-location').value.trim(),
-                linkedin: document.getElementById('prof-linkedin').value.trim(),
-                photoUrl: document.getElementById('prof-photo')?.value.trim() || '',
-                cvPdfUrl: document.getElementById('prof-cv-pdf')?.value.trim() || ''
+                email: val('prof-email'),
+                phone: val('prof-phone'),
+                location: val('prof-location'),
+                linkedin: val('prof-linkedin'),
+                github: val('prof-github'),
+                otherSocialLabel: val('prof-other-social-label'),
+                otherSocialUrl: val('prof-other-social-url'),
+                photoUrl: val('prof-photo'),
+                cvPdfUrl: val('prof-cv-pdf'),
+                availabilityBadge: val('prof-availability-badge'),
+                heroHandwriting: val('prof-hero-handwriting'),
+                contactHandwriting: val('prof-contact-handwriting'),
+                brandSuffix: val('prof-brand-suffix'),
+                footerTagline: val('prof-footer-tagline'),
+                web3formsKey: val('prof-web3forms-key')
             },
-            summaryBase: document.getElementById('prof-summary').value.trim(),
+            summaryBase: val('prof-summary'),
             portfolioHeroBio: heroBioVal,
             ...structuredOverride
         };
 
         state.profile = await storageService.saveProfile(state.profile, { backupReason: 'Antes de publicar cambios' });
         await storageService.publishPublicPortfolio(state.profile);
+        await storageService.savePublicMedia(state.publicMedia);
         state.profileBackups = await storageService.listProfileBackups().catch(() => state.profileBackups);
         setProfileUnsavedDraft(false);
         hydrateProfileForm();
         renderProfileBackups();
         updateProfileDbStatus();
         if (state.currentAnalysis) handleAnalyzeOffer();
-        showToast('¡Datos guardados y Portfolio Web actualizado en Firestore! (Respaldo anterior guardado).', 'success');
+        if (state.user?.mode !== 'firebase') {
+            showToast('Guardado SOLO en este navegador (sin Base de Datos conectada). Conecta tu propia BD en "Acceso e IA" para guardarlo en la nube.', 'warning');
+        } else {
+            showToast('¡Datos, etiquetas y archivos publicados en Cloud Firestore! (Respaldo anterior guardado).', 'success');
+        }
     } catch (err) {
         showToast(`Error guardando perfil (revisa el JSON si editaste Modo Avanzado): ${err.message}`, 'error');
     }
@@ -2698,13 +3155,15 @@ function hydrateDbConfigForm() {
         const el = document.getElementById(id);
         if (el) el.value = v || '';
     };
-    setVal('db-fb-projectId', FIREBASE_CONFIG.projectId);
-    setVal('db-fb-apiKey', FIREBASE_CONFIG.apiKey);
-    setVal('db-fb-authDomain', FIREBASE_CONFIG.authDomain);
-    setVal('db-fb-storageBucket', FIREBASE_CONFIG.storageBucket);
-    setVal('db-fb-messagingSenderId', FIREBASE_CONFIG.messagingSenderId);
-    setVal('db-fb-appId', FIREBASE_CONFIG.appId);
-    setVal('db-fb-adminEmail', PRIMARY_ADMIN_EMAILS[0] || '');
+    // Si alguien clonó el repositorio sin configurar su propia BD, NO pre-rellenar con los datos de Tiare
+    const showCurrentConfig = !storageService.isClonedInstance || HAS_CUSTOM_FIREBASE_OVERRIDE;
+    setVal('db-fb-projectId', showCurrentConfig ? FIREBASE_CONFIG.projectId : '');
+    setVal('db-fb-apiKey', showCurrentConfig ? FIREBASE_CONFIG.apiKey : '');
+    setVal('db-fb-authDomain', showCurrentConfig ? FIREBASE_CONFIG.authDomain : '');
+    setVal('db-fb-storageBucket', showCurrentConfig ? FIREBASE_CONFIG.storageBucket : '');
+    setVal('db-fb-messagingSenderId', showCurrentConfig ? FIREBASE_CONFIG.messagingSenderId : '');
+    setVal('db-fb-appId', showCurrentConfig ? FIREBASE_CONFIG.appId : '');
+    setVal('db-fb-adminEmail', showCurrentConfig ? (PRIMARY_ADMIN_EMAILS[0] || '') : '');
 
     document.getElementById('btn-reset-fb-override')?.classList.toggle('hidden', !HAS_CUSTOM_FIREBASE_OVERRIDE);
 }
@@ -2839,10 +3298,14 @@ async function handleAddAuthorizedEmail(e) {
 }
 
 function hydrateAISettingsForm() {
-    document.getElementById('ai-provider').value = state.aiSettings.provider || 'gemini';
+    const provider = state.aiSettings.provider || 'gemini';
+    document.getElementById('ai-provider').value = provider;
     document.getElementById('ai-model').value = state.aiSettings.model || 'gemini-3.5-flash-lite';
     document.getElementById('ai-apikey').value = state.aiSettings.apiKey || '';
     document.getElementById('ai-language').value = state.aiSettings.language || 'es';
+    const customInput = document.getElementById('ai-custom-endpoint');
+    if (customInput) customInput.value = state.aiSettings.customEndpoint || '';
+    document.getElementById('ai-custom-endpoint-wrap')?.classList.toggle('hidden', provider !== 'custom');
 }
 
 async function handleSaveAISettings(e) {
@@ -2851,11 +3314,18 @@ async function handleSaveAISettings(e) {
         provider: document.getElementById('ai-provider').value,
         model: document.getElementById('ai-model').value.trim(),
         apiKey: document.getElementById('ai-apikey').value.trim(),
-        language: document.getElementById('ai-language').value
+        language: document.getElementById('ai-language').value,
+        customEndpoint: document.getElementById('ai-custom-endpoint')?.value.trim() || ''
     };
     try {
         await storageService.saveAISettings(state.aiSettings);
-        showToast('Configuración de IA guardada en tu cuenta privada.', 'success');
+        updateGlobalConnectionAlerts();
+        renderInterviewTab();
+        if (state.user?.mode !== 'firebase') {
+            showToast('Configuración IA guardada SOLO localmente (conecta tu BD para conservarla en la nube).', 'warning');
+        } else {
+            showToast('Configuración de IA guardada en tu cuenta privada.', 'success');
+        }
     } catch (err) {
         showToast(`Error guardando configuración IA: ${err.message}`, 'error');
     }
@@ -2866,7 +3336,8 @@ async function handleTestAIConnection() {
         provider: document.getElementById('ai-provider').value,
         model: document.getElementById('ai-model').value.trim(),
         apiKey: document.getElementById('ai-apikey').value.trim(),
-        language: document.getElementById('ai-language').value
+        language: document.getElementById('ai-language').value,
+        customEndpoint: document.getElementById('ai-custom-endpoint')?.value.trim() || ''
     };
     const btn = document.getElementById('btn-test-ai');
     const orig = btn.innerHTML;

@@ -185,7 +185,33 @@
         </header>
 
         <!-- MAIN WORKSPACE -->
-        <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+            <!-- ALERTAS GLOBALES SI NO HAY BASE DE DATOS O API KEY CONECTADA -->
+            <div id="global-no-db-alert" class="hidden p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/45 text-rose-900 dark:text-rose-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5 text-xs sm:text-sm font-bold">
+                    <i class="fa-solid fa-database text-rose-600 dark:text-rose-400 text-base mt-0.5"></i>
+                    <span>
+                        <strong>¡Atención! Sin Base de Datos conectada:</strong> los cambios que rellenes ahora solo se guardarán temporalmente en este navegador y <strong>no se publicarán en la nube</strong>. Conecta tu propia BD (Firebase / Supabase) en <strong>Acceso e IA</strong>.
+                    </span>
+                </div>
+                <button id="btn-alert-connect-db" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-sm whitespace-nowrap">
+                    <i class="fa-solid fa-plug mr-1"></i> Conectar BD ahora
+                </button>
+            </div>
+
+            <div id="global-no-ai-alert" class="hidden p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/35 text-purple-900 dark:text-purple-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-xs font-bold">
+                    <i class="fa-solid fa-key text-purple-600 dark:text-purple-400"></i>
+                    <span>Sin API Key de IA conectada: el generador ATS y el Mini Test funcionan gratis, pero para Refinar con IA, Coach o Entrevista conecta <strong>tu propia IA</strong> (Gemini, OpenAI, DeepSeek u otro) en <strong>Acceso e IA</strong>.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-alert-connect-ai" type="button" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold whitespace-nowrap">
+                        Conectar IA
+                    </button>
+                    <button id="btn-dismiss-ai-alert" type="button" class="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white px-1.5">✕</button>
+                </div>
+            </div>
 
             <!-- ==================== TAB 1: GENERADOR CV ATS ==================== -->
             <section id="tab-generator" class="tab-panel space-y-6">
@@ -658,30 +684,55 @@
                 </div>
 
                 <!-- Filtros y Acciones -->
-                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
-                        <div class="relative flex-1 max-w-md">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input id="history-search" type="text" placeholder="Buscar por empresa, folio (EMP-01), cargo, tecnología o notas..." class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                            <div class="relative flex-1 min-w-[220px]">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input id="history-search" type="text" placeholder="Buscar por empresa, folio (EMP-01), cargo, tecnología o notas (tolera tildes y tipeo)..." class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+                            </div>
+                            <select id="history-status-filter" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold">
+                                <option value="ALL">Todos los estados</option>
+                                <option value="Postulada">Postulada</option>
+                                <option value="Borrador">En borrador</option>
+                                <option value="En revisión">En revisión</option>
+                                <option value="Simular entrevista">⭐ Simular entrevista (Me interesa)</option>
+                                <option value="Entrevista">Entrevista</option>
+                                <option value="Prueba técnica">Prueba técnica</option>
+                                <option value="Oferta">Oferta</option>
+                                <option value="Descartada">Descartada</option>
+                            </select>
                         </div>
-                        <select id="history-status-filter" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
-                            <option value="ALL">Todos los estados</option>
-                            <option value="Postulada">Postulada</option>
-                            <option value="Borrador">En borrador</option>
-                            <option value="En revisión">En revisión</option>
-                            <option value="Simular entrevista">⭐ Simular entrevista (Me interesa)</option>
-                            <option value="Entrevista">Entrevista</option>
-                            <option value="Prueba técnica">Prueba técnica</option>
-                            <option value="Oferta">Oferta</option>
-                            <option value="Descartada">Descartada</option>
-                        </select>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-csv text-emerald-500"></i> Exportar CSV
+                            </button>
+                            <button id="btn-new-application" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i> Nueva Postulación
+                            </button>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5">
-                            <i class="fa-solid fa-file-csv text-emerald-500"></i> Exportar CSV
-                        </button>
-                        <button id="btn-new-application" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5">
-                            <i class="fa-solid fa-plus"></i> Nueva Postulación
+
+                    <!-- Filtros de Fecha y Orden -->
+                    <div class="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs">
+                        <span class="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <i class="fa-regular fa-calendar-days text-blue-500"></i> Orden / Fecha:
+                        </span>
+                        <select id="history-sort-order" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                            <option value="newest">Más recientes primero</option>
+                            <option value="oldest">Más antiguas primero</option>
+                            <option value="score_desc">Mayor Score ATS</option>
+                        </select>
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            <span class="text-slate-500 font-semibold">Mes:</span>
+                            <input id="history-month-filter" type="month" class="bg-transparent text-xs font-mono focus:outline-none">
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            <span class="text-slate-500 font-semibold">Día exacto:</span>
+                            <input id="history-date-filter" type="date" class="bg-transparent text-xs font-mono focus:outline-none">
+                        </label>
+                        <button id="btn-clear-history-filters" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 hover:text-rose-600 text-slate-600 dark:text-slate-300 font-bold">
+                            Limpiar filtros
                         </button>
                     </div>
                 </div>
@@ -1201,12 +1252,86 @@
                                         <input id="prof-linkedin" type="url" placeholder="[Ingresa URL de tu LinkedIn]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
                                     </div>
                                     <div class="space-y-1">
-                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Imagen de perfil (opcional — vacío para omitir)</label>
-                                        <input id="prof-photo" type="text" placeholder="[Ej: assets/profile.jpg o URL]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">GitHub (opcional)</label>
+                                        <input id="prof-github" type="url" placeholder="[Ej: https://github.com/tu-usuario]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
                                     </div>
                                     <div class="space-y-1">
-                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">URL de CV PDF descargable (opcional)</label>
-                                        <input id="prof-cv-pdf" type="text" placeholder="[Ej: assets/mi_cv.pdf — vacío para omitir botón]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Otra Red Social / Web (Nombre y URL opcional)</label>
+                                        <div class="grid grid-cols-3 gap-2">
+                                            <input id="prof-other-social-label" type="text" placeholder="Ej: Behance" class="col-span-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                                            <input id="prof-other-social-url" type="url" placeholder="https://..." class="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- SUBIDA DIRECTA A BD DE FOTO DE PERFIL Y CV PDF DESCARGABLE -->
+                                <div class="grid md:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                    <div class="p-4 rounded-2xl bg-sky-50/50 dark:bg-slate-800/50 border border-sky-200 dark:border-slate-700 space-y-2.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <label class="text-xs font-extrabold text-slate-800 dark:text-slate-200"><i class="fa-solid fa-camera text-sky-500 mr-1"></i> Foto de Perfil (guardada en BD)</label>
+                                            <button id="btn-remove-photo" type="button" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Quitar foto</button>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <img id="prof-photo-preview" src="" alt="Vista previa" class="hidden w-14 h-14 rounded-xl object-cover border border-sky-300">
+                                            <div class="flex-1 space-y-1.5">
+                                                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm">
+                                                    <i class="fa-solid fa-upload"></i> Subir foto (JPG / PNG)
+                                                    <input id="input-upload-photo-file" type="file" accept="image/*" class="hidden">
+                                                </label>
+                                                <p id="prof-photo-status" class="text-[11px] text-slate-500 dark:text-slate-400">O pega una URL opcional abajo (vacío = se omite foto).</p>
+                                            </div>
+                                        </div>
+                                        <input id="prof-photo" type="text" placeholder="[Opcional: URL externa de foto]" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                                    </div>
+
+                                    <div class="p-4 rounded-2xl bg-indigo-50/50 dark:bg-slate-800/50 border border-indigo-200 dark:border-slate-700 space-y-2.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <label class="text-xs font-extrabold text-slate-800 dark:text-slate-200"><i class="fa-solid fa-file-pdf text-indigo-500 mr-1"></i> CV PDF Descargable del Portfolio (en BD)</label>
+                                            <div class="flex items-center gap-2">
+                                                <button id="btn-view-public-cv-pdf" type="button" class="hidden text-[11px] font-bold text-blue-600 hover:underline">Ver</button>
+                                                <button id="btn-remove-public-cv-pdf" type="button" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Quitar</button>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-1.5">
+                                            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm">
+                                                <i class="fa-solid fa-upload"></i> Subir CV PDF (máx 600 KB)
+                                                <input id="input-upload-cv-pdf-file" type="file" accept=".pdf" class="hidden">
+                                            </label>
+                                            <p id="prof-cv-pdf-status" class="text-[11px] text-slate-500 dark:text-slate-400">O pega una URL externa abajo (vacío = se omite botón Descargar CV).</p>
+                                        </div>
+                                        <input id="prof-cv-pdf" type="text" placeholder="[Opcional: URL externa de CV PDF]" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                                    </div>
+                                </div>
+
+                                <!-- ETIQUETAS, FRASES MANUSCRITAS Y FORMULARIO DE CONTACTO DEL PORTFOLIO -->
+                                <div class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-3">
+                                    <p class="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-tags text-blue-500"></i> Etiquetas, Frases Manuscritas y Contacto de tu Página Web (dejar vacío para omitir)
+                                    </p>
+                                    <div class="grid md:grid-cols-2 gap-3 text-xs">
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-600 dark:text-slate-400">Etiqueta de disponibilidad (Hero)</label>
+                                            <input id="prof-availability-badge" type="text" placeholder="Ej: Disponible para oportunidades" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-600 dark:text-slate-400">Frase manuscrita sobre tu foto</label>
+                                            <input id="prof-hero-handwriting" type="text" placeholder="Ej: Creando soluciones con impacto ♡ (vacío = ocultar)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-600 dark:text-slate-400">Frase manuscrita en sección Contacto</label>
+                                            <input id="prof-contact-handwriting" type="text" placeholder="Ej: ¡Gracias por visitar mi perfil! ♡ (vacío = ocultar)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-600 dark:text-slate-400">Sufijo de marca y texto del Footer</label>
+                                            <div class="grid grid-cols-3 gap-2">
+                                                <input id="prof-brand-suffix" type="text" placeholder=".dev" class="col-span-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                                <input id="prof-footer-tagline" type="text" placeholder="Ej: Desarrollador | Chile" class="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                        </div>
+                                        <div class="md:col-span-2 space-y-1">
+                                            <label class="font-bold text-slate-600 dark:text-slate-400">Web3Forms Access Key (opcional — activa el formulario de contacto directo; vacío = oculta el formulario)</label>
+                                            <input id="prof-web3forms-key" type="text" placeholder="[Opcional: clave gratis de web3forms.com para recibir mensajes a tu correo]" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono">
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1225,16 +1350,28 @@
                         <!-- 4–10. SECCIONES VISUALES DE COLORES CON BOTONES "+ AGREGAR" EN CADA CABECERA -->
                         <div id="visual-profile-editor" class="space-y-5"></div>
 
-                        <!-- 11. MODO AVANZADO JSON (COLAPSABLE CON COLOR SLATE) -->
+                        <!-- 11. MODO AVANZADO JSON (CON FORMATO PARA IA EXTERNA Y CARGA RÁPIDA) -->
                         <details id="sec-json-advanced" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 border-l-8 border-l-slate-500 rounded-3xl overflow-hidden">
                             <summary class="cursor-pointer p-5 bg-slate-500/[0.06] flex items-center justify-between gap-2 text-sm font-extrabold text-slate-700 dark:text-slate-300">
-                                <span class="flex items-center gap-2"><i class="fa-solid fa-code text-slate-500"></i> Modo Avanzado: Ver / Editar JSON completo</span>
+                                <span class="flex items-center gap-2"><i class="fa-solid fa-code text-slate-500"></i> Modo Avanzado: Ver / Importar / Editar JSON completo (compatible con cualquier IA externa)</span>
                                 <span class="text-xs font-normal text-slate-500">Sincronizado automáticamente</span>
                             </summary>
-                            <div class="p-5 space-y-2">
-                                <p class="text-xs text-slate-500 dark:text-slate-400">
-                                    Opcional para ediciones masivas o respaldo. Deja cualquier lista vacía (<code class="font-mono">[]</code>) para omitir esa sección en tu página web pública.
+                            <div class="p-5 space-y-3">
+                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    ¿Usas <strong>ChatGPT, Claude, Copilot, DeepSeek o Gemini</strong> fuera de la app? Copia el <strong>Prompt + Formato JSON exacto</strong>, pídele a tu IA favorita que convierta tu CV a ese JSON, pégalo abajo y presiona <strong>Aplicar JSON al Editor</strong> para llenar todo en segundos.
                                 </p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button id="btn-copy-external-ai-prompt" type="button" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                        <i class="fa-solid fa-copy"></i> Copiar Prompt + Formato JSON para IA Externa
+                                    </button>
+                                    <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5">
+                                        <i class="fa-solid fa-file-import text-blue-500"></i> Cargar archivo .JSON
+                                        <input id="input-import-json-file" type="file" accept=".json" class="hidden">
+                                    </label>
+                                    <button id="btn-apply-json-to-editor" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                        <i class="fa-solid fa-check-double"></i> Aplicar JSON al Editor Visual
+                                    </button>
+                                </div>
                                 <textarea id="prof-json-editor" rows="16" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-800"></textarea>
                             </div>
                         </details>
@@ -1295,15 +1432,21 @@
                                 <div class="space-y-1">
                                     <label class="text-xs font-bold">Proveedor de IA</label>
                                     <select id="ai-provider" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                                        <option value="gemini">Google Gemini (Recomendado - Gratis)</option>
-                                        <option value="openai">OpenAI (GPT-4o mini)</option>
+                                        <option value="gemini">Google Gemini (Gratis / Recomendado)</option>
+                                        <option value="openai">OpenAI (GPT-4o mini / GPT-4.1)</option>
                                         <option value="deepseek">DeepSeek</option>
+                                        <option value="custom">Otro proveedor (Groq / OpenRouter / Compatible OpenAI)</option>
                                     </select>
                                 </div>
                                 <div class="space-y-1">
                                     <label class="text-xs font-bold">Modelo</label>
                                     <input id="ai-model" type="text" placeholder="gemini-3.5-flash-lite" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
                                 </div>
+                            </div>
+
+                            <div id="ai-custom-endpoint-wrap" class="hidden space-y-1">
+                                <label class="text-xs font-bold">URL Endpoint Compatible OpenAI (Groq, OpenRouter, Ollama, etc.)</label>
+                                <input id="ai-custom-endpoint" type="url" placeholder="https://api.groq.com/openai/v1/chat/completions" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono">
                             </div>
 
                             <div class="space-y-1">

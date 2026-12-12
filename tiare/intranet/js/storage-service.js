@@ -2,15 +2,19 @@
 // SERVICIO DE AUTENTICACIÓN GOOGLE + CLOUD FIRESTORE (CON FALLBACK LOCAL DEV)
 // ============================================================================
 
-import { FIREBASE_CONFIG, PRIMARY_ADMIN_EMAIL, PRIMARY_ADMIN_EMAILS, isFirebaseConfigured } from './firebase-config.js';
+import { FIREBASE_CONFIG, HAS_CUSTOM_FIREBASE_OVERRIDE, PRIMARY_ADMIN_EMAIL, PRIMARY_ADMIN_EMAILS, isFirebaseConfigured } from './firebase-config.js';
 import { DEFAULT_PROFILE_DATA, PROFILE_SCHEMA_VERSION } from './profile-data.js';
 
 const LOCAL_KEYS = {
     APPLICATIONS: 'tiare_intranet_applications_v1',
     PROFILE: 'tiare_intranet_profile_v1',
     AI_SETTINGS: 'tiare_intranet_ai_settings_v1',
-    AUTH_EMAILS: 'tiare_intranet_authorized_emails_v1'
+    AUTH_EMAILS: 'tiare_intranet_authorized_emails_v1',
+    PUBLIC_MEDIA: 'tiare_intranet_public_media_v1'
 };
+
+const OWNER_PROJECT_ID = 'curriculum-efcdf';
+const OWNER_PROD_HOST = 'tiareperezconcha.github.io';
 
 const FIREBASE_SDK_VERSION = '10.14.1';
 
@@ -23,11 +27,26 @@ class IntranetStorageService {
         this.fbAuth = null;
         this.fbStore = null;
         this.currentUser = null;
+        this.isClonedInstance = false;
     }
 
     isLocalhost() {
         const h = window.location.hostname;
         return h === 'localhost' || h === '127.0.0.1' || window.location.protocol === 'file:';
+    }
+
+    async checkIsClonedUnconfigured() {
+        if (HAS_CUSTOM_FIREBASE_OVERRIDE) return false;
+        if (FIREBASE_CONFIG.projectId !== OWNER_PROJECT_ID) return false;
+        const host = (window.location.hostname || '').toLowerCase();
+        if (host === OWNER_PROD_HOST) return false;
+        if (!this.isLocalhost()) return true;
+        try {
+            const res = await fetch('js/tiare-seed.local.js', { method: 'HEAD', cache: 'no-store' });
+            return !res.ok;
+        } catch {
+            return true;
+        }
     }
 
     isPrimaryAdmin(email = '') {
@@ -37,10 +56,15 @@ class IntranetStorageService {
 
     async initFirebase() {
         if (!isFirebaseConfigured()) {
-            return { configured: false };
+            return { configured: false, clonedTemplate: false };
+        }
+        const cloned = await this.checkIsClonedUnconfigured();
+        if (cloned) {
+            this.isClonedInstance = true;
+            return { configured: false, clonedTemplate: true };
         }
         if (this.app) {
-            return { configured: true };
+            return { configured: true, clonedTemplate: false };
         }
 
         const [appMod, authMod, storeMod] = await Promise.all([
@@ -115,17 +139,14 @@ class IntranetStorageService {
     }
 
     /**
-     * Activa modo prueba local SOLO en localhost/file:// cuando Firebase aún no tiene claves.
+     * Activa modo prueba local / plantilla cuando Firebase aún no está conectado.
      */
     enterLocalPreviewMode() {
-        if (!this.isLocalhost()) {
-            throw new Error('El modo de prueba local solo está permitido en localhost.');
-        }
         this.mode = 'local-demo';
         this.currentUser = {
             uid: 'local-preview',
-            email: PRIMARY_ADMIN_EMAIL,
-            displayName: 'Tiare Pérez (Modo Prueba Local)',
+            email: this.isClonedInstance ? 'sin-bd-conectada@local' : PRIMARY_ADMIN_EMAIL,
+            displayName: this.isClonedInstance ? 'Modo Plantilla Local (Sin BD)' : 'Modo Local',
             photoURL: '',
             isPrimaryAdmin: true,
             mode: 'local-demo'
@@ -149,6 +170,9 @@ class IntranetStorageService {
     // ==================== CORREOS AUTORIZADOS ====================
 
     async listAuthorizedEmails() {
+        if (this.isClonedInstance && this.mode !== 'firebase') {
+            return [];
+        }
         const primaryEntries = PRIMARY_ADMIN_EMAILS.map(email => ({
             email,
             role: 'admin',
@@ -441,6 +465,44 @@ class IntranetStorageService {
             localStorage.setItem('tiare_intranet_public_portfolio_v1', JSON.stringify(publicPayload));
         } catch {}
         return publicPayload;
+    }
+
+    async loadPublicMedia() {
+        if (this.mode === 'firebase' && this.db) {
+            try {
+                const snap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'public_portfolio', 'media'));
+                if (snap.exists()) return snap.data();
+            } catch (err) {
+                console.warn('No se pudo leer public_portfolio/media:', err.message);
+            }
+            return {};
+        }
+        try {
+            const raw = localStorage.getItem(LOCAL_KEYS.PUBLIC_MEDIA);
+            return raw ? JSON.parse(raw) : {};
+        } catch {
+            return {};
+        }
+    }
+
+    async savePublicMedia(mediaPayload = {}) {
+        const clean = {
+            photoDataUrl: mediaPayload.photoDataUrl || '',
+            photoFileName: mediaPayload.photoFileName || '',
+            cvPdfDataUrl: mediaPayload.cvPdfDataUrl || '',
+            cvPdfFileName: mediaPayload.cvPdfFileName || '',
+            updatedAt: new Date().toISOString()
+        };
+        if (JSON.stringify(clean).length > 960000) {
+            throw new Error('La suma de Foto + CV PDF supera el límite de 950 KB de Cloud Firestore. Comprime el PDF o usa una URL externa.');
+        }
+        if (this.mode === 'firebase' && this.db) {
+            await this.fbStore.setDoc(this.fbStore.doc(this.db, 'public_portfolio', 'media'), clean);
+        }
+        try {
+            localStorage.setItem(LOCAL_KEYS.PUBLIC_MEDIA, JSON.stringify(clean));
+        } catch {}
+        return clean;
     }
 
     // ==================== CONFIGURACIÓN IA OPCIONAL ====================

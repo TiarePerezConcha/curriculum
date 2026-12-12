@@ -877,11 +877,22 @@ async function callGeminiGenerate(apiKey, modelName, prompt, expectJson = true) 
     throw new Error(`Error Gemini (${first.status}): ${first.message}`);
 }
 
+function resolveOpenAIEndpoint(provider, customEndpoint = '') {
+    if (provider === 'custom') {
+        const clean = String(customEndpoint || '').trim();
+        if (!clean) throw new Error('Ingresa la URL del endpoint compatible con OpenAI en "Acceso e IA".');
+        return clean;
+    }
+    return provider === 'deepseek'
+        ? 'https://api.deepseek.com/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+}
+
 /**
- * Prueba rápida de conexión de API Key (Gemini / OpenAI / DeepSeek).
+ * Prueba rápida de conexión de API Key (Gemini / OpenAI / DeepSeek / Custom).
  */
 export async function testAIConnection(aiSettings) {
-    const { provider = 'gemini', apiKey = '', model = '' } = aiSettings || {};
+    const { provider = 'gemini', apiKey = '', model = '', customEndpoint = '' } = aiSettings || {};
     if (!apiKey || !apiKey.trim()) {
         throw new Error('Ingresa una API Key para probar la conexión.');
     }
@@ -893,9 +904,7 @@ export async function testAIConnection(aiSettings) {
     }
 
     const isDeepSeek = provider === 'deepseek';
-    const endpoint = isDeepSeek
-        ? 'https://api.deepseek.com/chat/completions'
-        : 'https://api.openai.com/v1/chat/completions';
+    const endpoint = resolveOpenAIEndpoint(provider, customEndpoint);
     const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
 
     const response = await fetch(endpoint, {
@@ -989,9 +998,7 @@ Proyectos reales: ${JSON.stringify(activeProjects)}
         resolvedModel = res.resolvedModel;
     } else {
         const isDeepSeek = provider === 'deepseek';
-        const endpoint = isDeepSeek
-            ? 'https://api.deepseek.com/chat/completions'
-            : 'https://api.openai.com/v1/chat/completions';
+        const endpoint = resolveOpenAIEndpoint(provider, aiSettings?.customEndpoint);
         const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
         resolvedModel = chosenModel;
 
@@ -1134,9 +1141,7 @@ ${JSON.stringify({
         resolvedModel = res.resolvedModel;
     } else {
         const isDeepSeek = provider === 'deepseek';
-        const endpoint = isDeepSeek
-            ? 'https://api.deepseek.com/chat/completions'
-            : 'https://api.openai.com/v1/chat/completions';
+        const endpoint = resolveOpenAIEndpoint(provider, aiSettings?.customEndpoint);
         const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
         resolvedModel = chosenModel;
 
@@ -1311,9 +1316,7 @@ ${rawText.slice(0, 10000)}`;
         resolvedModel = res.resolvedModel;
     } else {
         const isDeepSeek = provider === 'deepseek';
-        const endpoint = isDeepSeek
-            ? 'https://api.deepseek.com/chat/completions'
-            : 'https://api.openai.com/v1/chat/completions';
+        const endpoint = resolveOpenAIEndpoint(provider, aiSettings?.customEndpoint);
         const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
         resolvedModel = chosenModel;
 
@@ -1400,9 +1403,7 @@ TU MISIÓN EN ESTA CONVERSACIÓN:
         resolvedModel = res.resolvedModel;
     } else {
         const isDeepSeek = provider === 'deepseek';
-        const endpoint = isDeepSeek
-            ? 'https://api.deepseek.com/chat/completions'
-            : 'https://api.openai.com/v1/chat/completions';
+        const endpoint = resolveOpenAIEndpoint(provider, aiSettings?.customEndpoint);
         const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
         resolvedModel = chosenModel;
 
@@ -1454,9 +1455,7 @@ async function callFreeformLLM(promptText, systemRole, aiSettings, temperature =
     }
 
     const isDeepSeek = provider === 'deepseek';
-    const endpoint = isDeepSeek
-        ? 'https://api.deepseek.com/chat/completions'
-        : 'https://api.openai.com/v1/chat/completions';
+    const endpoint = resolveOpenAIEndpoint(provider, aiSettings?.customEndpoint);
     const chosenModel = model.trim() || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
 
     const response = await fetch(endpoint, {
