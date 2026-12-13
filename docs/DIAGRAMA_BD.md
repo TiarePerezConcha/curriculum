@@ -31,7 +31,8 @@ flowchart TD
 erDiagram
     PROFILE_MASTER {
         string docId PK "master"
-        json personal "fullName, shortName, brandIcon, brandSuffix, headline, email, phone, location, linkedin, github, extraSocials, availabilityBadge, heroHandwriting, contactHandwriting, footerTagline, web3formsKey"
+        json personal "fullName, shortName, brandIcon, brandSuffix, headline, email, phone, location, linkedin, github, instagram, facebook, tiktok, x, youtube, pinterest, whatsapp, whatsappFloat, telegram, telegramFloat, chatBubbleText, chatGreeting, chatPrefill, extraSocials (con customIconDataUrl), availabilityBadge, heroHandwriting, contactHandwriting, footerTagline, web3formsKey, contactFormEndpoint"
+        json design "accent (10 paletas + rainbow), font, radius, defaultTheme, contactStyle, density, enableMultiLang, fontSizes"
         string summaryBase
         string portfolioHeroBio
         json portfolioStats
@@ -39,7 +40,7 @@ erDiagram
         json techStackCards
         json experiences
         json projects
-        json education
+        json education "incluye url o fileDataUrl opcional"
         json certifications "incluye url o fileDataUrl opcional"
         json languages
         string updatedAt
@@ -54,6 +55,7 @@ erDiagram
     PUBLIC_PORTFOLIO_MAIN {
         string docId PK "main"
         json personal
+        json design "accent, font, radius, defaultTheme, contactStyle, density, enableMultiLang, fontSizes"
         string summaryBase
         string portfolioHeroBio
         json portfolioStats
@@ -86,6 +88,13 @@ erDiagram
         string offerText
         string status "Postulada | Borrador | En revisión | Simular entrevista | Entrevista | Prueba técnica | Oferta | Descartada"
         string notes
+        string coverLetter "Carta de presentación generada (opcional)"
+        string linkedinMessage "Mensaje corto LinkedIn (opcional)"
+        string emailMessage "Asunto y correo de postulación (opcional)"
+        string companyBriefing "Investigación de empresa generada con IA (opcional)"
+        json interviewNotes "modality, datetime, dresscode, locationLink, interviewer, contact, salary, schedule, freeNotes"
+        json studyNotes "Array de apuntes guardados (id, title, content, source, savedAt)"
+        json postInterviewChecklist "chk1..chk4, notes, updatedAt"
         number atsScore
         string trackLabel
         json matchedKeywords
@@ -170,6 +179,13 @@ create table applications (
   offer_text text,
   status text not null default 'Postulada',
   notes text,
+  cover_letter text,
+  linkedin_message text,
+  email_message text,
+  company_briefing text,
+  interview_notes jsonb default '{}'::jsonb,
+  study_notes jsonb default '[]'::jsonb,
+  post_interview_checklist jsonb default '{}'::jsonb,
   ats_score integer default 0,
   track_label text,
   matched_keywords jsonb default '[]'::jsonb,

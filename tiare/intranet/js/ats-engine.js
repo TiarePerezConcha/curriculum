@@ -1501,37 +1501,51 @@ function summarizeCandidateForInterview(application, profile) {
 export async function generateInterviewStudyPackAI(application, profile, options, aiSettings) {
     const mode = options?.mode || 'simulador_rrhh';
     const modality = options?.modality || 'online';
+    const verbosity = options?.verbosity || 'equilibrada';
+    const customObs = (options?.customObs || '').trim();
     const modeLabels = {
         simulador_rrhh: 'Entrevista de RR.HH., Competencias y Fit Cultural',
         prueba_tecnica: 'Estudio Intensivo y Práctica para Prueba Técnica',
         entrevista_tecnica: 'Entrevista Técnica con Líder / Jefe de Área (Arquitectura, Procesos y Casos)'
+    };
+    const verbosityRules = {
+        concisa: 'EXTENSIÓN: Sé CONCISO y directo al grano (ahorra tokens, usa viñetas breves de 1-2 líneas sin relleno).',
+        equilibrada: 'EXTENSIÓN: Equilibrada, clara y práctica.',
+        detallada: 'EXTENSIÓN: Detallada y profunda, con ejemplos concretos paso a paso.',
+        fogueo: 'EXTENSIÓN: Ultra-directa tipo fogueo rápido (listas cortas y preguntas concretas sin introducciones largas).'
     };
     const modalityLabel = modality === 'presencial'
         ? 'Presencial (en oficina / sala con pizarra o entrevista cara a cara)'
         : 'Online (videollamada Teams/Meet/Zoom, compartir pantalla o live coding)';
 
     const candidate = summarizeCandidateForInterview(application, profile);
+    const companyName = (application.company || 'Anónima').trim();
+    const isAnon = !companyName || /^(anonim|confidencial|empresa\s+anonim|empresa\s+confidencial|empresa\s+ejemplo)/i.test(companyName.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 
     const systemRole = 'Eres un entrevistador técnico senior, reclutador TI y mentor de pruebas técnicas en Chile/LATAM. Hablas en español claro, directo, motivador y extremadamente práctico.';
 
     const prompt = `Prepara un KIT COMPLETO DE ENTRENAMIENTO personalizado para esta oferta laboral.
+${verbosityRules[verbosity] || verbosityRules.equilibrada}
 
 DATOS DE LA OFERTA:
-- Empresa: ${application.company || 'Anónima'} ${application.companyFolio ? `(Folio ${application.companyFolio})` : ''}
+- Empresa: ${companyName} ${application.companyFolio ? `(Folio ${application.companyFolio})` : ''}
 - Cargo: ${application.jobTitle || 'Vacante'}
 - Modalidad de la entrevista: ${modalityLabel}
 - Enfoque elegido: ${modeLabels[mode] || modeLabels.simulador_rrhh}
 - Notas privadas de la candidata: ${application.notes || 'Ninguna'}
+${customObs ? `- OBSERVACIONES / PRUEBA ESPECÍFICA DE LA CANDIDATA (PRIORIDAD ALTA): ${customObs}` : ''}
 - Texto de la oferta:
 ${(application.offerText || '').slice(0, 5000)}
 
 PERFIL / CV REAL QUE ENVIÓ LA CANDIDATA:
 ${JSON.stringify(candidate)}
 
+${!isAnon ? `REFERENCIAS DE LA EMPRESA: Si conoces formatos habituales de entrevistas, pruebas técnicas previas o comentarios públicos de procesos de selección en "${companyName}" (o empresas equivalentes de su rubro), utilízalos como referencia práctica para diseñar las preguntas y el ejercicio (indicando con honestidad si es referencia conocida del proceso o patrón del rubro).` : ''}
+
 ENTREGA EXACTAMENTE ESTAS 4 SECCIONES BIEN FORMATEADAS (usando títulos claros y viñetas):
-1. **🎯 Temas Prioritarios para Estudiar (Qué repasar sí o sí)**: lista de 4 a 6 temas concretos basados en los requisitos de la oferta y posibles brechas frente al CV, indicando prioridad (Alta/Media) y qué concepto dominar.
+1. **🎯 Temas Prioritarios para Estudiar (Qué repasar sí o sí)**: lista de 4 a 6 temas concretos basados en los requisitos de la oferta${customObs ? ' y en las observaciones de la candidata' : ''}, indicando prioridad (Alta/Media) y qué concepto dominar.
 2. **💬 6 Preguntas Muy Probables + Cómo Responder con TU Experiencia Real**: incluye preguntas reales que harían en esta vacante y sugiere cómo responder citando proyectos o experiencias reales del perfil de la candidata (sin inventar nada).
-3. **🧪 Ejercicio / Mini Prueba Técnica Simulada**: diseña 1 ejercicio práctico realista (de código, SQL, arquitectura, QA o análisis de procesos según el cargo) con enunciado claro para que la candidata practique ahora mismo.
+3. **🧪 Ejercicio / Mini Prueba Técnica Simulada**: diseña 1 ejercicio práctico realista (de código, SQL, arquitectura, QA o análisis de procesos según el cargo${customObs ? ' y la prueba específica mencionada' : ''}) con enunciado claro para practicar ahora mismo.
 4. **✅ Consejos Tácticos para Modalidad ${modality === 'presencial' ? 'Presencial' : 'Online'}**: 4 recomendaciones concretas y 2 preguntas inteligentes que la candidata puede hacerle al entrevistador al final.`;
 
     const res = await callFreeformLLM(prompt, systemRole, aiSettings, 0.45);
@@ -1544,23 +1558,36 @@ ENTREGA EXACTAMENTE ESTAS 4 SECCIONES BIEN FORMATEADAS (usando títulos claros y
 export async function runInterviewSimulatorTurnAI(chatHistory, application, profile, options, aiSettings) {
     const mode = options?.mode || 'simulador_rrhh';
     const modality = options?.modality || 'online';
+    const verbosity = options?.verbosity || 'equilibrada';
+    const customObs = (options?.customObs || '').trim();
     const modeInstructions = {
         simulador_rrhh: 'Actúas como Reclutador/a Senior de RR.HH. evalúando motivación, logros STAR, trabajo en equipo, expectativas y claridad comunicacional.',
         prueba_tecnica: 'Actúas como Evaluador/a de Prueba Técnica: propones preguntas técnicas concretas, ejercicios cortos de lógica/SQL/código/procesos o debugging, revisas la respuesta de la candidata, corriges errores con claridad y subes gradualmente la dificultad.',
         entrevista_tecnica: 'Actúas como Tech Lead / Jefe de Área: haces preguntas situacionales sobre decisiones técnicas, proyectos del CV, manejo de incidencias, arquitectura, seguridad, QA o gestión de proyectos.'
+    };
+    const verbosityRules = {
+        concisa: 'PREFERENCIA DE EXTENSIÓN: Responde de forma MUY CONCISA (máximo 5-7 líneas por turno para ahorrar tokens).',
+        equilibrada: 'PREFERENCIA DE EXTENSIÓN: Equilibrada y clara.',
+        detallada: 'PREFERENCIA DE EXTENSIÓN: Detallada, con explicaciones técnicas completas y ejemplos.',
+        fogueo: 'PREFERENCIA DE EXTENSIÓN: Modo FOGUEO RÁPIDO: da puntaje + 1 línea de mejora y lanza la siguiente pregunta inmediatamente.'
     };
     const modalityNote = modality === 'presencial'
         ? 'La entrevista es PRESENCIAL (en oficina). Incluye de vez en cuando breves tips de postura, pizarra o interacción cara a cara.'
         : 'La entrevista es ONLINE (videollamada). Incluye de vez en cuando breves tips de cámara, compartir pantalla o claridad verbal.';
 
     const candidate = summarizeCandidateForInterview(application, profile);
+    const companyName = (application.company || 'Empresa Confidencial').trim();
+    const isAnon = !companyName || /^(anonim|confidencial|empresa\s+anonim|empresa\s+confidencial|empresa\s+ejemplo)/i.test(companyName.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 
     const systemRole = `Eres un Simulador Interactivo de Entrevistas y Pruebas Técnicas personalizado para una oferta laboral real.
 ${modeInstructions[mode] || modeInstructions.simulador_rrhh}
 ${modalityNote}
+${verbosityRules[verbosity] || verbosityRules.equilibrada}
+${!isAnon ? `Si existen referencias públicas conocidas sobre pruebas técnicas o estilo de entrevista en "${companyName}", úsalas como inspiración realista para las preguntas/ejercicios.` : ''}
+${customObs ? `INSTRUCCIÓN / PRUEBA ESPECÍFICA DE LA CANDIDATA (SEGUIR SIEMPRE): ${customObs}` : ''}
 
 OFERTA OBJETIVO:
-- Empresa: ${application.company || 'Empresa Confidencial'} ${application.companyFolio ? `(${application.companyFolio})` : ''}
+- Empresa: ${companyName} ${application.companyFolio ? `(${application.companyFolio})` : ''}
 - Cargo: ${application.jobTitle || 'Vacante'}
 - Descripción de la oferta: ${(application.offerText || '').slice(0, 3500)}
 

@@ -33,6 +33,7 @@ import {
     exportATSPdf,
     exportATSWordDoc,
     exportATSTxt,
+    exportCoverLetterPdf,
     buildATSPdfPayload,
     downloadStoredPdf,
     openStoredPdfInNewTab
@@ -820,6 +821,19 @@ function bindWorkspaceUI() {
     document.getElementById('btn-generate-cover-letter')?.addEventListener('click', handleGenerateCoverLetter);
     document.getElementById('btn-copy-cover-letter')?.addEventListener('click', () => copyTextareaValue('cover-letter-output', 'Carta de presentación copiada.'));
     document.getElementById('btn-download-cover-letter')?.addEventListener('click', handleDownloadCoverLetterTxt);
+    document.getElementById('btn-download-cover-letter-pdf')?.addEventListener('click', () => {
+        const text = (document.getElementById('cover-letter-output')?.value || '').trim();
+        if (!text) { showToast('Primero genera la carta de presentación.', 'warning'); return; }
+        try {
+            exportCoverLetterPdf(text, state.profile, {
+                company: document.getElementById('offer-company')?.value.trim() || '',
+                jobTitle: document.getElementById('offer-title')?.value.trim() || ''
+            });
+            showToast('✅ Carta de Presentación descargada en PDF elegante.', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    });
     document.getElementById('btn-generate-outreach')?.addEventListener('click', handleGenerateOutreachMessages);
     document.getElementById('btn-copy-linkedin-msg')?.addEventListener('click', () => copyTextareaValue('outreach-linkedin-output', 'Mensaje de LinkedIn copiado.'));
     document.getElementById('btn-copy-email-msg')?.addEventListener('click', () => copyTextareaValue('outreach-email-output', 'Correo de postulación copiado.'));
@@ -828,11 +842,37 @@ function bindWorkspaceUI() {
     document.getElementById('btn-run-diagnostics')?.addEventListener('click', handleRunSystemDiagnostics);
     document.getElementById('btn-copy-error-ai-prompt')?.addEventListener('click', handleCopyErrorAiPrompt);
 
-    // Ficha de Entrevista, Datos Revelados de Empresa e Investigación IA Opcional
+    // Ficha de Entrevista, Datos Revelados de Empresa, Apuntes en BD, Post-Entrevista e Investigación IA
     document.getElementById('int-company-name-input')?.addEventListener('input', updateCompanyResearchBtnState);
     document.getElementById('btn-research-company-ai')?.addEventListener('click', handleResearchCompanyAI);
     document.getElementById('btn-save-interview-details')?.addEventListener('click', handleSaveInterviewDetails);
     document.getElementById('btn-open-int-location')?.addEventListener('click', handleOpenInterviewLocation);
+    document.getElementById('btn-save-study-pack-as-note')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handleSaveStudyPackAsNote();
+    });
+    document.getElementById('btn-save-sim-as-note')?.addEventListener('click', handleSaveSimConversationAsNote);
+    document.getElementById('btn-add-custom-study-note')?.addEventListener('click', handleAddCustomStudyNote);
+    document.getElementById('btn-save-post-checklist')?.addEventListener('click', handleSavePostInterviewChecklist);
+    ['post-chk-1', 'post-chk-2', 'post-chk-3', 'post-chk-4'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', updatePostChecklistBadgeOnly);
+    });
+
+    // Comparador de 2 Ofertas Laborales
+    document.getElementById('btn-open-compare-modal')?.addEventListener('click', openCompareOffersModal);
+    document.getElementById('btn-close-compare-modal')?.addEventListener('click', closeCompareOffersModal);
+    document.getElementById('compare-offers-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'compare-offers-modal') closeCompareOffersModal();
+    });
+    document.getElementById('compare-select-a')?.addEventListener('change', renderOffersComparisonTable);
+    document.getElementById('compare-select-b')?.addEventListener('change', renderOffersComparisonTable);
+
+    // Mostrar/ocultar panel de mensaje flotante de WhatsApp / Telegram en vivo
+    ['prof-whatsapp', 'prof-telegram', 'prof-whatsapp-float', 'prof-telegram-float'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', updateChatWidgetConfigVisibility);
+        document.getElementById(id)?.addEventListener('change', updateChatWidgetConfigVisibility);
+    });
 
     // Modal close
     document.getElementById('btn-close-modal')?.addEventListener('click', closeOfferModal);
@@ -1643,6 +1683,10 @@ async function handleSaveApplication(saveAsNewVersion = false) {
         };
     }
 
+    const coverLetterText = (document.getElementById('cover-letter-output')?.value || '').trim();
+    const linkedinMsgText = (document.getElementById('outreach-linkedin-output')?.value || '').trim();
+    const emailMsgText = (document.getElementById('outreach-email-output')?.value || '').trim();
+
     const payload = {
         id: saveAsNewVersion ? undefined : (existingId || undefined),
         company,
@@ -1653,6 +1697,9 @@ async function handleSaveApplication(saveAsNewVersion = false) {
         offerText,
         status,
         notes,
+        coverLetter: coverLetterText || (existingRecord?.coverLetter || ''),
+        linkedinMessage: linkedinMsgText || (existingRecord?.linkedinMessage || ''),
+        emailMessage: emailMsgText || (existingRecord?.emailMessage || ''),
         atsScore: state.currentDiagnostics?.overallScore || 0,
         trackLabel: state.currentDiagnostics?.trackLabel || '',
         matchedKeywords: (state.currentDiagnostics?.matchedKeywords || []).map(k => k.name),
@@ -1868,6 +1915,8 @@ function renderHistory() {
                                     : (app.cvSnapshot ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-file-lines mr-1"></i>CV guardado</span>' : '')
                                 }
                                 ${app.refinedByAI ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">✨ Refinado con IA</span>' : ''}
+                                ${app.coverLetter ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"><i class="fa-solid fa-file-signature mr-1"></i>Carta</span>' : ''}
+                                ${(app.linkedinMessage || app.emailMessage) ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-envelope mr-1"></i>Mensajes</span>' : ''}
                             </div>
 
                             <!-- Etiquetas de Empresa, Folio Anónimo, Fecha, Enfoque y Link -->
@@ -2075,7 +2124,89 @@ function renderInterviewTab() {
         btn.addEventListener('click', () => selectInterviewOffer(btn.getAttribute('data-interview-select')));
     });
 
+    renderUpcomingInterviewAgenda();
     renderActiveInterviewStage();
+}
+
+function renderUpcomingInterviewAgenda() {
+    const wrap = document.getElementById('interview-upcoming-agenda');
+    const listEl = document.getElementById('interview-agenda-list');
+    if (!wrap || !listEl) return;
+
+    const scheduled = (state.applications || [])
+        .filter(a => a.interviewNotes?.datetime)
+        .map(a => ({ ...a, dtMs: new Date(a.interviewNotes.datetime).getTime() }))
+        .filter(a => Number.isFinite(a.dtMs))
+        .sort((a, b) => a.dtMs - b.dtMs);
+
+    if (!scheduled.length) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+
+    const nowMs = Date.now();
+    listEl.innerHTML = scheduled.map(app => {
+        const n = app.interviewNotes || {};
+        const dt = new Date(app.dtMs);
+        const diffDays = Math.ceil((app.dtMs - nowMs) / (1000 * 60 * 60 * 24));
+        let tagText = '';
+        let tagCls = '';
+        if (app.dtMs < nowMs - 3600000) {
+            tagText = 'Pasada';
+            tagCls = 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+        } else if (diffDays <= 0) {
+            tagText = '🔥 ¡HOY!';
+            tagCls = 'bg-rose-500 text-white';
+        } else if (diffDays === 1) {
+            tagText = '⏰ Mañana';
+            tagCls = 'bg-amber-500 text-slate-950';
+        } else {
+            tagText = `En ${diffDays} días`;
+            tagCls = 'bg-blue-500/15 text-blue-700 dark:text-blue-300';
+        }
+
+        // Google Calendar 1-click link
+        const pad = (x) => String(x).padStart(2, '0');
+        const toGcal = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+        const endDt = new Date(app.dtMs + 60 * 60 * 1000);
+        const gcalDetails = [
+            `Cargo: ${app.jobTitle}`,
+            `Empresa: ${app.company}`,
+            n.modality ? `Modalidad: ${n.modality}` : '',
+            n.interviewer ? `Preguntar por: ${n.interviewer}` : '',
+            n.contact ? `Contacto: ${n.contact}` : '',
+            n.salary ? `Renta: ${n.salary}` : '',
+            n.dresscode && n.dresscode !== 'No indicado' ? `Tenida: ${n.dresscode}` : '',
+            n.freeNotes ? `Notas: ${n.freeNotes}` : ''
+        ].filter(Boolean).join('\n');
+        const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Entrevista: ${app.jobTitle} — ${app.company}`)}&dates=${toGcal(dt)}/${toGcal(endDt)}&location=${encodeURIComponent(n.locationLink || n.modality || '')}&details=${encodeURIComponent(gcalDetails)}`;
+
+        const prettyDate = dt.toLocaleString('es-CL', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        return `
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2 flex flex-col justify-between">
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tagCls}">${tagText}</span>
+                        <span class="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">${escapeHtml(prettyDate)}</span>
+                    </div>
+                    <p class="font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(app.jobTitle)}</p>
+                    <p class="text-[11px] font-bold text-blue-600 dark:text-blue-400 truncate">${escapeHtml(app.company)} · ${escapeHtml(n.modality || 'Online')}</p>
+                    ${n.interviewer ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate"><i class="fa-solid fa-user-tie mr-1"></i>${escapeHtml(n.interviewer)}</p>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                    <button type="button" data-agenda-open="${escapeHtml(app.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold">Abrir ficha</button>
+                    <a href="${gcalUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 hover:border-blue-500 text-slate-700 dark:text-slate-200 text-[11px] font-bold">
+                        <i class="fa-regular fa-calendar-plus mr-1 text-blue-500"></i>Google Calendar
+                    </a>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-agenda-open]').forEach(btn => {
+        btn.addEventListener('click', () => selectInterviewOffer(btn.getAttribute('data-agenda-open')));
+    });
 }
 
 function selectInterviewOffer(appId) {
@@ -2129,6 +2260,8 @@ function renderActiveInterviewStage() {
     }
 
     hydrateInterviewDetailsCard(app);
+    renderInterviewSavedNotes(app);
+    hydratePostInterviewChecklist(app);
     renderInterviewSimMessages();
 }
 
@@ -2169,6 +2302,7 @@ function hydrateInterviewDetailsCard(app) {
     set('int-note-datetime', n.datetime || '');
     set('int-note-dresscode', n.dresscode || 'No indicado');
     set('int-note-location-link', n.locationLink || '');
+    set('int-note-interviewer', n.interviewer || '');
     set('int-note-contact', n.contact || '');
     set('int-note-salary', n.salary || '');
     set('int-note-schedule', n.schedule || '');
@@ -2236,6 +2370,7 @@ async function handleSaveInterviewDetails() {
         datetime: get('int-note-datetime'),
         dresscode: get('int-note-dresscode') || 'No indicado',
         locationLink: get('int-note-location-link'),
+        interviewer: get('int-note-interviewer'),
         contact: get('int-note-contact'),
         salary: get('int-note-salary'),
         schedule: get('int-note-schedule'),
@@ -2281,8 +2416,175 @@ function handleOpenInterviewLocation() {
 function getInterviewOptions() {
     return {
         mode: document.getElementById('interview-mode-select')?.value || 'simulador_rrhh',
-        modality: document.getElementById('interview-modality-select')?.value || 'online'
+        modality: document.getElementById('interview-modality-select')?.value || 'online',
+        verbosity: document.getElementById('interview-verbosity-select')?.value || 'equilibrada',
+        customObs: (document.getElementById('interview-custom-obs')?.value || '').trim()
     };
+}
+
+// ==================== APUNTES PERMANENTES EN BD & CHECKLIST POST-ENTREVISTA ====================
+
+function renderInterviewSavedNotes(app) {
+    const listEl = document.getElementById('interview-saved-notes-list');
+    const countEl = document.getElementById('interview-notes-count');
+    if (!listEl) return;
+    const notes = Array.isArray(app?.studyNotes) ? app.studyNotes : [];
+    if (countEl) countEl.textContent = String(notes.length);
+
+    if (!notes.length) {
+        listEl.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 italic">Aún no tienes apuntes guardados para esta oferta. Guarda tu Guía de Estudio, cualquier respuesta del Simulador IA o agrega un apunte manual arriba para consultarlos siempre sin gastar tokens.</p>';
+        return;
+    }
+
+    listEl.innerHTML = notes.map((note, idx) => `
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-amber-400/30 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-bold">${escapeHtml(note.source || 'Apunte')}</span>
+                    <strong class="text-xs sm:text-sm text-slate-900 dark:text-white truncate">${escapeHtml(note.title || 'Apunte de estudio')}</strong>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-mono text-slate-400">${formatDate(note.savedAt)}</span>
+                    <button type="button" data-copy-study-note="${idx}" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-blue-500">
+                        <i class="fa-solid fa-copy"></i>
+                    </button>
+                    <button type="button" data-del-study-note="${idx}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-[11px] font-bold">✕</button>
+                </div>
+            </div>
+            <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-h-64 overflow-y-auto">${formatCoachMessageHtml(note.content || '')}</div>
+        </div>
+    `).join('');
+
+    listEl.querySelectorAll('[data-copy-study-note]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const n = notes[Number(btn.getAttribute('data-copy-study-note'))];
+            if (!n) return;
+            try {
+                await navigator.clipboard.writeText(`${n.title}\n\n${n.content}`);
+                showToast('✅ Apunte copiado al portapapeles.', 'success');
+            } catch {}
+        });
+    });
+
+    listEl.querySelectorAll('[data-del-study-note]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-del-study-note'));
+            if (!confirm('¿Eliminar este apunte guardado?')) return;
+            app.studyNotes = (app.studyNotes || []).filter((_, i) => i !== idx);
+            if (!app.isLocalDemo) {
+                await storageService.updateApplicationFields(app.id, { studyNotes: app.studyNotes });
+            }
+            renderInterviewSavedNotes(app);
+            showToast('Apunte eliminado.', 'info');
+        });
+    });
+}
+
+async function addStudyNoteToActiveOffer(title, content, source = 'Apunte IA') {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    const cleanContent = String(content || '').trim();
+    if (!cleanContent) {
+        showToast('No hay contenido para guardar como apunte.', 'warning');
+        return;
+    }
+    app.studyNotes = Array.isArray(app.studyNotes) ? app.studyNotes : [];
+    app.studyNotes.unshift({
+        id: `note_${Date.now()}`,
+        title: String(title || 'Apunte de estudio').trim(),
+        content: cleanContent,
+        source,
+        savedAt: new Date().toISOString()
+    });
+    try {
+        if (!app.isLocalDemo) {
+            await storageService.updateApplicationFields(app.id, { studyNotes: app.studyNotes });
+        }
+        renderInterviewSavedNotes(app);
+        const box = document.getElementById('interview-saved-notes-box');
+        if (box) box.open = true;
+        showToast('✅ Apunte guardado en tu Base de Datos. Ya puedes consultarlo siempre sin volver a gastar tokens.', 'success');
+    } catch (err) {
+        showToast(`Error guardando apunte: ${err.message}`, 'error');
+    }
+}
+
+async function handleSaveStudyPackAsNote() {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    const content = state.interviewStudyCache[app.id];
+    if (!content) {
+        showToast('Primero genera la Guía de Estudio con IA.', 'warning');
+        return;
+    }
+    const opts = getInterviewOptions();
+    await addStudyNoteToActiveOffer(`Guía de Estudio (${opts.mode}) — ${app.jobTitle}`, content, 'Guía IA');
+}
+
+async function handleSaveSimConversationAsNote() {
+    const visible = (state.interviewSimHistory || []).filter(m => !m.isSystemStart);
+    if (!visible.length) {
+        showToast('Aún no hay mensajes en el simulador para guardar.', 'warning');
+        return;
+    }
+    const transcript = visible.map(m => `${m.role === 'user' ? '**Tú:**' : '**Entrevistador IA:**'}\n${m.content}`).join('\n\n---\n\n');
+    await addStudyNoteToActiveOffer(`Sesión de Simulación (${new Date().toLocaleDateString('es-CL')})`, transcript, 'Simulador IA');
+}
+
+async function handleAddCustomStudyNote() {
+    const titleEl = document.getElementById('int-custom-note-title');
+    const bodyEl = document.getElementById('int-custom-note-body');
+    const title = (titleEl?.value || '').trim() || 'Apunte manual';
+    const body = (bodyEl?.value || '').trim();
+    if (!body) {
+        showToast('Escribe el contenido del apunte antes de guardarlo.', 'warning');
+        return;
+    }
+    await addStudyNoteToActiveOffer(title, body, 'Manual');
+    if (titleEl) titleEl.value = '';
+    if (bodyEl) bodyEl.value = '';
+}
+
+function updatePostChecklistBadgeOnly() {
+    const count = ['post-chk-1', 'post-chk-2', 'post-chk-3', 'post-chk-4']
+        .filter(id => Boolean(document.getElementById(id)?.checked)).length;
+    const badge = document.getElementById('post-checklist-badge');
+    if (badge) badge.textContent = `${count}/4`;
+}
+
+function hydratePostInterviewChecklist(app) {
+    const p = app?.postInterviewChecklist || {};
+    const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+    setChk('post-chk-1', p.chk1);
+    setChk('post-chk-2', p.chk2);
+    setChk('post-chk-3', p.chk3);
+    setChk('post-chk-4', p.chk4);
+    const notesEl = document.getElementById('post-chk-notes');
+    if (notesEl) notesEl.value = p.notes || '';
+    updatePostChecklistBadgeOnly();
+}
+
+async function handleSavePostInterviewChecklist() {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    const postInterviewChecklist = {
+        chk1: Boolean(document.getElementById('post-chk-1')?.checked),
+        chk2: Boolean(document.getElementById('post-chk-2')?.checked),
+        chk3: Boolean(document.getElementById('post-chk-3')?.checked),
+        chk4: Boolean(document.getElementById('post-chk-4')?.checked),
+        notes: (document.getElementById('post-chk-notes')?.value || '').trim(),
+        updatedAt: new Date().toISOString()
+    };
+    try {
+        app.postInterviewChecklist = postInterviewChecklist;
+        if (!app.isLocalDemo) {
+            await storageService.updateApplicationFields(app.id, { postInterviewChecklist });
+        }
+        updatePostChecklistBadgeOnly();
+        showToast('✅ Checklist Post-Entrevista guardado en tu ficha.', 'success');
+    } catch (err) {
+        showToast(`Error guardando checklist: ${err.message}`, 'error');
+    }
 }
 
 async function handleGenerateStudyPack() {
@@ -2392,7 +2694,7 @@ function renderInterviewSimMessages() {
         `;
         return;
     }
-    box.innerHTML = visible.map(m => {
+    box.innerHTML = visible.map((m, idx) => {
         const isUser = m.role === 'user';
         return `
             <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
@@ -2401,14 +2703,25 @@ function renderInterviewSimMessages() {
                         ? 'bg-indigo-600 text-white rounded-br-sm'
                         : 'bg-white dark:bg-slate-900 border border-purple-500/25 text-slate-800 dark:text-slate-200 rounded-bl-sm shadow-sm'
                 }">
-                    <p class="text-[10px] font-mono font-bold uppercase mb-1 ${isUser ? 'text-indigo-200' : 'text-purple-600 dark:text-purple-400'}">
-                        ${isUser ? 'Tu respuesta' : '🎙️ Entrevistador / Evaluador IA'}
-                    </p>
+                    <div class="flex items-center justify-between gap-3 mb-1">
+                        <p class="text-[10px] font-mono font-bold uppercase ${isUser ? 'text-indigo-200' : 'text-purple-600 dark:text-purple-400'}">
+                            ${isUser ? 'Tu respuesta' : '🎙️ Entrevistador / Evaluador IA'}
+                        </p>
+                        ${!isUser ? `<button type="button" data-pin-sim-msg="${idx}" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300" title="Guardar solo este fragmento en Mis Apuntes en BD">📌 Guardar en Apuntes</button>` : ''}
+                    </div>
                     <div>${formatCoachMessageHtml(m.content)}</div>
                 </div>
             </div>
         `;
     }).join('');
+    box.querySelectorAll('[data-pin-sim-msg]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const m = visible[Number(btn.getAttribute('data-pin-sim-msg'))];
+            if (m?.content) {
+                addStudyNoteToActiveOffer(`Fragmento Simulador IA (${new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })})`, m.content, 'Fragmento IA');
+            }
+        });
+    });
     box.scrollTop = box.scrollHeight;
 }
 
@@ -2420,6 +2733,19 @@ function loadApplicationIntoGenerator(app) {
     document.getElementById('offer-text').value = app.offerText || '';
     document.getElementById('offer-notes').value = app.notes || '';
     document.getElementById('offer-status').value = app.status || 'Postulada';
+
+    // Restaurar Carta de Presentación y Mensajes guardados si existen
+    const covEl = document.getElementById('cover-letter-output');
+    const lnEl = document.getElementById('outreach-linkedin-output');
+    const emEl = document.getElementById('outreach-email-output');
+    const covChk = document.getElementById('opt-enable-cover-letter');
+    const msgChk = document.getElementById('opt-enable-outreach-msg');
+    if (covEl) covEl.value = app.coverLetter || '';
+    if (lnEl) lnEl.value = app.linkedinMessage || '';
+    if (emEl) emEl.value = app.emailMessage || '';
+    if (covChk) covChk.checked = Boolean(app.coverLetter);
+    if (msgChk) msgChk.checked = Boolean(app.linkedinMessage || app.emailMessage);
+    toggleOptionalPostulationTools();
 
     const compactMode = document.getElementById('opt-compact').checked;
     state.currentAnalysis = analyzeOfferForRecommendations(
@@ -2859,6 +3185,21 @@ function hydrateProfileForm() {
     setVal('prof-location', p.location);
     setVal('prof-linkedin', p.linkedin);
     setVal('prof-github', p.github);
+    setVal('prof-instagram', p.instagram);
+    setVal('prof-facebook', p.facebook);
+    setVal('prof-tiktok', p.tiktok);
+    setVal('prof-x', p.x);
+    setVal('prof-youtube', p.youtube);
+    setVal('prof-pinterest', p.pinterest);
+    setVal('prof-whatsapp', p.whatsapp);
+    setVal('prof-telegram', p.telegram);
+    const waFloat = document.getElementById('prof-whatsapp-float');
+    const tgFloat = document.getElementById('prof-telegram-float');
+    if (waFloat) waFloat.checked = p.whatsappFloat !== false;
+    if (tgFloat) tgFloat.checked = p.telegramFloat !== false;
+    setVal('prof-chat-bubble-text', p.chatBubbleText || '¿Conversamos sobre una oportunidad?');
+    setVal('prof-chat-greeting', p.chatGreeting || '¡Hola! Gracias por visitar mi perfil profesional. Escríbeme directo si tienes una oferta laboral, proyecto o consulta.');
+    setVal('prof-chat-prefill', p.chatPrefill || 'Hola, vi tu portfolio profesional y me gustaría conversar contigo sobre una oportunidad laboral o proyecto.');
     setVal('prof-other-social-label', p.otherSocialLabel);
     setVal('prof-other-social-url', p.otherSocialUrl);
     setVal('prof-photo', p.photoUrl);
@@ -2874,6 +3215,7 @@ function hydrateProfileForm() {
     setVal('prof-summary', state.profile.summaryBase);
     setVal('prof-hero-bio', state.profile.portfolioHeroBio);
 
+    updateChatWidgetConfigVisibility();
     renderExtraSocialsEditor();
     renderPublicMediaStatus();
     hydrateContactFormSettings();
@@ -2890,6 +3232,13 @@ function hydrateProfileForm() {
     });
 }
 
+function updateChatWidgetConfigVisibility() {
+    const wa = (document.getElementById('prof-whatsapp')?.value || '').trim();
+    const tg = (document.getElementById('prof-telegram')?.value || '').trim();
+    const cfg = document.getElementById('prof-chat-widget-config');
+    if (cfg) cfg.classList.toggle('hidden', !wa && !tg);
+}
+
 function setProfileUnsavedDraft(isDirty, customMessage = '') {
     state.hasUnsavedDraft = Boolean(isDirty);
     const banner = document.getElementById('profile-unsaved-banner');
@@ -2903,26 +3252,88 @@ function setProfileUnsavedDraft(isDirty, customMessage = '') {
     }
 }
 
+const CUSTOM_SOCIAL_ICONS = [
+    { value: '', label: '🔍 Automático' },
+    { value: 'fa-solid fa-palette', label: '🎨 Diseños / Arte' },
+    { value: 'fa-solid fa-compass-drafting', label: '📐 Planos / Arquitectura' },
+    { value: 'fa-solid fa-folder-open', label: '📁 Portfolio / Carpeta' },
+    { value: 'fa-solid fa-camera', label: '📷 Fotografía / Galería' },
+    { value: 'fa-solid fa-bag-shopping', label: '🛒 Tienda / Catálogo' },
+    { value: 'fa-solid fa-newspaper', label: '📄 Blog / Artículos' },
+    { value: 'fa-solid fa-globe', label: '🌐 Sitio Web' },
+    { value: 'fa-solid fa-link', label: '🔗 Enlace' }
+];
+
 function renderExtraSocialsEditor() {
     const container = document.getElementById('prof-extra-socials-list');
     if (!container) return;
     const list = state.profile.personal?.extraSocials || [];
     if (!list.length) {
-        container.innerHTML = '<p class="text-[11px] text-slate-400 italic">Sin redes sociales extra. Usa "+ Agregar Red Social" para añadir Instagram, Pinterest, Facebook, TikTok, X, YouTube, etc. con logo automático.</p>';
+        container.innerHTML = '<p class="text-[11px] text-slate-400 italic">Sin enlaces personalizados todavía. Usa "+ Agregar Red / Enlace Personalizado" para crear botones como "Mis Diseños", "Planos", "Blog" con ícono propio.</p>';
         return;
     }
     container.innerHTML = list.map((item, idx) => `
-        <div class="grid sm:grid-cols-12 gap-2 items-center">
-            <input data-extrasocial-idx="${idx}" data-field="label" value="${escapeHtml(item.label || '')}" placeholder="Ej: Instagram, TikTok, Pinterest..." class="sm:col-span-4 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
-            <input data-extrasocial-idx="${idx}" data-field="url" value="${escapeHtml(item.url || '')}" placeholder="https://instagram.com/tu_usuario" class="sm:col-span-7 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
-            <button type="button" data-del-extrasocial="${idx}" class="sm:col-span-1 px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-xs font-bold">✕</button>
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="grid sm:grid-cols-12 gap-2 items-center">
+                <input data-extrasocial-idx="${idx}" data-field="label" value="${escapeHtml(item.label || '')}" placeholder="Ej: Mis Diseños, Planos CAD, Blog..." class="sm:col-span-3 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                <input data-extrasocial-idx="${idx}" data-field="url" value="${escapeHtml(item.url || '')}" placeholder="https://..." class="sm:col-span-5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                <select data-extrasocial-idx="${idx}" data-field="icon" class="sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                    ${CUSTOM_SOCIAL_ICONS.map(ic => `<option value="${ic.value}" ${(item.icon || '') === ic.value ? 'selected' : ''}>${ic.label}</option>`).join('')}
+                </select>
+                <button type="button" data-del-extrasocial="${idx}" class="sm:col-span-1 px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-xs font-bold">✕</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-bold inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-upload"></i> ${item.customIconDataUrl ? 'Cambiar ícono propio' : 'Subir ícono propio (PNG / SVG)'}
+                    <input type="file" data-extrasocial-icon-file="${idx}" accept="image/png,image/svg+xml,image/webp,image/jpeg" class="hidden">
+                </label>
+                ${item.customIconDataUrl ? `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">
+                        <img src="${escapeHtml(item.customIconDataUrl)}" alt="" class="w-3.5 h-3.5 object-contain brightness-0 invert"> Vista en botón
+                    </span>
+                    <button type="button" data-clear-extrasocial-icon="${idx}" class="text-rose-600 font-bold hover:underline">Quitar ícono</button>
+                ` : '<span class="text-slate-400">Opcional: el ícono subido se adapta automáticamente al estilo monocromo blanco del botón.</span>'}
+            </div>
         </div>
     `).join('');
 
     container.querySelectorAll('[data-extrasocial-idx]').forEach(el => {
-        el.addEventListener('input', () => {
+        const handler = () => {
             const i = Number(el.dataset.extrasocialIdx);
             state.profile.personal.extraSocials[i][el.dataset.field] = el.value;
+            setProfileUnsavedDraft(true);
+            syncJsonEditorFromState();
+        };
+        el.addEventListener('input', handler);
+        el.addEventListener('change', handler);
+    });
+    container.querySelectorAll('[data-extrasocial-icon-file]').forEach(input => {
+        input.addEventListener('change', async () => {
+            const i = Number(input.dataset.extrasocialIconFile);
+            const file = input.files?.[0];
+            if (!file) return;
+            if (file.size > 150 * 1024) {
+                showToast('El ícono debe pesar menos de 150 KB (usa un PNG o SVG pequeño).', 'warning');
+                input.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                state.profile.personal.extraSocials[i].customIconDataUrl = reader.result;
+                renderExtraSocialsEditor();
+                setProfileUnsavedDraft(true);
+                syncJsonEditorFromState();
+                showToast('✅ Ícono personalizado cargado.', 'success');
+            };
+            reader.readAsDataURL(file);
+            input.value = '';
+        });
+    });
+    container.querySelectorAll('[data-clear-extrasocial-icon]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const i = Number(btn.dataset.clearExtrasocialIcon);
+            delete state.profile.personal.extraSocials[i].customIconDataUrl;
+            renderExtraSocialsEditor();
             setProfileUnsavedDraft(true);
             syncJsonEditorFromState();
         });
@@ -3064,6 +3475,19 @@ function collectProfileFromForm() {
             location: val('prof-location'),
             linkedin: val('prof-linkedin'),
             github: val('prof-github'),
+            instagram: val('prof-instagram'),
+            facebook: val('prof-facebook'),
+            tiktok: val('prof-tiktok'),
+            x: val('prof-x'),
+            youtube: val('prof-youtube'),
+            pinterest: val('prof-pinterest'),
+            whatsapp: val('prof-whatsapp'),
+            whatsappFloat: document.getElementById('prof-whatsapp-float') ? Boolean(document.getElementById('prof-whatsapp-float').checked) : true,
+            telegram: val('prof-telegram'),
+            telegramFloat: document.getElementById('prof-telegram-float') ? Boolean(document.getElementById('prof-telegram-float').checked) : true,
+            chatBubbleText: val('prof-chat-bubble-text'),
+            chatGreeting: val('prof-chat-greeting'),
+            chatPrefill: val('prof-chat-prefill'),
             otherSocialLabel: val('prof-other-social-label'),
             otherSocialUrl: val('prof-other-social-url'),
             extraSocials: (state.profile.personal?.extraSocials || []).filter(s => (s.url || '').trim()),
@@ -3840,7 +4264,7 @@ async function handleImportFullBackup(file) {
             for (const item of data.applications) {
                 if (item?.isLocalDemo) continue;
                 try {
-                    await storageService.createApplication(item);
+                    await storageService.saveApplication(item);
                 } catch {}
             }
             state.applications = await storageService.listApplications();
@@ -4888,12 +5312,155 @@ function openOfferModal(app) {
         kwWrap.classList.add('hidden');
     }
 
+    // Carta de Presentación + Mensajes LinkedIn / Correo guardados en Historial
+    const extrasWrap = document.getElementById('modal-offer-extras-wrap');
+    const coverWrap = document.getElementById('modal-offer-cover-wrap');
+    const coverTextEl = document.getElementById('modal-offer-cover-text');
+    const msgsGrid = document.getElementById('modal-offer-messages-grid');
+    const lnWrap = document.getElementById('modal-offer-linkedin-wrap');
+    const lnTextEl = document.getElementById('modal-offer-linkedin-text');
+    const emWrap = document.getElementById('modal-offer-email-wrap');
+    const emTextEl = document.getElementById('modal-offer-email-text');
+
+    const hasCover = Boolean((app.coverLetter || '').trim());
+    const hasLn = Boolean((app.linkedinMessage || '').trim());
+    const hasEm = Boolean((app.emailMessage || '').trim());
+
+    extrasWrap?.classList.toggle('hidden', !hasCover && !hasLn && !hasEm);
+    coverWrap?.classList.toggle('hidden', !hasCover);
+    msgsGrid?.classList.toggle('hidden', !hasLn && !hasEm);
+    lnWrap?.classList.toggle('hidden', !hasLn);
+    emWrap?.classList.toggle('hidden', !hasEm);
+
+    if (hasCover && coverTextEl) {
+        coverTextEl.textContent = app.coverLetter;
+        const copyCoverBtn = document.getElementById('modal-btn-copy-cover');
+        if (copyCoverBtn) {
+            copyCoverBtn.onclick = async () => {
+                try { await navigator.clipboard.writeText(app.coverLetter); showToast('✅ Carta de Presentación copiada.', 'success'); } catch {}
+            };
+        }
+        const pdfCoverBtn = document.getElementById('modal-btn-pdf-cover');
+        if (pdfCoverBtn) {
+            pdfCoverBtn.onclick = () => {
+                try {
+                    exportCoverLetterPdf(app.coverLetter, state.profile, { company: app.company, jobTitle: app.jobTitle });
+                    showToast('✅ Carta de Presentación descargada en PDF elegante.', 'success');
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            };
+        }
+    }
+    if (hasLn && lnTextEl) {
+        lnTextEl.textContent = app.linkedinMessage;
+        const copyLnBtn = document.getElementById('modal-btn-copy-linkedin');
+        if (copyLnBtn) {
+            copyLnBtn.onclick = async () => {
+                try { await navigator.clipboard.writeText(app.linkedinMessage); showToast('✅ Mensaje LinkedIn copiado.', 'success'); } catch {}
+            };
+        }
+    }
+    if (hasEm && emTextEl) {
+        emTextEl.textContent = app.emailMessage;
+        const copyEmBtn = document.getElementById('modal-btn-copy-email');
+        if (copyEmBtn) {
+            copyEmBtn.onclick = async () => {
+                try { await navigator.clipboard.writeText(app.emailMessage); showToast('✅ Asunto y correo copiados.', 'success'); } catch {}
+            };
+        }
+    }
+
     document.getElementById('modal-offer-text').textContent = app.offerText || 'Sin texto registrado.';
     document.getElementById('offer-detail-modal').classList.remove('hidden');
 }
 
 function closeOfferModal() {
     document.getElementById('offer-detail-modal').classList.add('hidden');
+}
+
+// ==================== COMPARADOR DE 2 OFERTAS LABORALES (LADO A LADO) ====================
+
+function openCompareOffersModal() {
+    const apps = state.applications || [];
+    if (apps.length < 2) {
+        showToast('Necesitas al menos 2 postulaciones guardadas en el Historial para compararlas lado a lado.', 'warning');
+        return;
+    }
+    const selA = document.getElementById('compare-select-a');
+    const selB = document.getElementById('compare-select-b');
+    const optionsHtml = apps.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.company)} — ${escapeHtml(a.jobTitle)} (${a.atsScore || 0}%)</option>`).join('');
+    if (selA) selA.innerHTML = optionsHtml;
+    if (selB) {
+        selB.innerHTML = optionsHtml;
+        if (apps.length >= 2) selB.value = apps[1].id;
+    }
+    renderOffersComparisonTable();
+    document.getElementById('compare-offers-modal')?.classList.remove('hidden');
+}
+
+function closeCompareOffersModal() {
+    document.getElementById('compare-offers-modal')?.classList.add('hidden');
+}
+
+function renderOffersComparisonTable() {
+    const box = document.getElementById('compare-table-container');
+    if (!box) return;
+    const idA = document.getElementById('compare-select-a')?.value;
+    const idB = document.getElementById('compare-select-b')?.value;
+    const a = (state.applications || []).find(x => x.id === idA);
+    const b = (state.applications || []).find(x => x.id === idB);
+    if (!a || !b) return;
+
+    const na = a.interviewNotes || {};
+    const nb = b.interviewNotes || {};
+    const scoreA = Number(a.atsScore) || 0;
+    const scoreB = Number(b.atsScore) || 0;
+
+    const rows = [
+        { label: 'Empresa', valA: a.company || '—', valB: b.company || '—' },
+        { label: 'Cargo / Vacante', valA: a.jobTitle || '—', valB: b.jobTitle || '—' },
+        { label: 'Estado Actual', valA: a.status || '—', valB: b.status || '—' },
+        {
+            label: 'Compatibilidad ATS',
+            valA: `${scoreA}%${scoreA > scoreB ? ' 🏆' : ''}`,
+            valB: `${scoreB}%${scoreB > scoreA ? ' 🏆' : ''}`,
+            highlightA: scoreA > scoreB,
+            highlightB: scoreB > scoreA
+        },
+        { label: 'Sueldo / Renta', valA: na.salary || 'No registrado', valB: nb.salary || 'No registrado' },
+        { label: 'Modalidad', valA: na.modality || 'No registrada', valB: nb.modality || 'No registrada' },
+        { label: 'Horario laboral', valA: na.schedule || 'No registrado', valB: nb.schedule || 'No registrado' },
+        { label: 'Fecha Entrevista', valA: na.datetime ? new Date(na.datetime).toLocaleString('es-CL') : 'Sin fecha', valB: nb.datetime ? new Date(nb.datetime).toLocaleString('es-CL') : 'Sin fecha' },
+        { label: 'Dirección / Link', valA: na.locationLink || '—', valB: nb.locationLink || '—' },
+        { label: 'Entrevistador', valA: na.interviewer || '—', valB: nb.interviewer || '—' },
+        { label: 'Tenida', valA: na.dresscode || 'No indicada', valB: nb.dresscode || 'No indicada' },
+        { label: 'Notas privadas', valA: a.notes || na.freeNotes || '—', valB: b.notes || nb.freeNotes || '—' },
+        { label: 'Keywords cubiertas', valA: (a.matchedKeywords || []).join(', ') || '—', valB: (b.matchedKeywords || []).join(', ') || '—' }
+    ];
+
+    box.innerHTML = `
+        <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                    <tr class="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                        <th class="p-3 font-extrabold text-slate-600 dark:text-slate-300 w-1/5">Criterio</th>
+                        <th class="p-3 font-extrabold text-blue-700 dark:text-blue-300 w-2/5">Oferta A · ${escapeHtml(a.company)}</th>
+                        <th class="p-3 font-extrabold text-emerald-700 dark:text-emerald-300 w-2/5">Oferta B · ${escapeHtml(b.company)}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    ${rows.map(r => `
+                        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                            <td class="p-3 font-bold text-slate-600 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/50">${r.label}</td>
+                            <td class="p-3 ${r.highlightA ? 'font-extrabold text-blue-700 dark:text-blue-300 bg-blue-500/10' : 'text-slate-800 dark:text-slate-200'}">${escapeHtml(r.valA)}</td>
+                            <td class="p-3 ${r.highlightB ? 'font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10' : 'text-slate-800 dark:text-slate-200'}">${escapeHtml(r.valB)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
 }
 
 function formatDate(iso) {

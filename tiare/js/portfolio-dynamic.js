@@ -194,14 +194,48 @@ function detectSocialBrand(label = '', url = '') {
     return { icon: 'fa-solid fa-globe', defaultLabel: label || 'Web' };
 }
 
+function buildWhatsappUrl(raw, prefill = '') {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    if (/^https?:\/\//i.test(clean)) return clean;
+    const digits = clean.replace(/\D/g, '');
+    if (!digits) return '';
+    return `https://wa.me/${digits}${prefill ? `?text=${encodeURIComponent(prefill)}` : ''}`;
+}
+
+function buildTelegramUrl(raw, prefill = '') {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    let base = clean;
+    if (!/^https?:\/\//i.test(clean)) {
+        const user = clean.replace(/^@/, '').replace(/^t\.me\//i, '').trim();
+        if (!user) return '';
+        base = `https://t.me/${user}`;
+    }
+    if (!prefill) return base;
+    return `${base}${base.includes('?') ? '&' : '?'}text=${encodeURIComponent(prefill)}`;
+}
+
 function collectSocialLinks(p = {}) {
     const list = [];
-    if (p.linkedin && p.linkedin.trim()) {
-        list.push({ label: 'LinkedIn', url: p.linkedin.trim(), icon: 'fa-brands fa-linkedin' });
-    }
-    if (p.github && p.github.trim()) {
-        list.push({ label: 'GitHub', url: p.github.trim(), icon: 'fa-brands fa-github' });
-    }
+    const pushIf = (label, url, icon) => {
+        if (url && String(url).trim()) list.push({ label, url: String(url).trim(), icon });
+    };
+    pushIf('LinkedIn', p.linkedin, 'fa-brands fa-linkedin');
+    pushIf('GitHub', p.github, 'fa-brands fa-github');
+    pushIf('Instagram', p.instagram, 'fa-brands fa-instagram');
+    pushIf('Facebook', p.facebook, 'fa-brands fa-facebook');
+    pushIf('TikTok', p.tiktok, 'fa-brands fa-tiktok');
+    pushIf('X', p.x, 'fa-brands fa-x-twitter');
+    pushIf('YouTube', p.youtube, 'fa-brands fa-youtube');
+    pushIf('Pinterest', p.pinterest, 'fa-brands fa-pinterest');
+
+    const defaultPrefill = (p.chatPrefill || 'Hola, vi tu portfolio profesional y me gustaría conversar contigo sobre una oportunidad laboral o proyecto.').trim();
+    const waUrl = buildWhatsappUrl(p.whatsapp, defaultPrefill);
+    if (waUrl) list.push({ label: 'WhatsApp', url: waUrl, icon: 'fa-brands fa-whatsapp' });
+    const tgUrl = buildTelegramUrl(p.telegram, defaultPrefill);
+    if (tgUrl) list.push({ label: 'Telegram', url: tgUrl, icon: 'fa-brands fa-telegram' });
+
     if (p.otherSocialUrl && p.otherSocialUrl.trim()) {
         const detected = detectSocialBrand(p.otherSocialLabel, p.otherSocialUrl);
         list.push({
@@ -218,7 +252,8 @@ function collectSocialLinks(p = {}) {
             list.push({
                 label: (item?.label || '').trim() || detected.defaultLabel,
                 url,
-                icon: detected.icon
+                icon: (item?.icon || '').trim() || detected.icon,
+                customIconDataUrl: item?.customIconDataUrl || ''
             });
         });
     }
@@ -632,12 +667,16 @@ function renderPortfolio(data) {
         if (p.location) badges.push(`<div class="flex items-center gap-3"><i class="fa-solid fa-location-dot text-blue-200"></i><span>${escapeHtml(p.location)}</span></div>`);
         document.getElementById('contact-direct-badges').innerHTML = badges.join('');
 
-        // Redes sociales dinámicas (LinkedIn, GitHub, Instagram, Pinterest, Facebook, TikTok, etc. solo si fueron llenadas)
+        // Redes sociales dinámicas (LinkedIn, GitHub, Instagram, Pinterest, Facebook, TikTok, personalizadas con ícono propio, etc.)
         const socialWrap = document.getElementById('contact-social-links');
         if (socialWrap) {
             socialWrap.innerHTML = socialLinks.map(s => `
                 <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-md border border-white/20 transition-all flex items-center gap-2">
-                    <i class="${escapeHtml(s.icon)} text-sm"></i> ${escapeHtml(s.label)} ↗
+                    ${s.customIconDataUrl
+                        ? `<img src="${escapeHtml(s.customIconDataUrl)}" alt="" class="w-4 h-4 object-contain brightness-0 invert flex-shrink-0">`
+                        : `<i class="${escapeHtml(s.icon)} text-sm"></i>`
+                    }
+                    ${escapeHtml(s.label)} ↗
                 </a>
             `).join('');
         }
@@ -711,6 +750,105 @@ function renderPortfolio(data) {
     }
 
     applyPortfolioDesign(data.design);
+    renderFloatingChatWidgets(p, shortName);
+}
+
+function renderFloatingChatWidgets(p = {}, shortName = 'Mi Perfil') {
+    const root = document.getElementById('floating-chat-widgets');
+    if (!root) return;
+
+    const bubbleText = (p.chatBubbleText || '¿Conversamos sobre una oportunidad?').trim();
+    const greetingText = (p.chatGreeting || '¡Hola! Gracias por visitar mi perfil profesional. Escríbeme directo si tienes una oferta laboral, proyecto o consulta.').trim();
+    const prefillText = (p.chatPrefill || 'Hola, vi tu portfolio profesional y me gustaría conversar contigo sobre una oportunidad laboral o proyecto.').trim();
+
+    const waUrl = p.whatsappFloat !== false ? buildWhatsappUrl(p.whatsapp, prefillText) : '';
+    const tgUrl = p.telegramFloat !== false ? buildTelegramUrl(p.telegram, prefillText) : '';
+
+    if (!waUrl && !tgUrl) {
+        root.innerHTML = '';
+        return;
+    }
+
+    const widgets = [];
+    if (tgUrl) {
+        widgets.push({
+            id: 'tg',
+            name: 'Telegram',
+            url: tgUrl,
+            color: '#229ED9',
+            darkColor: '#1a84b8',
+            icon: 'fa-brands fa-telegram'
+        });
+    }
+    if (waUrl) {
+        widgets.push({
+            id: 'wa',
+            name: 'WhatsApp',
+            url: waUrl,
+            color: '#25D366',
+            darkColor: '#1da851',
+            icon: 'fa-brands fa-whatsapp'
+        });
+    }
+
+    root.innerHTML = widgets.map((w, idx) => `
+        <div class="relative flex flex-col items-end">
+            <!-- Panel desplegable tipo chat -->
+            <div id="chat-popover-${w.id}" class="hidden mb-2.5 w-72 sm:w-80 rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 transition-all">
+                <div class="px-4 py-3.5 text-white flex items-center justify-between gap-2" style="background:${w.color}">
+                    <div class="flex items-center gap-2">
+                        <i class="${w.icon} text-xl"></i>
+                        <div class="leading-tight">
+                            <p class="text-sm font-extrabold">${w.name}</p>
+                            <p class="text-[11px] opacity-90">${escapeHtml(shortName)}</p>
+                        </div>
+                    </div>
+                    <button type="button" data-close-chat="${w.id}" class="w-7 h-7 rounded-full bg-black/15 hover:bg-black/25 text-white flex items-center justify-center text-xs font-bold">✕</button>
+                </div>
+                <div class="p-4 space-y-3 bg-slate-50 dark:bg-slate-950/70">
+                    <div class="p-3 rounded-2xl rounded-tl-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 leading-relaxed shadow-sm">
+                        ${escapeHtml(greetingText)}
+                    </div>
+                    <div class="flex justify-end">
+                        <a href="${escapeHtml(w.url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-full text-white text-xs font-extrabold shadow-lg hover:brightness-105 transition-all inline-flex items-center gap-2" style="background:${w.color}">
+                            Abrir chat <i class="${w.icon} text-sm"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón flotante + burbuja de invitación -->
+            <div class="flex items-center gap-2.5">
+                ${idx === widgets.length - 1 && bubbleText ? `
+                    <button type="button" data-toggle-chat="${w.id}" class="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-bold text-slate-800 dark:text-slate-100 hover:scale-105 transition-transform">
+                        ${escapeHtml(bubbleText)}
+                    </button>
+                ` : ''}
+                <button type="button" data-toggle-chat="${w.id}" aria-label="Abrir chat de ${w.name}" class="w-13 h-13 sm:w-14 sm:h-14 rounded-full text-white shadow-2xl hover:scale-110 transition-transform flex items-center justify-center text-2xl" style="background:${w.color};width:54px;height:54px">
+                    <i class="${w.icon}"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+
+    root.querySelectorAll('[data-toggle-chat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-toggle-chat');
+            widgets.forEach(w => {
+                const pop = document.getElementById(`chat-popover-${w.id}`);
+                if (!pop) return;
+                if (w.id === id) pop.classList.toggle('hidden');
+                else pop.classList.add('hidden');
+            });
+        });
+    });
+
+    root.querySelectorAll('[data-close-chat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-close-chat');
+            document.getElementById(`chat-popover-${id}`)?.classList.add('hidden');
+        });
+    });
 }
 
 function applyPortfolioDesign(design) {

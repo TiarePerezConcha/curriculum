@@ -707,3 +707,117 @@ export function exportATSTxt(cvModel) {
     a.remove();
     URL.revokeObjectURL(url);
 }
+
+/**
+ * Genera y descarga un PDF elegante y profesional para la Carta de Presentación.
+ */
+export function exportCoverLetterPdf(letterText, profile = {}, meta = {}) {
+    const jsPDFCtor = window.jspdf?.jsPDF;
+    if (!jsPDFCtor) {
+        throw new Error('No se cargó la librería PDF (jsPDF). Recarga la página e inténtalo de nuevo.');
+    }
+
+    const doc = new jsPDFCtor({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'letter',
+        compress: true
+    });
+
+    const p = profile?.personal || {};
+    const fullName = sanitizePdfText(p.fullName || 'Postulante');
+    const headline = sanitizePdfText(p.headline || '');
+    const contactLine = sanitizePdfText([p.location, p.phone, p.email, p.linkedin].filter(Boolean).join('  |  '));
+    const company = sanitizePdfText(meta.company || '');
+    const jobTitle = sanitizePdfText(meta.jobTitle || '');
+    const dateStr = sanitizePdfText(new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }));
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 20;
+    const contentWidth = pageWidth - marginX * 2;
+
+    // Franja superior ejecutiva sutil
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, 0, pageWidth, 6, 'F');
+
+    // Cabecera de identidad del postulante
+    let y = 20;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(15, 23, 42);
+    doc.text(fullName, marginX, y);
+    y += 6.5;
+
+    if (headline) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10.5);
+        doc.setTextColor(37, 99, 235);
+        const hLines = doc.splitTextToSize(headline, contentWidth);
+        doc.text(hLines, marginX, y);
+        y += hLines.length * 4.8 + 1;
+    }
+
+    if (contactLine) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.8);
+        doc.setTextColor(100, 116, 139);
+        const cLines = doc.splitTextToSize(contactLine, contentWidth);
+        doc.text(cLines, marginX, y);
+        y += cLines.length * 4.2 + 2;
+    }
+
+    // Línea divisoria elegante
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.5);
+    doc.line(marginX, y, pageWidth - marginX, y);
+    y += 9;
+
+    // Fecha y referencia de postulación
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(9.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(dateStr, pageWidth - marginX, y, { align: 'right' });
+
+    if (jobTitle || company) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        const refText = `Ref.: Postulación ${jobTitle}${company ? ` — ${company}` : ''}`;
+        doc.text(sanitizePdfText(refText), marginX, y);
+    }
+    y += 10;
+
+    // Cuerpo de la carta en párrafos limpios
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.setTextColor(30, 41, 59);
+    const paragraphs = String(letterText || '').split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+    for (const para of paragraphs) {
+        const subLines = para.split('\n');
+        for (const sl of subLines) {
+            const wrapped = doc.splitTextToSize(sanitizePdfText(sl), contentWidth);
+            if (y + wrapped.length * 5.2 > pageHeight - 20) {
+                doc.addPage();
+                doc.setFillColor(37, 99, 235);
+                doc.rect(0, 0, pageWidth, 4, 'F');
+                y = 20;
+            }
+            doc.text(wrapped, marginX, y);
+            y += wrapped.length * 5.2;
+        }
+        y += 3.8;
+    }
+
+    // Pie de página discreto
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, pageHeight - 14, pageWidth - marginX, pageHeight - 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(sanitizePdfText(`${fullName}  —  Carta de Presentación`), marginX, pageHeight - 9.5);
+
+    const safeBase = fullName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'Postulante';
+    doc.save(`Carta_Presentacion_${safeBase}.pdf`);
+}

@@ -763,6 +763,9 @@
                                     <button id="btn-copy-cover-letter" type="button" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-500">
                                         <i class="fa-solid fa-copy mr-1"></i>Copiar
                                     </button>
+                                    <button id="btn-download-cover-letter-pdf" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1">
+                                        <i class="fa-solid fa-file-pdf"></i> PDF
+                                    </button>
                                     <button id="btn-download-cover-letter" type="button" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-500">
                                         <i class="fa-solid fa-download mr-1"></i>.TXT
                                     </button>
@@ -893,7 +896,10 @@
                                 <option value="Descartada">Descartada</option>
                             </select>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="btn-open-compare-modal" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold flex items-center gap-1.5">
+                                <i class="fa-solid fa-scale-balanced"></i> Comparar 2 Ofertas
+                            </button>
                             <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5">
                                 <i class="fa-solid fa-file-csv text-emerald-500"></i> Exportar CSV
                             </button>
@@ -951,6 +957,17 @@
                     </div>
                 </div>
 
+                <!-- AGENDA / CALENDARIO DE ENTREVISTAS PRÓXIMAS -->
+                <div id="interview-upcoming-agenda" class="hidden bg-white dark:bg-slate-900 border-2 border-blue-500/30 rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-days text-blue-600 dark:text-blue-400"></i> Agenda de Entrevistas Próximas
+                        </p>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Se actualiza automáticamente con las fechas guardadas en tus fichas de entrevista</span>
+                    </div>
+                    <div id="interview-agenda-list" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 text-xs"></div>
+                </div>
+
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
                     <!-- Columna Izquierda: Lista de ofertas elegibles -->
                     <div class="lg:col-span-4 space-y-3">
@@ -993,7 +1010,7 @@
                                     </button>
                                 </div>
 
-                                <div class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                                <div class="grid sm:grid-cols-3 gap-3 text-xs sm:text-sm">
                                     <div class="space-y-1">
                                         <label for="interview-mode-select" class="text-xs font-bold text-slate-700 dark:text-slate-300">Tipo de entrenamiento</label>
                                         <select id="interview-mode-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
@@ -1009,6 +1026,22 @@
                                             <option value="presencial">🏢 Presencial (Oficina / Pizarra / Cara a cara)</option>
                                         </select>
                                     </div>
+                                    <div class="space-y-1">
+                                        <label for="interview-verbosity-select" class="text-xs font-bold text-slate-700 dark:text-slate-300">Extensión de respuestas IA (Tokens)</label>
+                                        <select id="interview-verbosity-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                                            <option value="concisa">⚡ Concisa (Ahorra tokens — directo al grano)</option>
+                                            <option value="equilibrada" selected>⚖️ Equilibrada (Recomendada)</option>
+                                            <option value="detallada">📚 Detallada (Ejemplos profundos paso a paso)</option>
+                                            <option value="fogueo">🔥 Fogueo rápido (Preguntas cortas sin relleno)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-1 text-xs">
+                                    <label for="interview-custom-obs" class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-sliders text-purple-500"></i> Observaciones o Prueba Técnica específica (Opcional — la IA la usará junto con referencias conocidas de entrevistas de la empresa)
+                                    </label>
+                                    <textarea id="interview-custom-obs" rows="2" placeholder="Ej: 'Me enviaron una prueba técnica en SQL + React para hacer en 2 horas, ayúdame a practicar eso' o 'Haz preguntas enfocadas en liderazgo y trabajo bajo presión'..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
                                 </div>
 
                                 <div class="flex flex-wrap items-center gap-2.5 pt-1">
@@ -1088,16 +1121,20 @@
                                                 </div>
                                             </div>
                                             <div class="space-y-1">
-                                                <label class="font-bold text-slate-600 dark:text-slate-400">Entrevistador / Contacto</label>
-                                                <input id="int-note-contact" type="text" placeholder="Ej: María Pérez (RR.HH.) · +56 9..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Entrevistador / Preguntar por</label>
+                                                <input id="int-note-interviewer" type="text" placeholder="Ej: María Pérez (Jefa de TI) — preguntar en recepción" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Contacto (Teléfono / Correo)</label>
+                                                <input id="int-note-contact" type="text" placeholder="Ej: +56 9 1234 5678 / rrhh@empresa.cl" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                                             </div>
                                             <div class="space-y-1">
                                                 <label class="font-bold text-slate-600 dark:text-slate-400">Sueldo / Renta conversada</label>
                                                 <input id="int-note-salary" type="text" placeholder="Ej: $1.300.000 líquido + bono" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                                             </div>
-                                            <div class="sm:col-span-2 space-y-1">
+                                            <div class="space-y-1">
                                                 <label class="font-bold text-slate-600 dark:text-slate-400">Horario laboral informado</label>
-                                                <input id="int-note-schedule" type="text" placeholder="Ej: Lunes a Viernes 09:00 a 18:00 (2 días teletrabajo)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                                <input id="int-note-schedule" type="text" placeholder="Ej: Lunes a Viernes 09:00 a 18:00 (híbrido)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                                             </div>
                                             <div class="sm:col-span-2 lg:col-span-3 space-y-1">
                                                 <label class="font-bold text-slate-600 dark:text-slate-400">Notas libres (todo lo demás que te comentaron por teléfono o correo)</label>
@@ -1113,11 +1150,13 @@
                                 </div>
                             </details>
 
-                            <!-- Guía de Estudio Generada (colapsable) -->
+                            <!-- Guía de Estudio Generada (colapsable + guardar como Apunte permanente) -->
                             <details id="interview-study-pack-box" class="hidden bg-white dark:bg-slate-900 border-2 border-indigo-500/35 border-l-8 border-l-indigo-600 rounded-3xl overflow-hidden shadow-sm" open>
-                                <summary class="cursor-pointer p-4 sm:p-5 bg-indigo-500/[0.07] flex items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                                <summary class="cursor-pointer p-4 sm:p-5 bg-indigo-500/[0.07] flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
                                     <span><i class="fa-solid fa-graduation-cap text-indigo-500 mr-2"></i> Guía de Estudio, Preguntas Probables y Mini Prueba Técnica</span>
-                                    <span class="text-xs font-normal text-slate-500">Clic para contraer/abrir</span>
+                                    <button id="btn-save-study-pack-as-note" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                        <i class="fa-solid fa-bookmark"></i> Guardar Guía como Apunte en BD
+                                    </button>
                                 </summary>
                                 <div id="interview-study-pack-content" class="p-5 sm:p-6 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-2 max-h-[480px] overflow-y-auto"></div>
                             </details>
@@ -1129,11 +1168,14 @@
                                         <h4 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                                             <i class="fa-solid fa-comments text-purple-500"></i> Simulador de Entrevista / Prueba Técnica en Vivo
                                         </h4>
-                                        <p class="text-xs text-slate-500 dark:text-slate-400">Responde como si estuvieras en la entrevista real: la IA evalúa tu respuesta (1–10), te dice qué mejorar y pasa a la siguiente pregunta.</p>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400">Responde como si estuvieras en la entrevista real: la IA evalúa tu respuesta (1–10), te dice qué mejorar y puedes guardar cualquier mensaje o toda la sesión como apunte en BD.</p>
                                     </div>
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <button id="btn-sim-ask-tech-exercise" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
                                             🧪 Dame un ejercicio técnico
+                                        </button>
+                                        <button id="btn-save-sim-as-note" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1">
+                                            <i class="fa-solid fa-bookmark"></i> Guardar sesión en Apuntes
                                         </button>
                                         <button id="btn-sim-reset" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:text-rose-600 text-xs font-bold text-slate-500">
                                             Reiniciar
@@ -1154,6 +1196,71 @@
                                     </button>
                                 </div>
                             </div>
+
+                            <!-- MIS APUNTES GUARDADOS DE ESTA OFERTA (EN BD — SIN VOLVER A GASTAR TOKENS) -->
+                            <details id="interview-saved-notes-box" class="bg-white dark:bg-slate-900 border-2 border-amber-500/35 border-l-8 border-l-amber-500 rounded-3xl overflow-hidden shadow-sm">
+                                <summary class="cursor-pointer p-4 sm:p-5 bg-amber-500/[0.07] flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-book-bookmark text-amber-600 dark:text-amber-400"></i>
+                                        Mis Apuntes Guardados de esta Oferta (en BD — consulta siempre sin gastar tokens)
+                                        <span id="interview-notes-count" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-mono">0</span>
+                                    </span>
+                                    <span class="text-xs font-normal text-slate-500">Clic para abrir / contraer</span>
+                                </summary>
+                                <div class="p-5 space-y-4 text-xs">
+                                    <div class="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/50 border border-amber-200 dark:border-slate-700 space-y-2">
+                                        <p class="font-bold text-amber-900 dark:text-amber-200">Agregar un apunte manual o resumen propio:</p>
+                                        <div class="grid sm:grid-cols-3 gap-2">
+                                            <input id="int-custom-note-title" type="text" placeholder="Título del apunte (ej: Conceptos SQL a repasar)" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold">
+                                            <button id="btn-add-custom-study-note" type="button" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold flex items-center justify-center gap-1">
+                                                <i class="fa-solid fa-plus"></i> Guardar Apunte
+                                            </button>
+                                        </div>
+                                        <textarea id="int-custom-note-body" rows="2" placeholder="Escribe o pega aquí lo que quieras estudiar después..." class="w-full p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
+                                    </div>
+                                    <div id="interview-saved-notes-list" class="space-y-3"></div>
+                                </div>
+                            </details>
+
+                            <!-- CHECKLIST POST-ENTREVISTA -->
+                            <details id="interview-post-checklist-card" class="bg-white dark:bg-slate-900 border-2 border-teal-500/35 border-l-8 border-l-teal-500 rounded-3xl overflow-hidden shadow-sm">
+                                <summary class="cursor-pointer p-4 sm:p-5 bg-teal-500/[0.07] flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-clipboard-check text-teal-600 dark:text-teal-400"></i>
+                                        Checklist Post-Entrevista (Aprender y hacer seguimiento después de salir)
+                                    </span>
+                                    <span id="post-checklist-badge" class="px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-800 dark:text-teal-300 text-xs font-mono">0/4</span>
+                                </summary>
+                                <div class="p-5 space-y-4 text-xs">
+                                    <div class="grid sm:grid-cols-2 gap-2.5 font-semibold text-slate-700 dark:text-slate-200">
+                                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                            <input id="post-chk-1" type="checkbox" class="mt-0.5 w-4 h-4 accent-teal-600 rounded">
+                                            <span>Anoté las preguntas que me hicieron y los temas que me costaron para repasarlos</span>
+                                        </label>
+                                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                            <input id="post-chk-2" type="checkbox" class="mt-0.5 w-4 h-4 accent-teal-600 rounded">
+                                            <span>Envié correo o mensaje breve de agradecimiento dentro de las primeras 24 horas</span>
+                                        </label>
+                                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                            <input id="post-chk-3" type="checkbox" class="mt-0.5 w-4 h-4 accent-teal-600 rounded">
+                                            <span>Evalué sensaciones del equipo, cultura, modalidad y condiciones ofrecidas</span>
+                                        </label>
+                                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                            <input id="post-chk-4" type="checkbox" class="mt-0.5 w-4 h-4 accent-teal-600 rounded">
+                                            <span>Revisé mi correo (y Spam) o programé seguimiento si no responden en 5–7 días</span>
+                                        </label>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="font-bold text-slate-700 dark:text-slate-300">¿Qué te preguntaron que no supiste o quieres reforzar? / Sensaciones post-entrevista</label>
+                                        <textarea id="post-chk-notes" rows="3" placeholder="Ej: Me preguntaron por Docker multi-stage y no me acordé bien de los comandos; me dieron buena impresión en el equipo, responden el viernes..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"></textarea>
+                                    </div>
+                                    <div class="flex justify-end">
+                                        <button id="btn-save-post-checklist" type="button" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                            <i class="fa-solid fa-floppy-disk"></i> Guardar Checklist Post-Entrevista
+                                        </button>
+                                    </div>
+                                </div>
+                            </details>
                         </div>
                     </div>
                 </div>
@@ -1267,6 +1374,10 @@
                                 <button type="button" data-jump-section="sec-personal-info" class="w-full text-left px-3 py-2 rounded-xl hover:bg-sky-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
                                     <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 flex-shrink-0"></span> Datos Personales</span>
                                     <i class="fa-solid fa-id-card text-[10px] text-sky-500"></i>
+                                </button>
+                                <button type="button" data-jump-section="sec-socials" class="w-full text-left px-3 py-2 rounded-xl hover:bg-green-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-green-500 flex-shrink-0"></span> Redes Sociales &amp; Chat</span>
+                                    <i class="fa-solid fa-share-nodes text-[10px] text-green-500"></i>
                                 </button>
                                 <button type="button" data-jump-section="sec-stats" class="w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition-colors">
                                     <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500 flex-shrink-0"></span> Etiquetas / Stats</span>
@@ -1563,21 +1674,6 @@
                                         <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Ubicación</label>
                                         <input id="prof-location" type="text" placeholder="[Ingresa ciudad y país]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
                                     </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">LinkedIn</label>
-                                        <input id="prof-linkedin" type="url" placeholder="[Ingresa URL de tu LinkedIn]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">GitHub (opcional)</label>
-                                        <input id="prof-github" type="url" placeholder="[Ej: https://github.com/tu-usuario]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Otra Red Social / Web (Nombre y URL opcional)</label>
-                                        <div class="grid grid-cols-3 gap-2">
-                                            <input id="prof-other-social-label" type="text" placeholder="Ej: Behance" class="col-span-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
-                                            <input id="prof-other-social-url" type="url" placeholder="https://..." class="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
-                                        </div>
-                                    </div>
                                 </div>
 
                                 <!-- SUBIDA DIRECTA A BD DE FOTO DE PERFIL Y CV PDF DESCARGABLE -->
@@ -1651,15 +1747,6 @@
                                                 <input id="prof-footer-tagline" type="text" placeholder="Ej: Desarrollador | Chile" class="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                                             </div>
                                         </div>
-                                        <div class="md:col-span-2 space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-                                            <div class="flex items-center justify-between gap-2">
-                                                <label class="font-bold text-slate-700 dark:text-slate-300">Otras Redes Sociales (Instagram, Pinterest, Facebook, TikTok, X, YouTube... — con logo automático)</label>
-                                                <button id="btn-add-extra-social" type="button" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold flex items-center gap-1">
-                                                    <i class="fa-solid fa-plus"></i> Agregar Red Social
-                                                </button>
-                                            </div>
-                                            <div id="prof-extra-socials-list" class="space-y-2"></div>
-                                        </div>
                                         <div class="md:col-span-2 space-y-1">
                                             <label class="font-bold text-slate-600 dark:text-slate-400">Web3Forms Access Key (opcional — activa el formulario de contacto directo; vacío = oculta el formulario)</label>
                                             <input id="prof-web3forms-key" type="text" placeholder="[Opcional: clave gratis de web3forms.com para recibir mensajes a tu correo]" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono">
@@ -1675,6 +1762,148 @@
                                 <div class="space-y-1">
                                     <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Biografía corta del Hero (Portfolio Público — opcional)</label>
                                     <textarea id="prof-hero-bio" rows="2" placeholder="[Texto breve de presentación en la portada de tu página web; si lo dejas vacío se usa el resumen base]" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- 3.5. REDES SOCIALES, ENLACES PERSONALIZADOS Y CHAT DIRECTO WHATSAPP / TELEGRAM (CERRADO POR DEFECTO) -->
+                        <details id="sec-socials" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-green-500/35 border-l-8 border-l-green-500 rounded-3xl shadow-sm overflow-hidden">
+                            <summary class="cursor-pointer p-5 bg-green-500/[0.06] dark:bg-green-500/[0.08] flex flex-wrap items-center justify-between gap-3">
+                                <div class="space-y-0.5">
+                                    <span class="text-[11px] font-mono font-extrabold uppercase text-green-600 dark:text-green-400">Canales Digitales &amp; Mensajería</span>
+                                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                        <i class="fa-solid fa-share-nodes text-green-500"></i> Redes Sociales, Enlaces Personalizados &amp; WhatsApp / Telegram
+                                    </h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Todas las redes son opcionales (si dejas un campo vacío, no aparece en tu Portfolio). Aquí también activas el botón flotante de chat directo.</p>
+                                </div>
+                            </summary>
+                            <div class="p-5 sm:p-6 space-y-6 text-xs">
+                                <!-- Bloque A: Redes Sociales Populares -->
+                                <div class="space-y-3">
+                                    <p class="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-sm">
+                                        <i class="fa-solid fa-globe text-blue-500"></i> Redes Sociales Principales (opcionales — logo automático)
+                                    </p>
+                                    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-linkedin text-[#0A66C2]"></i> LinkedIn</label>
+                                            <input id="prof-linkedin" type="url" placeholder="https://www.linkedin.com/in/tu-perfil/" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-github"></i> GitHub</label>
+                                            <input id="prof-github" type="url" placeholder="https://github.com/tu-usuario" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-instagram text-pink-500"></i> Instagram</label>
+                                            <input id="prof-instagram" type="url" placeholder="https://instagram.com/tu-usuario" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-600"></i> Facebook</label>
+                                            <input id="prof-facebook" type="url" placeholder="https://facebook.com/tu-perfil" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-tiktok"></i> TikTok</label>
+                                            <input id="prof-tiktok" type="url" placeholder="https://tiktok.com/@tu-usuario" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-x-twitter"></i> X (Twitter)</label>
+                                            <input id="prof-x" type="url" placeholder="https://x.com/tu-usuario" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-youtube text-red-600"></i> YouTube</label>
+                                            <input id="prof-youtube" type="url" placeholder="https://youtube.com/@tu-canal" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-pinterest text-rose-600"></i> Pinterest</label>
+                                            <input id="prof-pinterest" type="url" placeholder="https://pinterest.com/tu-usuario" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><i class="fa-brands fa-behance text-blue-500"></i> Behance / Dribbble / Web</label>
+                                            <div class="grid grid-cols-3 gap-1.5">
+                                                <input id="prof-other-social-label" type="text" placeholder="Ej: Behance" class="col-span-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                                                <input id="prof-other-social-url" type="url" placeholder="https://..." class="col-span-2 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Bloque B: WhatsApp y Telegram con Botón Flotante de Chat Directo -->
+                                <div class="p-4 sm:p-5 rounded-2xl bg-emerald-500/[0.06] border-2 border-emerald-500/30 space-y-4">
+                                    <div class="space-y-0.5">
+                                        <p class="font-extrabold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 text-sm">
+                                            <i class="fa-brands fa-whatsapp text-[#25D366] text-base"></i>
+                                            <i class="fa-brands fa-telegram text-[#229ED9] text-base"></i>
+                                            WhatsApp y Telegram (con Botón Flotante de Chat Directo en el Portfolio)
+                                        </p>
+                                        <p class="text-[11px] text-slate-600 dark:text-slate-400">
+                                            Si agregas WhatsApp o Telegram, aparecerán en tu sección de contacto y además puedes activar su <strong>botón flotante en la esquina inferior</strong> con su color característico (verde WhatsApp / celeste Telegram) que abre directamente el chat en teléfono o computador.
+                                        </p>
+                                    </div>
+
+                                    <div class="grid sm:grid-cols-2 gap-4">
+                                        <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 space-y-2.5">
+                                            <label class="font-extrabold text-slate-800 dark:text-white flex items-center gap-1.5">
+                                                <span class="w-6 h-6 rounded-full bg-[#25D366] text-white flex items-center justify-center text-xs"><i class="fa-brands fa-whatsapp"></i></span>
+                                                WhatsApp (número con código de país)
+                                            </label>
+                                            <input id="prof-whatsapp" type="text" placeholder="Ej: +56912345678 (vacío = ocultar)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs sm:text-sm">
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                                                <input id="prof-whatsapp-float" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded">
+                                                <span>Mostrar botón flotante de WhatsApp en mi Portfolio</span>
+                                            </label>
+                                        </div>
+
+                                        <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-slate-700 space-y-2.5">
+                                            <label class="font-extrabold text-slate-800 dark:text-white flex items-center gap-1.5">
+                                                <span class="w-6 h-6 rounded-full bg-[#229ED9] text-white flex items-center justify-center text-xs"><i class="fa-brands fa-telegram"></i></span>
+                                                Telegram (usuario @ o enlace t.me)
+                                            </label>
+                                            <input id="prof-telegram" type="text" placeholder="Ej: @tu_usuario o https://t.me/tu_usuario" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs sm:text-sm">
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-sky-800 dark:text-sky-300">
+                                                <input id="prof-telegram-float" type="checkbox" checked class="w-4 h-4 accent-sky-600 rounded">
+                                                <span>Mostrar botón flotante de Telegram en mi Portfolio</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Panel de Mensaje Personalizable (SOLO visible si ingresó WhatsApp o Telegram) -->
+                                    <div id="prof-chat-widget-config" class="hidden p-4 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-300/70 dark:border-slate-700 space-y-3">
+                                        <p class="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+                                            <i class="fa-solid fa-comment-dots text-emerald-500"></i>
+                                            Personalizar textos del botón flotante (editable — viene con un mensaje profesional por defecto)
+                                        </p>
+                                        <div class="grid sm:grid-cols-2 gap-3">
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Texto corto junto al botón flotante</label>
+                                                <input id="prof-chat-bubble-text" type="text" placeholder="¿Conversamos sobre una oportunidad?" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Mensaje prellenado que se abrirá en la app</label>
+                                                <input id="prof-chat-prefill" type="text" placeholder="Hola, vi tu portfolio y me gustaría conversar sobre una oportunidad laboral o proyecto." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                            <div class="sm:col-span-2 space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Mensaje de presentación dentro de la ventana flotante</label>
+                                                <input id="prof-chat-greeting" type="text" placeholder="¡Hola! Gracias por visitar mi perfil profesional. Escríbeme directo si tienes una oferta laboral, proyecto o consulta." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Bloque C: Enlaces / Redes Personalizadas (ej: Diseños, Planos, Galería, Blog) con ícono propio -->
+                                <div class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <p class="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-sm">
+                                                <i class="fa-solid fa-sparkles text-indigo-500"></i> Enlaces o Categorías Personalizadas (Diseños, Planos, Catálogo, etc.)
+                                            </p>
+                                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                                Crea cualquier botón personalizado (ej. <em>"Mis Diseños"</em>, <em>"Planos CAD"</em>, <em>"Publicaciones"</em>) eligiendo un ícono o subiendo tu propio ícono PNG/SVG — se adapta automáticamente al estilo visual de la página.
+                                            </p>
+                                        </div>
+                                        <button id="btn-add-extra-social" type="button" class="px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+                                            <i class="fa-solid fa-plus"></i> Agregar Red / Enlace Personalizado
+                                        </button>
+                                    </div>
+                                    <div id="prof-extra-socials-list" class="space-y-2.5"></div>
                                 </div>
                             </div>
                         </details>
@@ -2630,6 +2859,47 @@
                     </button>
                 </div>
 
+                <!-- Carta de Presentación + Mensajes Guardados en Historial (solo si se generaron) -->
+                <div id="modal-offer-extras-wrap" class="hidden space-y-4">
+                    <div id="modal-offer-cover-wrap" class="hidden p-4 rounded-2xl bg-indigo-500/[0.06] border border-indigo-500/30 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-xs font-mono font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-signature"></i> Carta de Presentación Guardada
+                            </p>
+                            <div class="flex items-center gap-2">
+                                <button id="modal-btn-copy-cover" type="button" class="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-indigo-300 dark:border-slate-700 text-xs font-bold hover:border-indigo-500">
+                                    <i class="fa-solid fa-copy mr-1"></i> Copiar Carta
+                                </button>
+                                <button id="modal-btn-pdf-cover" type="button" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">
+                                    <i class="fa-solid fa-file-pdf mr-1"></i> Descargar Carta PDF
+                                </button>
+                            </div>
+                        </div>
+                        <pre id="modal-offer-cover-text" class="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 max-h-60 overflow-y-auto"></pre>
+                    </div>
+
+                    <div id="modal-offer-messages-grid" class="hidden grid md:grid-cols-2 gap-3">
+                        <div id="modal-offer-linkedin-wrap" class="hidden p-4 rounded-2xl bg-sky-500/[0.06] border border-sky-500/30 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-mono font-extrabold uppercase text-sky-700 dark:text-sky-300"><i class="fa-brands fa-linkedin mr-1"></i> Mensaje LinkedIn</p>
+                                <button id="modal-btn-copy-linkedin" type="button" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-slate-700 text-xs font-bold">
+                                    <i class="fa-solid fa-copy mr-1"></i> Copiar
+                                </button>
+                            </div>
+                            <pre id="modal-offer-linkedin-text" class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200"></pre>
+                        </div>
+                        <div id="modal-offer-email-wrap" class="hidden p-4 rounded-2xl bg-blue-500/[0.06] border border-blue-500/30 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-mono font-extrabold uppercase text-blue-700 dark:text-blue-300"><i class="fa-solid fa-envelope mr-1"></i> Asunto y Correo</p>
+                                <button id="modal-btn-copy-email" type="button" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-blue-300 dark:border-slate-700 text-xs font-bold">
+                                    <i class="fa-solid fa-copy mr-1"></i> Copiar
+                                </button>
+                            </div>
+                            <pre id="modal-offer-email-text" class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200"></pre>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Texto original de la oferta -->
                 <div class="space-y-2">
                     <p class="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -2637,6 +2907,37 @@
                     </p>
                     <pre id="modal-offer-text" class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 whitespace-pre-wrap font-sans text-sm sm:text-[15px] leading-7 text-slate-800 dark:text-slate-200"></pre>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL COMPARADOR DE 2 OFERTAS LABORALES ==================== -->
+    <div id="compare-offers-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 bg-gradient-to-r from-indigo-50 via-blue-50 to-emerald-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="space-y-1">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">Decisión Informada</span>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                        <i class="fa-solid fa-scale-balanced text-indigo-600 dark:text-indigo-400"></i> Comparador de 2 Ofertas Laborales (Lado a Lado)
+                    </h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Compara sueldo, horario, modalidad, puntaje ATS, fechas de entrevista y notas entre dos postulaciones guardadas.</p>
+                </div>
+                <button id="btn-close-compare-modal" type="button" class="p-2 rounded-xl bg-white/80 dark:bg-slate-800 hover:bg-rose-500/15 text-slate-500 hover:text-rose-600 border border-slate-200 dark:border-slate-700">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm">
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="text-xs font-extrabold text-blue-600 dark:text-blue-400 uppercase">Oferta A</label>
+                        <select id="compare-select-a" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border-2 border-blue-500/35 font-bold text-xs sm:text-sm"></select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 uppercase">Oferta B</label>
+                        <select id="compare-select-b" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border-2 border-emerald-500/35 font-bold text-xs sm:text-sm"></select>
+                    </div>
+                </div>
+                <div id="compare-table-container"></div>
             </div>
         </div>
     </div>
