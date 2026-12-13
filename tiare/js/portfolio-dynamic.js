@@ -9,6 +9,27 @@
 import { FIREBASE_CONFIG, isFirebaseConfigured } from '../intranet/js/firebase-config.js';
 
 const FIREBASE_SDK_VERSION = '10.14.1';
+let _publicDb = null;
+let _publicStoreMod = null;
+
+async function fetchPublicAttachmentDataUrl(attId) {
+    if (!attId) return null;
+    if (_publicDb && _publicStoreMod) {
+        try {
+            const snap = await _publicStoreMod.getDoc(_publicStoreMod.doc(_publicDb, 'public_attachments', attId));
+            if (snap.exists() && snap.data()?.fileDataUrl) {
+                return snap.data().fileDataUrl;
+            }
+        } catch {}
+    }
+    try {
+        const raw = localStorage.getItem('tiare_intranet_public_attachments_v1');
+        const map = raw ? JSON.parse(raw) : {};
+        return map[attId]?.fileDataUrl || null;
+    } catch {
+        return null;
+    }
+}
 
 const COLOR_MAP = {
     blue:    { box: 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400', badge: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300', grad: 'from-blue-950/40 via-slate-900 to-indigo-950', accent: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/30', cardBg: 'bg-blue-50/50 dark:bg-slate-800/40 border-blue-200/70 dark:border-slate-700/60' },
@@ -122,6 +143,8 @@ async function fetchPublicPortfolioData() {
         ]);
         const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(FIREBASE_CONFIG);
         const db = storeMod.getFirestore(app);
+        _publicDb = db;
+        _publicStoreMod = storeMod;
         const [mainSnap, mediaSnap] = await Promise.all([
             storeMod.getDoc(storeMod.doc(db, 'public_portfolio', 'main')),
             storeMod.getDoc(storeMod.doc(db, 'public_portfolio', 'media')).catch(() => null)
@@ -544,7 +567,7 @@ function renderPortfolio(data) {
                 const badgeText = ed.institution && ed.period
                     ? `${ed.institution} · ${ed.period}`
                     : (ed.period || ed.institution || '');
-                const hasFile = Boolean(ed.fileDataUrl);
+                const hasFile = Boolean(ed.fileDataUrl || ed.attachmentId);
                 const hasUrl = Boolean(!hasFile && ed.url && ed.url.trim());
                 const clickableAttrs = hasFile
                     ? `data-edu-download="${idx}" role="button" tabindex="0" title="Descargar certificado / título"`
@@ -566,11 +589,12 @@ function renderPortfolio(data) {
 
             // Solo si subió archivo o URL en Educación: al pinchar descarga/abre directamente (si no subió nada, no hace nada)
             document.querySelectorAll('[data-edu-download]').forEach(item => {
-                const triggerDownload = () => {
+                const triggerDownload = async () => {
                     const ed = education[Number(item.getAttribute('data-edu-download'))];
-                    if (!ed?.fileDataUrl) return;
+                    const dataUrl = ed?.fileDataUrl || (ed?.attachmentId ? await fetchPublicAttachmentDataUrl(ed.attachmentId) : null);
+                    if (!dataUrl) return;
                     try {
-                        const [meta, b64] = ed.fileDataUrl.split(',');
+                        const [meta, b64] = dataUrl.split(',');
                         const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
                         const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
                         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
@@ -582,7 +606,7 @@ function renderPortfolio(data) {
                         link.remove();
                         setTimeout(() => URL.revokeObjectURL(url), 60000);
                     } catch {
-                        window.open(ed.fileDataUrl, '_blank', 'noopener');
+                        window.open(dataUrl, '_blank', 'noopener');
                     }
                 };
                 item.addEventListener('click', triggerDownload);
@@ -601,7 +625,7 @@ function renderPortfolio(data) {
             const palette = ['blue', 'emerald', 'purple', 'rose', 'amber', 'cyan'];
             document.getElementById('certifications-list').innerHTML = certifications.map((c, idx) => {
                 const col = getColor(c.color || palette[idx % palette.length]);
-                const hasFile = Boolean(c.fileDataUrl);
+                const hasFile = Boolean(c.fileDataUrl || c.attachmentId);
                 const hasUrl = Boolean(!hasFile && c.url && c.url.trim());
                 const clickableAttrs = hasFile
                     ? `data-cert-download="${idx}" role="button" tabindex="0" title="Descargar certificado"`
@@ -624,11 +648,12 @@ function renderPortfolio(data) {
 
             // Solo si subió archivo: al pinchar la tarjeta descarga el certificado directamente (si no subió nada, no hace nada)
             document.querySelectorAll('[data-cert-download]').forEach(card => {
-                const triggerDownload = () => {
+                const triggerDownload = async () => {
                     const cert = certifications[Number(card.getAttribute('data-cert-download'))];
-                    if (!cert?.fileDataUrl) return;
+                    const dataUrl = cert?.fileDataUrl || (cert?.attachmentId ? await fetchPublicAttachmentDataUrl(cert.attachmentId) : null);
+                    if (!dataUrl) return;
                     try {
-                        const [meta, b64] = cert.fileDataUrl.split(',');
+                        const [meta, b64] = dataUrl.split(',');
                         const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
                         const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
                         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
@@ -640,7 +665,7 @@ function renderPortfolio(data) {
                         link.remove();
                         setTimeout(() => URL.revokeObjectURL(url), 60000);
                     } catch {
-                        window.open(cert.fileDataUrl, '_blank', 'noopener');
+                        window.open(dataUrl, '_blank', 'noopener');
                     }
                 };
                 card.addEventListener('click', triggerDownload);

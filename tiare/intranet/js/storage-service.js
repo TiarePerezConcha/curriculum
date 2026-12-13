@@ -11,6 +11,9 @@ const LOCAL_KEYS = {
     APP_INTERVIEWS: 'tiare_intranet_app_interviews_v1',
     APP_STUDY_NOTES: 'tiare_intranet_app_study_notes_v1',
     PROFILE: 'tiare_intranet_profile_v1',
+    PROFILE_SECTIONS: 'tiare_intranet_profile_sections_v1',
+    PROFILE_BACKUPS: 'tiare_intranet_profile_backups_v2',
+    PUBLIC_ATTACHMENTS: 'tiare_intranet_public_attachments_v1',
     AI_SETTINGS: 'tiare_intranet_ai_settings_v1',
     AUTH_EMAILS: 'tiare_intranet_authorized_emails_v1',
     PUBLIC_MEDIA: 'tiare_intranet_public_media_v1'
@@ -795,23 +798,131 @@ class IntranetStorageService {
         writeLocalMap(LOCAL_KEYS.APP_STUDY_NOTES, notesMap);
     }
 
-    // ==================== PERFIL MAESTRO & PORTFOLIO PÚBLICO ====================
+    // ==================== ADJUNTOS EXTERNALIZADOS (`public_attachments`) ====================
+
+    async loadPublicAttachment(attId) {
+        if (!attId) return null;
+        if (this.mode === 'firebase' && this.db) {
+            try {
+                const snap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'public_attachments', attId));
+                if (snap.exists()) return snap.data();
+            } catch (err) {
+                console.warn('No se pudo leer public_attachments/' + attId + ':', err.message);
+            }
+            return null;
+        }
+        const map = readLocalMap(LOCAL_KEYS.PUBLIC_ATTACHMENTS);
+        return map[attId] || null;
+    }
+
+    async _externalizeAttachmentsInList(list = [], ownerSection = 'certifications') {
+        if (!Array.isArray(list)) return [];
+        const now = new Date().toISOString();
+        const result = [];
+        for (let i = 0; i < list.length; i++) {
+            const item = { ...(list[i] || {}) };
+            if (item.fileDataUrl && typeof item.fileDataUrl === 'string' && item.fileDataUrl.startsWith('data:')) {
+                const attId = item.attachmentId || `att_${ownerSection}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+                const attDoc = {
+                    id: attId,
+                    ownerSection,
+                    fileName: item.fileName || `${ownerSection}_${i + 1}.pdf`,
+                    fileSizeKb: Number(item.fileSizeKb || Math.round((item.fileDataUrl.length * 0.75) / 1024)),
+                    fileDataUrl: item.fileDataUrl,
+                    updatedAt: now
+                };
+                if (this.mode === 'firebase' && this.db) {
+                    try {
+                        await this.fbStore.setDoc(this.fbStore.doc(this.db, 'public_attachments', attId), attDoc);
+                        item.attachmentId = attId;
+                        delete item.fileDataUrl;
+                    } catch (err) {
+                        if (this._isPermissionDenied(err)) {
+                            this.needsRulesUpdate = true;
+                        }
+                    }
+                } else {
+                    const map = readLocalMap(LOCAL_KEYS.PUBLIC_ATTACHMENTS);
+                    map[attId] = attDoc;
+                    writeLocalMap(LOCAL_KEYS.PUBLIC_ATTACHMENTS, map);
+                    item.attachmentId = attId;
+                    delete item.fileDataUrl;
+                }
+            }
+            result.push(item);
+        }
+        return result;
+    }
+
+    _stripDataUrlsFromProfile(prof) {
+        const clone = structuredClone(prof || {});
+        if (Array.isArray(clone.education)) {
+            clone.education = clone.education.map(e => {
+                const c = { ...e };
+                delete c.fileDataUrl;
+                return c;
+            });
+        }
+        if (Array.isArray(clone.certifications)) {
+            clone.certifications = clone.certifications.map(cert => {
+                const c = { ...cert };
+                delete c.fileDataUrl;
+                return c;
+            });
+        }
+        return clone;
+    }
+
+    // ==================== PERFIL MAESTRO (NORMALIZADO EN `profile` + `profile_sections`) ====================
 
     async loadProfile() {
         const defaults = structuredClone(DEFAULT_PROFILE_DATA);
 
         if (this.mode === 'firebase' && this.db) {
-            const snap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'master'));
-            if (snap.exists()) {
-                return { ...defaults, ...snap.data(), isTemplate: false };
+            const masterSnap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'master'));
+            if (!masterSnap.exists()) {
+                return defaults;
             }
-            return defaults;
+            const merged = { ...defaults, ...masterSnap.data(), isTemplate: false };
+
+            // Leer las 5 secciones externalizadas en paralelo (`profile_sections/*`)
+            try {
+                const [expSnap, projSnap, skillsSnap, eduSnap, certSnap] = await Promise.all([
+                    this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile_sections', 'experiences')),
+                    this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile_sections', 'projects')),
+                    this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile_sections', 'skills')),
+                    this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile_sections', 'education')),
+                    this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile_sections', 'certifications'))
+                ]);
+                if (expSnap.exists() && Array.isArray(expSnap.data().items)) merged.experiences = expSnap.data().items;
+                if (projSnap.exists() && Array.isArray(projSnap.data().items)) merged.projects = projSnap.data().items;
+                if (skillsSnap.exists()) {
+                    const sd = skillsSnap.data();
+                    if (Array.isArray(sd.skillCategories)) merged.skillCategories = sd.skillCategories;
+                    if (Array.isArray(sd.techStackCards)) merged.techStackCards = sd.techStackCards;
+                }
+                if (eduSnap.exists() && Array.isArray(eduSnap.data().items)) merged.education = eduSnap.data().items;
+                if (certSnap.exists() && Array.isArray(certSnap.data().items)) merged.certifications = certSnap.data().items;
+            } catch (err) {
+                if (this._isPermissionDenied(err)) {
+                    this.needsRulesUpdate = true;
+                }
+            }
+            return merged;
         }
 
         const raw = localStorage.getItem(LOCAL_KEYS.PROFILE);
         if (raw) {
             try {
-                return { ...defaults, ...JSON.parse(raw), isTemplate: false };
+                const base = { ...defaults, ...JSON.parse(raw), isTemplate: false };
+                const sec = readLocalMap(LOCAL_KEYS.PROFILE_SECTIONS);
+                if (Array.isArray(sec.experiences)) base.experiences = sec.experiences;
+                if (Array.isArray(sec.projects)) base.projects = sec.projects;
+                if (Array.isArray(sec.skillCategories)) base.skillCategories = sec.skillCategories;
+                if (Array.isArray(sec.techStackCards)) base.techStackCards = sec.techStackCards;
+                if (Array.isArray(sec.education)) base.education = sec.education;
+                if (Array.isArray(sec.certifications)) base.certifications = sec.certifications;
+                return base;
             } catch {
                 return defaults;
             }
@@ -837,72 +948,177 @@ class IntranetStorageService {
             }
         }
 
-        const cleanProfile = {
+        const now = new Date().toISOString();
+        const cleanEducation = await this._externalizeAttachmentsInList(profile.education || [], 'education');
+        const cleanCertifications = await this._externalizeAttachmentsInList(profile.certifications || [], 'certifications');
+
+        const fullProfile = {
             ...profile,
+            education: cleanEducation,
+            certifications: cleanCertifications,
             isTemplate: false,
             profileVersion: PROFILE_SCHEMA_VERSION,
-            updatedAt: new Date().toISOString()
+            schemaVersion: 2,
+            updatedAt: now
         };
+
+        const masterCore = {
+            personal: { ...(fullProfile.personal || {}) },
+            summaryBase: fullProfile.summaryBase || '',
+            portfolioHeroBio: fullProfile.portfolioHeroBio || '',
+            portfolioStats: Array.isArray(fullProfile.portfolioStats) ? fullProfile.portfolioStats : [],
+            languages: Array.isArray(fullProfile.languages) ? fullProfile.languages : [],
+            design: fullProfile.design && typeof fullProfile.design === 'object' ? { ...fullProfile.design } : null,
+            isTemplate: false,
+            profileVersion: PROFILE_SCHEMA_VERSION,
+            schemaVersion: 2,
+            updatedAt: now
+        };
+
         if (this.mode === 'firebase' && this.db) {
-            await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'master'), cleanProfile);
-            return cleanProfile;
+            try {
+                await Promise.all([
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'experiences'), {
+                        section: 'experiences',
+                        items: Array.isArray(fullProfile.experiences) ? fullProfile.experiences : [],
+                        updatedAt: now
+                    }),
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'projects'), {
+                        section: 'projects',
+                        items: Array.isArray(fullProfile.projects) ? fullProfile.projects : [],
+                        updatedAt: now
+                    }),
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'skills'), {
+                        section: 'skills',
+                        skillCategories: Array.isArray(fullProfile.skillCategories) ? fullProfile.skillCategories : [],
+                        techStackCards: Array.isArray(fullProfile.techStackCards) ? fullProfile.techStackCards : [],
+                        updatedAt: now
+                    }),
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'education'), {
+                        section: 'education',
+                        items: cleanEducation,
+                        updatedAt: now
+                    }),
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'certifications'), {
+                        section: 'certifications',
+                        items: cleanCertifications,
+                        updatedAt: now
+                    })
+                ]);
+                // Sobrescribir profile/master solo con la cabecera liviana (sin los 5 bloques grandes)
+                await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'master'), masterCore);
+                return fullProfile;
+            } catch (err) {
+                if (this._isPermissionDenied(err)) {
+                    this.needsRulesUpdate = true;
+                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'master'), fullProfile);
+                    return fullProfile;
+                }
+                throw err;
+            }
         }
-        localStorage.setItem(LOCAL_KEYS.PROFILE, JSON.stringify(cleanProfile));
-        return cleanProfile;
+
+        localStorage.setItem(LOCAL_KEYS.PROFILE, JSON.stringify(masterCore));
+        writeLocalMap(LOCAL_KEYS.PROFILE_SECTIONS, {
+            experiences: fullProfile.experiences || [],
+            projects: fullProfile.projects || [],
+            skillCategories: fullProfile.skillCategories || [],
+            techStackCards: fullProfile.techStackCards || [],
+            education: cleanEducation,
+            certifications: cleanCertifications
+        });
+        return fullProfile;
     }
 
-    async listProfileBackups() {
+    // ==================== RESPALDOS ROLLBACK INDEPENDIENTES (`profile_backups/{backupId}`) ====================
+    // Cada respaldo es un documento NUEVO (nunca sobrescribe anteriores).
+    // La Intranet muestra solamente máximo los últimos 5 respaldos.
+
+    async listProfileBackups(maxCount = 5) {
         if (this.mode === 'firebase' && this.db) {
-            const snap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'backups'));
-            if (snap.exists()) {
-                return Array.isArray(snap.data().snapshots) ? snap.data().snapshots : [];
+            try {
+                const q = this.fbStore.query(
+                    this.fbStore.collection(this.db, 'profile_backups'),
+                    this.fbStore.orderBy('savedAt', 'desc'),
+                    this.fbStore.limit(maxCount)
+                );
+                const snap = await this.fbStore.getDocs(q);
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                if (list.length > 0) return list.slice(0, maxCount);
+            } catch (err) {
+                if (this._isPermissionDenied(err)) {
+                    this.needsRulesUpdate = true;
+                }
             }
+            // Fallback lectura de respaldos antiguos en profile/backups si aún no migraron
+            try {
+                const legacySnap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'backups'));
+                if (legacySnap.exists() && Array.isArray(legacySnap.data().snapshots)) {
+                    return legacySnap.data().snapshots.slice(0, maxCount);
+                }
+            } catch {}
             return [];
         }
+
         try {
-            const raw = localStorage.getItem('tiare_intranet_profile_backups_v1');
-            return raw ? JSON.parse(raw) : [];
+            const raw = localStorage.getItem(LOCAL_KEYS.PROFILE_BACKUPS) || localStorage.getItem('tiare_intranet_profile_backups_v1');
+            const arr = raw ? JSON.parse(raw) : [];
+            return arr
+                .sort((a, b) => new Date(b.savedAt || 0) - new Date(a.savedAt || 0))
+                .slice(0, maxCount);
         } catch {
             return [];
         }
     }
 
-    async saveProfileBackup(profileSnapshot, reason = 'Respaldo automático') {
-        const currentList = await this.listProfileBackups();
+    async saveProfileBackup(profileSnapshot, reason = 'Respaldo automático antes de publicar') {
+        const now = new Date().toISOString();
+        const backupId = `bk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const cleanSnapshot = this._stripDataUrlsFromProfile(profileSnapshot);
         const entry = {
-            id: `bk_${Date.now()}`,
-            savedAt: new Date().toISOString(),
+            id: backupId,
+            savedAt: now,
             reason,
-            summaryLabel: `${profileSnapshot?.personal?.fullName || 'Perfil'} · ${(profileSnapshot?.experiences || []).length} exp · ${(profileSnapshot?.projects || []).length} proy`,
-            profile: structuredClone(profileSnapshot)
+            summaryLabel: `${cleanSnapshot?.personal?.fullName || 'Perfil'} · ${(cleanSnapshot?.experiences || []).length} exp · ${(cleanSnapshot?.projects || []).length} proy`,
+            profile: cleanSnapshot
         };
 
-        // Mantener hasta 5 versiones, cuidando el límite de 1 MB por documento en Firestore
-        let nextList = [entry, ...currentList].slice(0, 5);
-        while (nextList.length > 1 && JSON.stringify({ snapshots: nextList }).length > 820000) {
-            nextList.pop();
-        }
-        // Si aun con 1 snapshot pesa demasiado por archivos adjuntos muy pesados, aligerar dataUrls en el respaldo
-        if (JSON.stringify({ snapshots: nextList }).length > 850000 && nextList[0]?.profile?.certifications) {
-            nextList[0].profile.certifications = nextList[0].profile.certifications.map(c => ({
-                ...c,
-                fileDataUrl: undefined
-            }));
+        if (this.mode === 'firebase' && this.db) {
+            try {
+                // Crea un documento NUEVO independiente: jamás sobrescribe respaldos previos
+                await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_backups', backupId), entry);
+                return await this.listProfileBackups(5);
+            } catch (err) {
+                if (this._isPermissionDenied(err)) {
+                    this.needsRulesUpdate = true;
+                    // Fallback temporal si faltan reglas
+                    const current = await this.listProfileBackups(5);
+                    const nextList = [entry, ...current].slice(0, 5);
+                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'backups'), {
+                        snapshots: nextList,
+                        updatedAt: now
+                    });
+                    return nextList;
+                }
+                throw err;
+            }
         }
 
-        if (this.mode === 'firebase' && this.db) {
-            await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'backups'), {
-                snapshots: nextList,
-                updatedAt: new Date().toISOString()
-            });
-            return nextList;
-        }
-        localStorage.setItem('tiare_intranet_profile_backups_v1', JSON.stringify(nextList));
-        return nextList;
+        // En local guardamos el historial sin sobrescribir y retornamos máximo los últimos 5 para la UI
+        let allLocal = [];
+        try {
+            const raw = localStorage.getItem(LOCAL_KEYS.PROFILE_BACKUPS) || localStorage.getItem('tiare_intranet_profile_backups_v1');
+            allLocal = raw ? JSON.parse(raw) : [];
+        } catch {}
+        allLocal.unshift(entry);
+        // Evitar llenar localStorage más allá de 20 snapshots
+        localStorage.setItem(LOCAL_KEYS.PROFILE_BACKUPS, JSON.stringify(allLocal.slice(0, 20)));
+        return allLocal.slice(0, 5);
     }
 
     async restoreProfileBackup(backupId) {
-        const list = await this.listProfileBackups();
+        const list = await this.listProfileBackups(5);
         const target = list.find(b => b.id === backupId);
         if (!target?.profile) {
             throw new Error('No se encontró la versión de respaldo seleccionada.');
@@ -916,6 +1132,8 @@ class IntranetStorageService {
     }
 
     async publishPublicPortfolio(profile) {
+        const cleanEducation = await this._externalizeAttachmentsInList(profile.education || [], 'education');
+        const cleanCertifications = await this._externalizeAttachmentsInList(profile.certifications || [], 'certifications');
         const publicPayload = {
             personal: { ...(profile.personal || {}) },
             summaryBase: profile.summaryBase || '',
@@ -925,8 +1143,8 @@ class IntranetStorageService {
             techStackCards: Array.isArray(profile.techStackCards) ? profile.techStackCards : [],
             experiences: Array.isArray(profile.experiences) ? profile.experiences : [],
             projects: Array.isArray(profile.projects) ? profile.projects : [],
-            education: Array.isArray(profile.education) ? profile.education : [],
-            certifications: Array.isArray(profile.certifications) ? profile.certifications : [],
+            education: cleanEducation,
+            certifications: cleanCertifications,
             languages: Array.isArray(profile.languages) ? profile.languages : [],
             design: profile.design && typeof profile.design === 'object' ? { ...profile.design } : null,
             publishedAt: new Date().toISOString()
@@ -939,6 +1157,162 @@ class IntranetStorageService {
             localStorage.setItem('tiare_intranet_public_portfolio_v1', JSON.stringify(publicPayload));
         } catch {}
         return publicPayload;
+    }
+
+    // ==================== MIGRACIÓN AUTOMÁTICA DE DATOS ANTIGUOS A ESQUEMA NORMALIZADO ====================
+
+    async migrateLegacySchemaToNormalized() {
+        if (this.mode !== 'firebase' || !this.db) {
+            return { migrated: 0, details: [] };
+        }
+        const details = [];
+        const now = new Date().toISOString();
+        const df = typeof this.fbStore.deleteField === 'function' ? this.fbStore.deleteField() : null;
+
+        try {
+            // 1. Migrar `profile/master` si aún tiene arreglos grandes embebidos
+            const masterSnap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'master'));
+            if (masterSnap.exists()) {
+                const m = masterSnap.data();
+                const hasLegacyArrays =
+                    Array.isArray(m.experiences) ||
+                    Array.isArray(m.projects) ||
+                    Array.isArray(m.skillCategories) ||
+                    Array.isArray(m.techStackCards) ||
+                    Array.isArray(m.education) ||
+                    Array.isArray(m.certifications);
+                if (hasLegacyArrays) {
+                    const cleanEdu = await this._externalizeAttachmentsInList(m.education || [], 'education');
+                    const cleanCert = await this._externalizeAttachmentsInList(m.certifications || [], 'certifications');
+                    await Promise.all([
+                        this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'experiences'), { section: 'experiences', items: m.experiences || [], updatedAt: now }),
+                        this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'projects'), { section: 'projects', items: m.projects || [], updatedAt: now }),
+                        this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'skills'), { section: 'skills', skillCategories: m.skillCategories || [], techStackCards: m.techStackCards || [], updatedAt: now }),
+                        this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'education'), { section: 'education', items: cleanEdu, updatedAt: now }),
+                        this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_sections', 'certifications'), { section: 'certifications', items: cleanCert, updatedAt: now })
+                    ]);
+                    const masterCore = {
+                        personal: m.personal || {},
+                        summaryBase: m.summaryBase || '',
+                        portfolioHeroBio: m.portfolioHeroBio || '',
+                        portfolioStats: m.portfolioStats || [],
+                        languages: m.languages || [],
+                        design: m.design || null,
+                        isTemplate: false,
+                        profileVersion: m.profileVersion || PROFILE_SCHEMA_VERSION,
+                        schemaVersion: 2,
+                        updatedAt: now
+                    };
+                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile', 'master'), masterCore);
+                    details.push('profile/master → profile_sections/*');
+                }
+            }
+
+            // 2. Migrar respaldos heredados `profile/backups` → colección independiente `profile_backups/{id}`
+            const legacyBkSnap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'profile', 'backups'));
+            if (legacyBkSnap.exists()) {
+                const snaps = Array.isArray(legacyBkSnap.data().snapshots) ? legacyBkSnap.data().snapshots : [];
+                for (let i = 0; i < snaps.length; i++) {
+                    const s = snaps[i];
+                    const bkId = s.id || `bk_migrated_${Date.now()}_${i}`;
+                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'profile_backups', bkId), {
+                        id: bkId,
+                        savedAt: s.savedAt || now,
+                        reason: s.reason || 'Respaldo migrado',
+                        summaryLabel: s.summaryLabel || 'Perfil guardado',
+                        profile: this._stripDataUrlsFromProfile(s.profile || {})
+                    }, { merge: true });
+                }
+                await this.fbStore.deleteDoc(this.fbStore.doc(this.db, 'profile', 'backups'));
+                details.push(`profile/backups (${snaps.length}) → profile_backups/*`);
+            }
+
+            // 3. Migrar `public_portfolio/main` si tiene `fileDataUrl` inline
+            const pubSnap = await this.fbStore.getDoc(this.fbStore.doc(this.db, 'public_portfolio', 'main'));
+            if (pubSnap.exists()) {
+                const pub = pubSnap.data();
+                const hasInlineEdu = (pub.education || []).some(e => e?.fileDataUrl);
+                const hasInlineCert = (pub.certifications || []).some(c => c?.fileDataUrl);
+                if (hasInlineEdu || hasInlineCert) {
+                    const cleanEdu = await this._externalizeAttachmentsInList(pub.education || [], 'education');
+                    const cleanCert = await this._externalizeAttachmentsInList(pub.certifications || [], 'certifications');
+                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'public_portfolio', 'main'), {
+                        ...pub,
+                        education: cleanEdu,
+                        certifications: cleanCert,
+                        publishedAt: now
+                    });
+                    details.push('public_portfolio/main adjuntos → public_attachments/*');
+                }
+            }
+
+            // 4. Migrar todos los registros antiguos en `applications/*` → `application_documents`, `application_interviews`, `application_study_notes`
+            const appsSnap = await this.fbStore.getDocs(this.fbStore.collection(this.db, 'applications'));
+            let migratedApps = 0;
+            for (const d of appsSnap.docs) {
+                const raw = { id: d.id, ...d.data() };
+                const hasBloated =
+                    raw.cvSnapshot !== undefined ||
+                    raw.pdfBase64 !== undefined ||
+                    raw.coverLetter !== undefined ||
+                    raw.linkedinMessage !== undefined ||
+                    raw.emailMessage !== undefined ||
+                    raw.interviewNotes !== undefined ||
+                    raw.companyBriefing !== undefined ||
+                    raw.postInterviewChecklist !== undefined ||
+                    Array.isArray(raw.studyNotes) ||
+                    raw.schemaVersion !== 2;
+
+                if (!hasBloated) continue;
+
+                const { header, docPart, interviewPart } = this._splitApplicationPayload(raw, d.id, raw.updatedAt || now);
+                await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_documents', d.id), docPart, { merge: true });
+                if (interviewPart) {
+                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_interviews', d.id), interviewPart, { merge: true });
+                }
+                if (Array.isArray(raw.studyNotes) && raw.studyNotes.length) {
+                    for (let i = 0; i < raw.studyNotes.length; i++) {
+                        const n = raw.studyNotes[i];
+                        const noteId = n.id || `note_${Date.now()}_${i}`;
+                        await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_study_notes', noteId), {
+                            id: noteId,
+                            applicationId: d.id,
+                            title: n.title || 'Apunte de estudio',
+                            content: n.content || '',
+                            source: n.source || 'Apunte migrado',
+                            savedAt: n.savedAt || now,
+                            updatedAt: n.updatedAt || n.savedAt || now
+                        }, { merge: true });
+                    }
+                    header.studyNotesCount = raw.studyNotes.length;
+                }
+                const cleanHeader = { ...header };
+                if (df) {
+                    cleanHeader.cvSnapshot = df;
+                    cleanHeader.pdfBase64 = df;
+                    cleanHeader.selectionState = df;
+                    cleanHeader.coverLetter = df;
+                    cleanHeader.linkedinMessage = df;
+                    cleanHeader.emailMessage = df;
+                    cleanHeader.interviewNotes = df;
+                    cleanHeader.companyBriefing = df;
+                    cleanHeader.postInterviewChecklist = df;
+                    cleanHeader.studyNotes = df;
+                }
+                await this.fbStore.setDoc(this.fbStore.doc(this.db, 'applications', d.id), cleanHeader, { merge: true });
+                migratedApps++;
+            }
+            if (migratedApps > 0) {
+                details.push(`${migratedApps} postulación(es) → application_documents / application_interviews / application_study_notes`);
+            }
+        } catch (err) {
+            if (this._isPermissionDenied(err)) {
+                this.needsRulesUpdate = true;
+            }
+            console.warn('Error durante migración automática de esquema:', err.message);
+        }
+
+        return { migrated: details.length, details };
     }
 
     async loadPublicMedia() {

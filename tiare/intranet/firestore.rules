@@ -50,8 +50,18 @@ service cloud.firestore {
       allow read, write: if isAuthorizedUser();
     }
 
-    // Perfil maestro editable de Tiare
+    // Perfil maestro liviano (datos personales, diseño, stats, idiomas)
     match /profile/{docId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Secciones pesadas del perfil externalizadas (experiences, projects, skills, education, certifications)
+    match /profile_sections/{sectionId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Respaldos Rollback independientes (1 documento nuevo por guardado, nunca sobrescribe anteriores)
+    match /profile_backups/{backupId} {
       allow read, write: if isAuthorizedUser();
     }
 
@@ -62,6 +72,12 @@ service cloud.firestore {
 
     // Datos públicos del portfolio web (cualquier visitante puede leer; solo cuentas autorizadas editan)
     match /public_portfolio/{docId} {
+      allow read: if true;
+      allow write: if isAuthorizedUser();
+    }
+
+    // Adjuntos descargables públicos (diplomas, certificados PDF/imagen externalizados por ID)
+    match /public_attachments/{attId} {
       allow read: if true;
       allow write: if isAuthorizedUser();
     }

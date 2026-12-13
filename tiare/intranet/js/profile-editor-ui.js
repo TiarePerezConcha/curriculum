@@ -6,6 +6,8 @@
 // - Preserva el estado abierto/cerrado de cada sección al agregar o eliminar ítems
 // ============================================================================
 
+import { storageService } from './storage-service.js';
+
 function esc(str = '') {
     return String(str)
         .replace(/&/g, '&amp;')
@@ -355,10 +357,10 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/60 dark:border-slate-700/60">
                             <div class="flex flex-wrap items-center gap-2">
                                 <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-paperclip"></i> ${ed.fileDataUrl ? 'Cambiar archivo' : 'Subir archivo (PDF / JPG / PNG)'}
+                                    <i class="fa-solid fa-paperclip"></i> ${(ed.fileDataUrl || ed.attachmentId) ? 'Cambiar archivo' : 'Subir archivo (PDF / JPG / PNG)'}
                                     <input type="file" data-edu-file="${idx}" accept=".pdf,image/*" class="hidden">
                                 </label>
-                                ${ed.fileDataUrl ? `
+                                ${(ed.fileDataUrl || ed.attachmentId) ? `
                                     <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1">
                                         <i class="fa-solid fa-file-circle-check"></i> ${esc(ed.fileName || 'Título adjunto')}${ed.fileSizeKb ? ` (${ed.fileSizeKb} KB)` : ''}
                                     </span>
@@ -404,10 +406,10 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-rose-200/50 dark:border-slate-700/60">
                             <div class="flex flex-wrap items-center gap-2">
                                 <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-paperclip"></i> ${c.fileDataUrl ? 'Cambiar archivo' : 'Subir archivo (PDF / JPG / PNG)'}
+                                    <i class="fa-solid fa-paperclip"></i> ${(c.fileDataUrl || c.attachmentId) ? 'Cambiar archivo' : 'Subir archivo (PDF / JPG / PNG)'}
                                     <input type="file" data-cert-file="${idx}" accept=".pdf,image/*" class="hidden">
                                 </label>
-                                ${c.fileDataUrl ? `
+                                ${(c.fileDataUrl || c.attachmentId) ? `
                                     <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1">
                                         <i class="fa-solid fa-file-circle-check"></i> ${esc(c.fileName || 'Certificado adjunto')}${c.fileSizeKb ? ` (${c.fileSizeKb} KB)` : ''}
                                     </span>
@@ -631,15 +633,21 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
         });
     });
     root.querySelectorAll('[data-view-edu-file]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
             const ed = profile.education[Number(btn.dataset.viewEduFile)];
-            if (ed?.fileDataUrl) openDataUrlInNewTab(ed.fileDataUrl);
+            if (ed?.fileDataUrl) {
+                openDataUrlInNewTab(ed.fileDataUrl);
+            } else if (ed?.attachmentId) {
+                const att = await storageService.loadPublicAttachment(ed.attachmentId);
+                if (att?.fileDataUrl) openDataUrlInNewTab(att.fileDataUrl);
+            }
         });
     });
     root.querySelectorAll('[data-remove-edu-file]').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = Number(btn.dataset.removeEduFile);
             delete profile.education[idx].fileDataUrl;
+            delete profile.education[idx].attachmentId;
             delete profile.education[idx].fileName;
             delete profile.education[idx].fileSizeKb;
             rerenderOpening('sec-education');
@@ -688,15 +696,21 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
         });
     });
     root.querySelectorAll('[data-view-cert-file]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
             const cert = profile.certifications[Number(btn.dataset.viewCertFile)];
-            if (cert?.fileDataUrl) openDataUrlInNewTab(cert.fileDataUrl);
+            if (cert?.fileDataUrl) {
+                openDataUrlInNewTab(cert.fileDataUrl);
+            } else if (cert?.attachmentId) {
+                const att = await storageService.loadPublicAttachment(cert.attachmentId);
+                if (att?.fileDataUrl) openDataUrlInNewTab(att.fileDataUrl);
+            }
         });
     });
     root.querySelectorAll('[data-remove-cert-file]').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = Number(btn.dataset.removeCertFile);
             delete profile.certifications[idx].fileDataUrl;
+            delete profile.certifications[idx].attachmentId;
             delete profile.certifications[idx].fileName;
             delete profile.certifications[idx].fileSizeKb;
             rerenderOpening('sec-certifications');

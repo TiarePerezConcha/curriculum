@@ -36,7 +36,7 @@ Para **entrar y configurar tu portfolio, diseño, historial de postulaciones, IA
 - **Tamaños de Textos estandarizados** (bloque independiente con previsualizador en vivo para Saludo Hero, Titular, Títulos de Sección, Tarjetas de Estadísticas, Tarjetas de Tecnologías y Detalle abierto).
 - Selector de **tipografía**, **bordes de tarjetas**, **tema inicial (Claro/Oscuro/Sistema)**, **estilo de sección Contacto**, **espaciado** y **Selector Multi-idioma opcional (Google Traductor)** con botón para restaurar el diseño original en 1 clic.
 
-> **⚠️ Aviso sobre Traducción Automática (Multi-idioma):** El contenido original de esta plantilla y portfolio está redactado en **Español**. El selector de idiomas opcional está enlazado con **Google Traductor** para permitir la lectura en otros idiomas (Inglés, Portugués, Francés, Alemán, Italiano, Japonés, Chino, etc.), por lo que **no se asegura que la traducción automática sea 100% exacta** en términos técnicos o matices profesionales.
+> **⚠️ Aviso sobre Traducción Automática (Multi-idioma en Portfolio e Intranet):** El contenido original de esta plantilla, del Portfolio y de la Intranet está redactado en **Español**. Tanto el Portfolio público como la Intranet (incluida la pantalla de acceso inicial) incorporan un selector de idiomas enlazado con **Google Traductor** (Inglés, Portugués, Francés, Alemán, Italiano, Japonés, Chino, etc.) para que cualquier usuario pueda utilizarlo en su idioma, pero **no se asegura que la traducción automática sea 100% exacta** en términos técnicos o matices profesionales.
 
 ### 1. Generador de CV ATS en 3 Pasos Honestos
 - **Paso 1 — Análisis de Oferta**: pega texto + URL + empresa + cargo + notas. Detecta palabras clave técnicas/gestión y recomienda con justificación (**"Por qué"**) qué **Habilidades Técnicas**, **Experiencias** y **Proyectos** incluir — **todas sin marcar por defecto** para que tú decidas.
@@ -85,10 +85,12 @@ Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/Postgre
 
 | Colección / Tabla | Permisos | Contenido |
 |---|---|---|
-| `public_portfolio/main` | Lectura pública · Escritura solo Admin | Datos públicos mostrados en tu Portfolio Web |
+| `public_portfolio/main` | Lectura pública · Escritura solo Admin | Datos públicos mostrados en tu Portfolio Web (liviano, sin blobs) |
 | `public_portfolio/media` | Lectura pública · Escritura solo Admin | Foto de perfil y CV PDF descargable del Portfolio |
-| `profile/master` | Solo usuarios autorizados | Perfil maestro completo (CV ATS + Portfolio) |
-| `profile/backups` | Solo usuarios autorizados | Últimos 5 snapshots automáticos para Rollback |
+| `public_attachments/{attId}` | Lectura pública · Escritura solo Admin | Diplomas y certificados PDF/imagen externalizados por ID |
+| `profile/master` | Solo usuarios autorizados | Cabecera liviana del perfil (datos personales, diseño, stats, idiomas) |
+| `profile_sections/{sectionId}` | Solo usuarios autorizados | 5 bloques externalizados (`experiences`, `projects`, `skills`, `education`, `certifications`) |
+| `profile_backups/{backupId}` | Solo usuarios autorizados | 1 documento nuevo por cada Rollback (nunca sobrescribe; UI muestra máx. últimos 5) |
 | `applications/{appId}` | Solo usuarios autorizados | Cabecera liviana de postulaciones, folios `EMP-XX`, estado y score ATS |
 | `application_documents/{appId}` | Solo usuarios autorizados | (1:1) PDF ATS Base64, snapshot limpio, carta de presentación y mensajes |
 | `application_interviews/{appId}` | Solo usuarios autorizados | (1:1) Ficha de entrevista, investigación de empresa IA y post-entrevista |

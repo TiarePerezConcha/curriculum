@@ -1,8 +1,11 @@
-# 🗄️ Diagrama y Esquema de Base de Datos (Normalizado) — Portfolio Dinámico & Intranet CV ATS
+# 🗄️ Diagrama y Esquema de Base de Datos (Normalizado v2 — 11 Colecciones) — Portfolio Dinámico & Intranet CV ATS
 
 Este documento describe todas las colecciones/documentos normalizados en **Cloud Firestore** (arquitectura oficial en producción, costo \$0 sin pausas por inactividad) y su equivalencia en tablas relacionales **SQL / Supabase / PostgreSQL** con claves foráneas (`FOREIGN KEY ... ON DELETE CASCADE`).
 
-> **Diseño Normalizado (v2):** Las postulaciones se dividen en **4 colecciones/tablas relacionadas** por `applicationId` para evitar documentos sobrecargados o duplicación de archivos pesados (`pdfBase64`, `cvSnapshot`, notas de entrevista o apuntes de estudio) dentro de la cabecera del historial.
+> **Diseño Normalizado Completo (v2):** Ningún documento concentra listas masivas ni adjuntos binarios duplicados:
+> - El perfil maestro separa sus 5 bloques pesados en **`profile_sections/{sectionId}`** y sus archivos de diplomas/títulos en **`public_attachments/{attId}`**.
+> - Cada respaldo Rollback crea un **documento nuevo independiente** en **`profile_backups/{backupId}`** (jamás sobrescribe anteriores; la Intranet muestra máximo los últimos 5).
+> - Las postulaciones se dividen en **4 colecciones relacionadas** por `applicationId` (`applications`, `application_documents`, `application_interviews`, `application_study_notes`).
 
 ---
 
@@ -12,14 +15,17 @@ Este documento describe todas las colecciones/documentos normalizados en **Cloud
 flowchart TD
     Public["🌐 Portfolio Público (tiare/index.html)"] -->|Lectura pública| PF_Main[("public_portfolio/main")]
     Public -->|Lectura pública| PF_Media[("public_portfolio/media")]
+    Public -->|Descarga on-demand| PF_Att[("public_attachments/{attId}")]
 
     Intranet["🔐 Intranet Privada (tiare/intranet/)"] --> Auth{"Google Auth + Firestore Rules"}
     Auth -->|Email autorizado| Storage["Adaptador único: storage-service.js"]
 
     Storage --> ProfMaster[("profile/master")]
-    Storage --> ProfBackups[("profile/backups")]
+    Storage --> ProfSec[("profile_sections/{sectionId}")]
+    Storage --> ProfBackups[("profile_backups/{backupId}")]
     Storage --> PF_Main
     Storage --> PF_Media
+    Storage --> PF_Att
     Storage --> Apps[("applications/{appId}")]
     Storage --> AppDocs[("application_documents/{appId}")]
     Storage --> AppInts[("application_interviews/{appId}")]
@@ -27,6 +33,8 @@ flowchart TD
     Storage --> AuthEmails[("authorized_emails/{email}")]
     Storage --> SettingsAI[("settings/ai")]
 
+    ProfMaster -. "1:5 secciones" .-> ProfSec
+    ProfMaster -. "1:N sin sobrescribir" .-> ProfBackups
     Apps -. "1:1 (FK appId)" .-> AppDocs
     Apps -. "1:1 (FK appId)" .-> AppInts
     Apps -. "1:N (FK applicationId)" .-> AppNotes
@@ -34,31 +42,37 @@ flowchart TD
 
 ---
 
-## 2. Diagrama Entidad-Relación (Colecciones / Tablas Normalizadas)
+## 2. Diagrama Entidad-Relación (11 Colecciones / Tablas Normalizadas)
 
 ```mermaid
 erDiagram
     PROFILE_MASTER {
-        string docId PK "master"
+        string docId PK "master (Cabecera liviana)"
         json personal "fullName, shortName, brandIcon, brandSuffix, headline, email, phone, location, redes sociales, whatsapp/telegram float, extraSocials, web3formsKey, contactFormEndpoint"
         json design "accent (10 paletas + rainbow), font, radius, defaultTheme, contactStyle, density, enableMultiLang, fontSizes"
         string summaryBase
         string portfolioHeroBio
         json portfolioStats
-        json skillCategories
-        json techStackCards
-        json experiences
-        json projects
-        json education "incluye url o fileDataUrl opcional"
-        json certifications "incluye url o fileDataUrl opcional"
         json languages
+        number schemaVersion "2"
+        string updatedAt
+    }
+
+    PROFILE_SECTIONS {
+        string sectionId PK "experiences | projects | skills | education | certifications"
+        string section
+        json items "Experiencias, proyectos, educación o certificaciones (con attachmentId FK)"
+        json skillCategories "Solo en sectionId = skills"
+        json techStackCards "Solo en sectionId = skills"
         string updatedAt
     }
 
     PROFILE_BACKUPS {
-        string docId PK "backups"
-        json snapshots "Hasta 5 snapshots con id, savedAt, reason, summaryLabel, profile"
-        string updatedAt
+        string backupId PK "bk_timestamp_rand (1 doc nuevo por guardado)"
+        string savedAt "Ordenado desc; Intranet muestra máx. últimos 5"
+        string reason
+        string summaryLabel
+        json profile "Snapshot limpio sin binarios fileDataUrl"
     }
 
     PUBLIC_PORTFOLIO_MAIN {
@@ -72,8 +86,8 @@ erDiagram
         json techStackCards
         json experiences
         json projects
-        json education
-        json certifications
+        json education "Referencia attachmentId si tiene archivo"
+        json certifications "Referencia attachmentId si tiene archivo"
         json languages
         string publishedAt
     }
@@ -84,6 +98,15 @@ erDiagram
         string photoFileName
         string cvPdfDataUrl "Base64 PDF descargable"
         string cvPdfFileName
+        string updatedAt
+    }
+
+    PUBLIC_ATTACHMENTS {
+        string id PK "att_section_timestamp_rand"
+        string ownerSection "education | certifications"
+        string fileName
+        number fileSizeKb
+        string fileDataUrl "Base64 PDF o imagen del diploma/certificado"
         string updatedAt
     }
 
@@ -171,9 +194,12 @@ erDiagram
         string updatedAt
     }
 
-    PROFILE_MASTER ||--o{ PROFILE_BACKUPS : "genera snapshots rollback"
+    PROFILE_MASTER ||--|{ PROFILE_SECTIONS : "1:5 externaliza bloques grandes"
+    PROFILE_MASTER ||--o{ PROFILE_BACKUPS : "1:N crea doc nuevo sin sobrescribir"
+    PROFILE_SECTIONS }o--o{ PUBLIC_ATTACHMENTS : "referencia diplomas por attachmentId"
     PROFILE_MASTER ||--|| PUBLIC_PORTFOLIO_MAIN : "publica versión web"
     PUBLIC_PORTFOLIO_MAIN ||--|| PUBLIC_PORTFOLIO_MEDIA : "foto y CV PDF separados"
+    PUBLIC_PORTFOLIO_MAIN }o--o{ PUBLIC_ATTACHMENTS : "descarga diplomas on-demand"
     PROFILE_MASTER ||--o{ APPLICATIONS : "origina postulaciones"
     APPLICATIONS |o--o{ APPLICATIONS : "versiona CV v2, v3 (parentApplicationId)"
     APPLICATIONS ||--|| APPLICATION_DOCUMENTS : "1:1 PDF, snapshot, carta y mensajes"
@@ -183,14 +209,16 @@ erDiagram
 
 ---
 
-## 3. Reglas de Acceso (Cloud Firestore)
+## 3. Reglas de Acceso (Cloud Firestore — 11 Colecciones)
 
 | Colección / Documento | Relación | Lectura | Escritura | Descripción |
 |---|---|---|---|---|
-| `public_portfolio/main` | Independiente | Pública (`true`) | Solo Autorizados | Contenido visible del Portfolio Web |
+| `public_portfolio/main` | Web pública | Pública (`true`) | Solo Autorizados | Contenido visible del Portfolio Web (liviano, sin blobs) |
 | `public_portfolio/media` | 1:1 con `main` | Pública (`true`) | Solo Autorizados | Foto de perfil y CV PDF descargable |
-| `profile/master` | Base privada | Solo Autorizados | Solo Autorizados | Perfil maestro editable para ATS + Portfolio |
-| `profile/backups` | 1:N con `master` | Solo Autorizados | Solo Autorizados | Últimos 5 snapshots automáticos (Rollback) |
+| `public_attachments/{attId}` | 1:N (`attachmentId`) | Pública (`true`) | Solo Autorizados | Diplomas/certificados PDF o imagen descargables bajo demanda |
+| `profile/master` | Cabecera privada | Solo Autorizados | Solo Autorizados | Datos personales, resumen, stats, diseño e idiomas |
+| `profile_sections/{sectionId}` | 1:5 con `master` | Solo Autorizados | Solo Autorizados | `experiences`, `projects`, `skills`, `education`, `certifications` |
+| `profile_backups/{backupId}` | 1:N con `master` | Solo Autorizados | Solo Autorizados | Cada Rollback es un doc nuevo (sin sobrescribir; UI muestra últimos 5) |
 | `applications/{appId}` | Cabecera liviana | Solo Autorizados | Solo Autorizados | Metadatos de oferta, folios `EMP-XX`, estado, ATS e índices rápidos |
 | `application_documents/{appId}` | 1:1 (`appId`) | Solo Autorizados | Solo Autorizados | PDF Base64, snapshot limpio, carta de presentación y mensajes |
 | `application_interviews/{appId}` | 1:1 (`appId`) | Solo Autorizados | Solo Autorizados | Ficha de entrevista, investigación IA y checklist post-entrevista |
@@ -211,11 +239,36 @@ create table public_portfolio (
   updated_at timestamptz not null default now()
 );
 
-create table profile_store (
-  doc_id text primary key, -- 'master' y 'backups'
+create table public_attachments (
+  id text primary key,
+  owner_section text not null, -- 'education' | 'certifications'
+  file_name text not null,
+  file_size_kb integer default 0,
+  file_data_url text not null,
+  updated_at timestamptz not null default now()
+);
+
+create table profile_master (
+  doc_id text primary key default 'master',
   payload jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
+
+create table profile_sections (
+  section_id text primary key, -- 'experiences' | 'projects' | 'skills' | 'education' | 'certifications'
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- 1 fila nueva por cada guardado (nunca sobrescribe anteriores; consultar ORDER BY saved_at DESC LIMIT 5)
+create table profile_backups (
+  id text primary key,
+  saved_at timestamptz not null default now(),
+  reason text,
+  summary_label text,
+  profile jsonb not null default '{}'::jsonb
+);
+create index idx_profile_backups_saved_at on profile_backups(saved_at desc);
 
 -- Cabecera liviana de cada postulación (sin blobs ni duplicación)
 create table applications (
@@ -287,7 +340,6 @@ create table application_study_notes (
   saved_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-
 create index idx_study_notes_app on application_study_notes(application_id);
 
 create table authorized_emails (

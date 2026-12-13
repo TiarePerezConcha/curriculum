@@ -351,3 +351,14 @@ html.dark .ats-paper-wrapper {
     background-clip: text !important;
     color: transparent !important;
 }
+
+/* Ocultar barra superior intrusiva de Google Traductor en Intranet */
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame,
+.skiptranslate > iframe,
+#goog-gt-tt {
+    display: none !important;
+}
+body {
+    top: 0 !important;
+}

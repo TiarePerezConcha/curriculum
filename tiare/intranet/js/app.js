@@ -153,10 +153,85 @@ const state = {
 
 document.addEventListener('DOMContentLoaded', async () => {
     initTheme();
+    initIntranetGoogleTranslate();
     bindAuthUI();
     bindWorkspaceUI();
     await bootstrapAuth();
 });
+
+let intranetTranslateBound = false;
+function initIntranetGoogleTranslate() {
+    if (intranetTranslateBound) return;
+    intranetTranslateBound = true;
+
+    const headerSel = document.getElementById('intranet-lang-select');
+    const authSel = document.getElementById('intranet-lang-select-auth');
+
+    const getActiveCookieLang = () => {
+        const m = document.cookie.match(/googtrans=\/es\/([^;]+)/);
+        return m ? m[1] : 'es';
+    };
+    const current = getActiveCookieLang();
+    if (headerSel) headerSel.value = current;
+    if (authSel) authSel.value = current;
+
+    const loadScript = (cb) => {
+        if (window.google?.translate?.TranslateElement) {
+            cb();
+            return;
+        }
+        window.googleTranslateElementInit = () => {
+            try {
+                new window.google.translate.TranslateElement({
+                    pageLanguage: 'es',
+                    autoDisplay: false
+                }, 'google_translate_element');
+            } catch {}
+            setTimeout(cb, 350);
+        };
+        if (!document.getElementById('google-translate-script')) {
+            const s = document.createElement('script');
+            s.id = 'google-translate-script';
+            s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+            s.async = true;
+            document.head.appendChild(s);
+        }
+    };
+
+    const setLang = (lang) => {
+        if (headerSel) headerSel.value = lang;
+        if (authSel) authSel.value = lang;
+        const domain = window.location.hostname;
+        if (lang === 'es') {
+            document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+            if (domain && domain !== 'localhost' && domain !== '127.0.0.1') {
+                document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${domain};`;
+            }
+            window.location.reload();
+            return;
+        }
+        document.cookie = `googtrans=/es/${lang}; path=/;`;
+        if (domain && domain !== 'localhost' && domain !== '127.0.0.1') {
+            document.cookie = `googtrans=/es/${lang}; path=/; domain=.${domain};`;
+        }
+        loadScript(() => {
+            const combo = document.querySelector('.goog-te-combo');
+            if (combo) {
+                combo.value = lang;
+                combo.dispatchEvent(new Event('change'));
+            } else {
+                window.location.reload();
+            }
+        });
+    };
+
+    if (current !== 'es') {
+        loadScript(() => {});
+    }
+
+    headerSel?.addEventListener('change', (e) => setLang(e.target.value));
+    authSel?.addEventListener('change', (e) => setLang(e.target.value));
+}
 
 function initTheme() {
     const html = document.documentElement;
@@ -334,12 +409,18 @@ async function onAuthenticated(user) {
 
 async function loadAllData() {
     try {
+        if (state.user?.mode === 'firebase') {
+            const mig = await storageService.migrateLegacySchemaToNormalized().catch(() => ({ migrated: 0, details: [] }));
+            if (mig.migrated > 0) {
+                showToast(`✅ Base de Datos normalizada automáticamente (${mig.details.join(' · ')}).`, 'success');
+            }
+        }
         const [profile, aiSettings, applications, authorizedEmails, profileBackups, publicMedia] = await Promise.all([
             storageService.loadProfile(),
             storageService.loadAISettings(),
             storageService.listApplications(),
             storageService.listAuthorizedEmails(),
-            storageService.listProfileBackups().catch(() => []),
+            storageService.listProfileBackups(5).catch(() => []),
             storageService.loadPublicMedia().catch(() => ({}))
         ]);
         state.profile = profile;
@@ -864,9 +945,31 @@ function bindWorkspaceUI() {
     document.getElementById('btn-copy-linkedin-msg')?.addEventListener('click', () => copyTextareaValue('outreach-linkedin-output', 'Mensaje de LinkedIn copiado.'));
     document.getElementById('btn-copy-email-msg')?.addEventListener('click', () => copyTextareaValue('outreach-email-output', 'Correo de postulación copiado.'));
 
-    // Diagnóstico Rápido en Acceso e IA + Prompt de Error para IA Externa
+    // Diagnóstico Rápido en Acceso e IA + Prompt de Error para IA Externa + Normalizar BD
     document.getElementById('btn-run-diagnostics')?.addEventListener('click', handleRunSystemDiagnostics);
     document.getElementById('btn-copy-error-ai-prompt')?.addEventListener('click', handleCopyErrorAiPrompt);
+    document.getElementById('btn-sync-normalize-db')?.addEventListener('click', async () => {
+        if (state.user?.mode !== 'firebase') {
+            showToast('Primero conecta tu proyecto Firebase para normalizar tablas en la nube.', 'warning');
+            return;
+        }
+        const btn = document.getElementById('btn-sync-normalize-db');
+        const orig = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verificando y normalizando...'; }
+        try {
+            const res = await storageService.migrateLegacySchemaToNormalized();
+            await loadAllData();
+            if (res.migrated > 0) {
+                showToast(`✅ Tablas normalizadas en Firebase: ${res.details.join(' · ')}`, 'success');
+            } else {
+                showToast('✅ Tu Base de Datos Firebase ya está 100% normalizada en las colecciones separadas.', 'success');
+            }
+        } catch (err) {
+            showToast(`Error normalizando BD: ${err.message}`, 'error');
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+        }
+    });
 
     // Ficha de Entrevista, Datos Revelados de Empresa, Apuntes en BD, Post-Entrevista e Investigación IA
     document.getElementById('int-company-name-input')?.addEventListener('input', updateCompanyResearchBtnState);
@@ -4360,8 +4463,11 @@ service cloud.firestore {
     match /application_interviews/{appId} { allow read, write: if isAuthorizedUser(); }
     match /application_study_notes/{noteId} { allow read, write: if isAuthorizedUser(); }
     match /profile/{docId} { allow read, write: if isAuthorizedUser(); }
+    match /profile_sections/{sectionId} { allow read, write: if isAuthorizedUser(); }
+    match /profile_backups/{backupId} { allow read, write: if isAuthorizedUser(); }
     match /settings/{docId} { allow read, write: if isAuthorizedUser(); }
     match /public_portfolio/{docId} { allow read: if true; allow write: if isAuthorizedUser(); }
+    match /public_attachments/{attId} { allow read: if true; allow write: if isAuthorizedUser(); }
   }
 }`;
     try {

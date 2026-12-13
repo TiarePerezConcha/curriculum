@@ -6,7 +6,7 @@ Este módulo combina un **Portfolio Web interactivo dinámico** con una **Intran
 
 > **🔐 Aviso sobre la Intranet Privada (Primer acceso abierto → Área Restringida al publicar):** La Intranet **NO es visible para el público** ni aparece en enlaces del Portfolio ni en buscadores (`noindex`). Para entrar y configurar tu sitio, abre directamente `/intranet/` (o `/tiare/intranet/`) en tu navegador — por ejemplo `https://TU-USUARIO.github.io/TU-REPO/intranet/` o `http://localhost:8088/tiare/intranet/`. En una copia nueva sin Firebase propio podrás entrar en **Modo Configuración Inicial** para completar los **Primeros Pasos (1–5)**; apenas conectes tu propio Firebase (`firebase-config.js` + `firestore.rules`) y publiques, se bloqueará automáticamente en **Área Restringida** (solo tu cuenta Google autorizada). Incluye **Oferta de Ejemplo local eliminable**, **Respaldo Completo `.json`**, **Diagnóstico Rápido** y la pestaña **Diseño (10 paletas + Arcoíris + Tamaños de Texto)**.
 >
-> **⚠️ Aviso sobre Multi-idioma (Google Traductor):** El contenido original está en **Español**. El traductor multi-idioma opcional usa **Google Traductor**, por lo que no se garantiza que la traducción a otros idiomas sea 100% precisa.
+> **⚠️ Aviso sobre Multi-idioma (Google Traductor en Portfolio e Intranet):** El contenido original está en **Español**. Tanto el Portfolio como la Intranet (incluida la pantalla de acceso inicial) incorporan un selector enlazado con **Google Traductor**, por lo que no se garantiza que la traducción a otros idiomas sea 100% precisa.
 
 ---
 
