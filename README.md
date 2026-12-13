@@ -54,14 +54,17 @@ Toda la persistencia vive encapsulada en un único adaptador: [`tiare/intranet/j
 ```
 
 ### Esquema de Colecciones / Tablas
+Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/PostgreSQL** en [`docs/DIAGRAMA_BD.md`](docs/DIAGRAMA_BD.md).
+
 | Colección / Tabla | Permisos | Contenido |
 |---|---|---|
 | `public_portfolio/main` | Lectura pública · Escritura solo Admin | Datos públicos mostrados en tu Portfolio Web |
+| `public_portfolio/media` | Lectura pública · Escritura solo Admin | Foto de perfil y CV PDF descargable del Portfolio |
 | `profile/master` | Solo usuarios autorizados | Perfil maestro completo (CV ATS + Portfolio) |
 | `profile/backups` | Solo usuarios autorizados | Últimos 5 snapshots automáticos para Rollback |
-| `applications/{id}` | Solo usuarios autorizados | Historial de postulaciones + PDF ATS Base64 |
+| `applications/{id}` | Solo usuarios autorizados | Historial de postulaciones, folios `EMP-XX` + PDF ATS Base64 |
 | `authorized_emails/{email}` | Lectura propia/Admin · Escritura Admin | Correos Google adicionales autorizados |
-| `settings/ai` | Solo usuarios autorizados | Proveedor IA, modelo y API Key privada |
+| `settings/ai` | Solo usuarios autorizados | Proveedor IA, modelo, endpoint personalizado y API Key privada |
 
 ---
 

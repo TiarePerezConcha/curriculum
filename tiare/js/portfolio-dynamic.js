@@ -69,6 +69,22 @@ async function fetchPublicPortfolioData() {
         return null;
     }
 
+    // Modo Previsualización desde la Intranet (lee borrador temporal sin tocar Firestore ni crear rollback)
+    if (params.get('preview') === '1') {
+        const draftRaw = localStorage.getItem('tiare_intranet_draft_preview_v1');
+        if (draftRaw) {
+            try {
+                const draft = JSON.parse(draftRaw);
+                const mediaRaw = localStorage.getItem('tiare_intranet_draft_preview_media_v1');
+                if (mediaRaw) {
+                    try { draft._media = JSON.parse(mediaRaw); } catch {}
+                }
+                draft._isDraftPreview = true;
+                return draft;
+            } catch {}
+        }
+    }
+
     const host = (window.location.hostname || '').toLowerCase();
     const isLocalHost = host === 'localhost' || host === '127.0.0.1';
 
@@ -158,21 +174,89 @@ function deriveTechCardsFromSkills(data) {
     return cards;
 }
 
+function detectSocialBrand(label = '', url = '') {
+    const hay = `${label} ${url}`.toLowerCase();
+    if (/linkedin/.test(hay)) return { icon: 'fa-brands fa-linkedin', defaultLabel: 'LinkedIn' };
+    if (/github/.test(hay)) return { icon: 'fa-brands fa-github', defaultLabel: 'GitHub' };
+    if (/instagram|instagr\.am/.test(hay)) return { icon: 'fa-brands fa-instagram', defaultLabel: 'Instagram' };
+    if (/pinterest|pin\.it/.test(hay)) return { icon: 'fa-brands fa-pinterest', defaultLabel: 'Pinterest' };
+    if (/facebook|fb\.com/.test(hay)) return { icon: 'fa-brands fa-facebook', defaultLabel: 'Facebook' };
+    if (/tiktok/.test(hay)) return { icon: 'fa-brands fa-tiktok', defaultLabel: 'TikTok' };
+    if (/twitter|x\.com/.test(hay)) return { icon: 'fa-brands fa-x-twitter', defaultLabel: 'X' };
+    if (/youtube|youtu\.be/.test(hay)) return { icon: 'fa-brands fa-youtube', defaultLabel: 'YouTube' };
+    if (/behance/.test(hay)) return { icon: 'fa-brands fa-behance', defaultLabel: 'Behance' };
+    if (/dribbble/.test(hay)) return { icon: 'fa-brands fa-dribbble', defaultLabel: 'Dribbble' };
+    if (/whatsapp|wa\.me/.test(hay)) return { icon: 'fa-brands fa-whatsapp', defaultLabel: 'WhatsApp' };
+    if (/telegram|t\.me/.test(hay)) return { icon: 'fa-brands fa-telegram', defaultLabel: 'Telegram' };
+    if (/twitch/.test(hay)) return { icon: 'fa-brands fa-twitch', defaultLabel: 'Twitch' };
+    if (/medium/.test(hay)) return { icon: 'fa-brands fa-medium', defaultLabel: 'Medium' };
+    if (/gitlab/.test(hay)) return { icon: 'fa-brands fa-gitlab', defaultLabel: 'GitLab' };
+    return { icon: 'fa-solid fa-globe', defaultLabel: label || 'Web' };
+}
+
+function collectSocialLinks(p = {}) {
+    const list = [];
+    if (p.linkedin && p.linkedin.trim()) {
+        list.push({ label: 'LinkedIn', url: p.linkedin.trim(), icon: 'fa-brands fa-linkedin' });
+    }
+    if (p.github && p.github.trim()) {
+        list.push({ label: 'GitHub', url: p.github.trim(), icon: 'fa-brands fa-github' });
+    }
+    if (p.otherSocialUrl && p.otherSocialUrl.trim()) {
+        const detected = detectSocialBrand(p.otherSocialLabel, p.otherSocialUrl);
+        list.push({
+            label: (p.otherSocialLabel || '').trim() || detected.defaultLabel,
+            url: p.otherSocialUrl.trim(),
+            icon: detected.icon
+        });
+    }
+    if (Array.isArray(p.extraSocials)) {
+        p.extraSocials.forEach(item => {
+            const url = (item?.url || '').trim();
+            if (!url) return;
+            const detected = detectSocialBrand(item?.label, url);
+            list.push({
+                label: (item?.label || '').trim() || detected.defaultLabel,
+                url,
+                icon: detected.icon
+            });
+        });
+    }
+    return list;
+}
+
 function renderPortfolio(data) {
     const p = data.personal || {};
     const fullName = (p.fullName || '').trim();
-    const shortName = (p.shortName || fullName || 'Tu Nombre').trim();
-    const initials = (p.initials || shortName.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'CV');
+    const shortName = (p.shortName || fullName.split(/\s+/).slice(0, 2).join(' ') || fullName || 'Tu Nombre').trim();
+    const autoInitials = shortName.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'CV';
+    const customBrandIcon = (p.brandIcon || p.initials || '').trim();
+
+    // Banner flotante si está en modo Previsualización de borrador
+    if (data._isDraftPreview && !document.getElementById('draft-preview-pill')) {
+        const pill = document.createElement('div');
+        pill.id = 'draft-preview-pill';
+        pill.className = 'fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow-2xl border-2 border-amber-300 flex items-center gap-2';
+        pill.innerHTML = '<i class="fa-solid fa-eye"></i> Vista previa de borrador (aún no publicado en BD)';
+        document.body.appendChild(pill);
+    }
 
     // Ocultar pantalla de plantilla vacía y mostrar portfolio
     document.getElementById('template-onboarding-banner')?.classList.add('hidden');
     document.getElementById('portfolio-main-content')?.classList.remove('hidden');
 
-    // Título SEO & Marca
+    // Título SEO & Marca (ícono automático con iniciales o ícono FontAwesome/texto personalizado)
     document.title = p.roleSubtitle ? `${shortName} | ${p.roleSubtitle}` : `${shortName} | Portfolio & CV`;
-    document.querySelectorAll('[data-bind="initials"]').forEach(el => (el.textContent = initials));
+    document.querySelectorAll('[data-bind="initials"]').forEach(el => {
+        if (/^fa-(solid|regular|brands)\s+fa-/.test(customBrandIcon)) {
+            el.innerHTML = `<i class="${escapeHtml(customBrandIcon)}"></i>`;
+        } else {
+            el.textContent = customBrandIcon || autoInitials;
+        }
+    });
     document.querySelectorAll('[data-bind="brand-name"]').forEach(el => {
-        el.innerHTML = `${escapeHtml(shortName)}<span class="text-blue-600 dark:text-blue-400">${escapeHtml(p.brandSuffix || '.dev')}</span>`;
+        const suffix = p.brandSuffix !== undefined ? p.brandSuffix : '.dev';
+        el.innerHTML = `${escapeHtml(shortName)}${suffix ? `<span class="text-blue-600 dark:text-blue-400">${escapeHtml(suffix)}</span>` : ''}`;
     });
 
     // Botones Descargar CV (soporta PDF guardado en Firestore public_portfolio/media O URL externa; se omite si está vacío)
@@ -409,69 +493,85 @@ function renderPortfolio(data) {
 
         if (education.length > 0) {
             const dotColors = ['bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-teal-600'];
-            document.getElementById('education-timeline').innerHTML = education.map((ed, idx) => `
+            document.getElementById('education-timeline').innerHTML = education.map((ed, idx) => {
+                const badgeText = ed.institution && ed.period
+                    ? `${ed.institution} · ${ed.period}`
+                    : (ed.period || ed.institution || '');
+                return `
                 <div class="relative pl-6 border-l-2 border-blue-500/40 dark:border-blue-500/30 space-y-1.5">
                     <span class="absolute -left-[9px] top-1 w-4 h-4 rounded-full ${dotColors[idx % dotColors.length]} border-2 border-white dark:border-[#0F172A]"></span>
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <h5 class="text-base font-bold text-slate-900 dark:text-white font-heading">${escapeHtml(ed.degree)}</h5>
-                        ${ed.period ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">${escapeHtml(ed.institution ? `${ed.institution} (${ed.period})` : ed.period)}</span>` : ''}
+                        ${badgeText ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">${escapeHtml(badgeText)}</span>` : ''}
                     </div>
                     ${ed.details ? `<p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">${escapeHtml(ed.details)}</p>` : ''}
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         if (certifications.length > 0) {
             const palette = ['blue', 'emerald', 'purple', 'rose', 'amber', 'cyan'];
             document.getElementById('certifications-list').innerHTML = certifications.map((c, idx) => {
                 const col = getColor(c.color || palette[idx % palette.length]);
-                const hasAttachment = Boolean(c.fileDataUrl || c.url);
-                const viewHref = c.fileDataUrl || c.url || '';
+                const hasFile = Boolean(c.fileDataUrl);
+                const hasUrl = Boolean(!hasFile && c.url && c.url.trim());
+                const clickableAttrs = hasFile
+                    ? `data-cert-download="${idx}" role="button" tabindex="0" title="Descargar certificado"`
+                    : (hasUrl ? `data-cert-url="${escapeHtml(c.url.trim())}" role="button" tabindex="0" title="Abrir credencial"` : '');
+                const hoverClass = (hasFile || hasUrl)
+                    ? 'cursor-pointer hover:shadow-md hover:-translate-y-0.5'
+                    : '';
                 return `
-                    <div class="p-4 rounded-2xl ${col.cardBg} border flex items-start justify-between gap-3 transition-all">
-                        <div class="flex items-start gap-3.5 min-w-0">
-                            <div class="w-10 h-10 rounded-xl ${col.box} flex items-center justify-center text-base flex-shrink-0 mt-0.5 shadow-sm">
-                                <i class="${escapeHtml(c.icon || 'fa-solid fa-certificate')}"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <h5 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(c.name)}</h5>
-                                <p class="text-xs ${col.accent} font-medium">${escapeHtml(c.issuer || '')}</p>
-                            </div>
+                    <div ${clickableAttrs} class="p-4 rounded-2xl ${col.cardBg} border flex items-start gap-3.5 transition-all ${hoverClass}">
+                        <div class="w-10 h-10 rounded-xl ${col.box} flex items-center justify-center text-base flex-shrink-0 mt-0.5 shadow-sm">
+                            <i class="${escapeHtml(c.icon || 'fa-solid fa-certificate')}"></i>
                         </div>
-                        ${hasAttachment ? (
-                            c.fileDataUrl
-                                ? `<button type="button" data-cert-open="${idx}" class="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap flex items-center gap-1 flex-shrink-0">
-                                        <i class="fa-solid fa-file-arrow-up text-[10px]"></i> Ver archivo
-                                   </button>`
-                                : `<a href="${escapeHtml(viewHref)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap flex items-center gap-1 flex-shrink-0">
-                                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Ver
-                                   </a>`
-                        ) : ''}
+                        <div class="min-w-0">
+                            <h5 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(c.name)}</h5>
+                            <p class="text-xs ${col.accent} font-medium">${escapeHtml(c.issuer || '')}</p>
+                        </div>
                     </div>
                 `;
             }).join('');
 
-            document.querySelectorAll('[data-cert-open]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const cert = certifications[Number(btn.getAttribute('data-cert-open'))];
+            // Solo si subió archivo: al pinchar la tarjeta descarga el certificado directamente (si no subió nada, no hace nada)
+            document.querySelectorAll('[data-cert-download]').forEach(card => {
+                const triggerDownload = () => {
+                    const cert = certifications[Number(card.getAttribute('data-cert-download'))];
                     if (!cert?.fileDataUrl) return;
                     try {
                         const [meta, b64] = cert.fileDataUrl.split(',');
                         const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
                         const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
                         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-                        window.open(url, '_blank', 'noopener');
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = cert.fileName || `${(cert.name || 'certificado').replace(/\s+/g, '_')}.pdf`;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
                         setTimeout(() => URL.revokeObjectURL(url), 60000);
                     } catch {
                         window.open(cert.fileDataUrl, '_blank', 'noopener');
                     }
+                };
+                card.addEventListener('click', triggerDownload);
+                card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerDownload(); } });
+            });
+
+            document.querySelectorAll('[data-cert-url]').forEach(card => {
+                card.addEventListener('click', () => {
+                    const url = card.getAttribute('data-cert-url');
+                    if (url) window.open(url, '_blank', 'noopener,noreferrer');
                 });
             });
         }
     }
 
-    // SECCIÓN CONTACTO (omite campos vacíos y el formulario si no hay Web3Forms key)
-    const hasContactInfo = Boolean(p.email || p.phone || p.location || p.linkedin || p.web3formsKey);
+    // SECCIÓN CONTACTO (omite campos vacíos, redes sociales opcionales con logo automático, y flecha original)
+    const socialLinks = collectSocialLinks(p);
+    const hasContactInfo = Boolean(p.email || p.phone || p.location || socialLinks.length || p.web3formsKey || hasCvPdf);
     setSectionVisibility('contacto', '#contacto', hasContactInfo);
     if (hasContactInfo) {
         const badges = [];
@@ -480,42 +580,32 @@ function renderPortfolio(data) {
         if (p.location) badges.push(`<div class="flex items-center gap-3"><i class="fa-solid fa-location-dot text-blue-200"></i><span>${escapeHtml(p.location)}</span></div>`);
         document.getElementById('contact-direct-badges').innerHTML = badges.join('');
 
-        const contactLinkedIn = document.getElementById('contact-linkedin-btn');
-        if (p.linkedin) {
-            contactLinkedIn.href = p.linkedin;
-            contactLinkedIn.classList.remove('hidden');
-        } else {
-            contactLinkedIn.classList.add('hidden');
+        // Redes sociales dinámicas (LinkedIn, GitHub, Instagram, Pinterest, Facebook, TikTok, etc. solo si fueron llenadas)
+        const socialWrap = document.getElementById('contact-social-links');
+        if (socialWrap) {
+            socialWrap.innerHTML = socialLinks.map(s => `
+                <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-md border border-white/20 transition-all flex items-center gap-2">
+                    <i class="${escapeHtml(s.icon)} text-sm"></i> ${escapeHtml(s.label)} ↗
+                </a>
+            `).join('');
         }
 
-        const contactGithub = document.getElementById('contact-github-btn');
-        if (contactGithub) {
-            if (p.github) {
-                contactGithub.href = p.github;
-                contactGithub.classList.remove('hidden');
+        // Nota manuscrita original + flecha curva hacia Descargar CV
+        const contactHwWrap = document.getElementById('contact-handwriting-wrap');
+        const contactHwNote = document.getElementById('contact-handwriting-note');
+        if (contactHwWrap && contactHwNote) {
+            if (p.contactHandwriting && p.contactHandwriting.trim()) {
+                const rawNote = p.contactHandwriting.trim();
+                // Mantener quiebres elegantes en 2-3 líneas como el diseño original si el texto es corto
+                const formatted = rawNote.includes('\n')
+                    ? escapeHtml(rawNote).replace(/\n/g, '<br>')
+                    : escapeHtml(rawNote)
+                        .replace(/^(¡?Gracias)\s+(por\s+visitar)\s+(.+)$/i, '$1<br>$2<br>$3')
+                        .replace(/♡/g, '<span class="contact-handwriting-heart">♡</span>');
+                contactHwNote.innerHTML = formatted;
+                contactHwWrap.classList.remove('hidden');
             } else {
-                contactGithub.classList.add('hidden');
-            }
-        }
-
-        const contactOther = document.getElementById('contact-other-social-btn');
-        if (contactOther) {
-            if (p.otherSocialUrl) {
-                contactOther.href = p.otherSocialUrl;
-                contactOther.innerHTML = `<i class="fa-solid fa-globe text-sm"></i> ${escapeHtml(p.otherSocialLabel || 'Red Social')} ↗`;
-                contactOther.classList.remove('hidden');
-            } else {
-                contactOther.classList.add('hidden');
-            }
-        }
-
-        const contactHw = document.getElementById('contact-handwriting-note');
-        if (contactHw) {
-            if (p.contactHandwriting) {
-                contactHw.textContent = p.contactHandwriting;
-                contactHw.classList.remove('hidden');
-            } else {
-                contactHw.classList.add('hidden');
+                contactHwWrap.classList.add('hidden');
             }
         }
 
@@ -532,16 +622,26 @@ function renderPortfolio(data) {
         }
     }
 
-    // FOOTER
-    document.getElementById('footer-brand-name').textContent = `${shortName}${p.brandSuffix || '.dev'}`;
+    // FOOTER (marca automática + redes opcionales + crédito de autoría solo para otros/clones, no en la copia de Tiare)
+    const footerSuffix = p.brandSuffix !== undefined ? p.brandSuffix : '.dev';
+    document.getElementById('footer-brand-name').textContent = `${shortName}${footerSuffix}`;
     document.getElementById('footer-tagline').textContent = p.footerTagline ? `| ${p.footerTagline}` : '';
     document.getElementById('footer-copyright').textContent = `© ${new Date().getFullYear()} ${fullName || shortName}. Todos los derechos reservados.`;
-    const footerLn = document.getElementById('footer-linkedin');
-    if (p.linkedin) {
-        footerLn.href = p.linkedin;
-        footerLn.classList.remove('hidden');
-    } else {
-        footerLn.classList.add('hidden');
+
+    const footerSocials = document.getElementById('footer-social-links');
+    if (footerSocials) {
+        footerSocials.innerHTML = socialLinks.map(s => `
+            <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                <i class="${escapeHtml(s.icon)} text-sm"></i> ${escapeHtml(s.label)}
+            </a>
+        `).join('');
+    }
+
+    const hostNow = (window.location.hostname || '').toLowerCase();
+    const isTiareOwnSite = hostNow === OWNER_PROD_HOST || /tiare\s+p[eé]rez/i.test(fullName);
+    const creditEl = document.getElementById('footer-template-credit');
+    if (creditEl) {
+        creditEl.classList.toggle('hidden', isTiareOwnSite);
     }
 }
 

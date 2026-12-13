@@ -596,10 +596,21 @@ function bindWorkspaceUI() {
     document.getElementById('btn-save-profile')?.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        handleSaveProfile();
+        handleSaveProfile(true);
     });
-    document.getElementById('btn-save-profile-sidebar')?.addEventListener('click', handleSaveProfile);
-    document.getElementById('btn-save-profile-bottom')?.addEventListener('click', handleSaveProfile);
+    document.getElementById('btn-save-profile-sidebar')?.addEventListener('click', () => handleSaveProfile(true));
+    document.getElementById('btn-save-profile-bottom')?.addEventListener('click', () => handleSaveProfile(true));
+    document.getElementById('btn-publish-no-backup-sidebar')?.addEventListener('click', () => handleSaveProfile(false));
+    document.getElementById('btn-publish-no-backup-bottom')?.addEventListener('click', () => handleSaveProfile(false));
+    document.getElementById('btn-preview-portfolio-sidebar')?.addEventListener('click', handlePreviewPortfolioDraft);
+    document.getElementById('btn-preview-portfolio-bottom')?.addEventListener('click', handlePreviewPortfolioDraft);
+    document.getElementById('btn-add-extra-social')?.addEventListener('click', () => {
+        state.profile.personal = state.profile.personal || {};
+        state.profile.personal.extraSocials = state.profile.personal.extraSocials || [];
+        state.profile.personal.extraSocials.push({ label: '', url: '' });
+        renderExtraSocialsEditor();
+        setProfileUnsavedDraft(true);
+    });
     document.getElementById('btn-ai-fill-profile')?.addEventListener('click', handleAIFillProfile);
     document.getElementById('input-upload-cv-file')?.addEventListener('change', handleUploadCVFile);
     document.getElementById('btn-run-personality-test')?.addEventListener('click', handleRunPersonalityTest);
@@ -2580,12 +2591,15 @@ function hydrateProfileForm() {
     setVal('prof-availability-badge', p.availabilityBadge);
     setVal('prof-hero-handwriting', p.heroHandwriting);
     setVal('prof-contact-handwriting', p.contactHandwriting);
+    setVal('prof-short-name', p.shortName);
+    setVal('prof-brand-icon', p.brandIcon || p.initials);
     setVal('prof-brand-suffix', p.brandSuffix);
     setVal('prof-footer-tagline', p.footerTagline);
     setVal('prof-web3forms-key', p.web3formsKey);
     setVal('prof-summary', state.profile.summaryBase);
     setVal('prof-hero-bio', state.profile.portfolioHeroBio);
 
+    renderExtraSocialsEditor();
     renderPublicMediaStatus();
 
     jsonManuallyEdited = false;
@@ -2610,6 +2624,40 @@ function setProfileUnsavedDraft(isDirty, customMessage = '') {
     }
 }
 
+function renderExtraSocialsEditor() {
+    const container = document.getElementById('prof-extra-socials-list');
+    if (!container) return;
+    const list = state.profile.personal?.extraSocials || [];
+    if (!list.length) {
+        container.innerHTML = '<p class="text-[11px] text-slate-400 italic">Sin redes sociales extra. Usa "+ Agregar Red Social" para añadir Instagram, Pinterest, Facebook, TikTok, X, YouTube, etc. con logo automático.</p>';
+        return;
+    }
+    container.innerHTML = list.map((item, idx) => `
+        <div class="grid sm:grid-cols-12 gap-2 items-center">
+            <input data-extrasocial-idx="${idx}" data-field="label" value="${escapeHtml(item.label || '')}" placeholder="Ej: Instagram, TikTok, Pinterest..." class="sm:col-span-4 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+            <input data-extrasocial-idx="${idx}" data-field="url" value="${escapeHtml(item.url || '')}" placeholder="https://instagram.com/tu_usuario" class="sm:col-span-7 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+            <button type="button" data-del-extrasocial="${idx}" class="sm:col-span-1 px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-xs font-bold">✕</button>
+        </div>
+    `).join('');
+
+    container.querySelectorAll('[data-extrasocial-idx]').forEach(el => {
+        el.addEventListener('input', () => {
+            const i = Number(el.dataset.extrasocialIdx);
+            state.profile.personal.extraSocials[i][el.dataset.field] = el.value;
+            setProfileUnsavedDraft(true);
+            syncJsonEditorFromState();
+        });
+    });
+    container.querySelectorAll('[data-del-extrasocial]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.profile.personal.extraSocials.splice(Number(btn.dataset.delExtrasocial), 1);
+            renderExtraSocialsEditor();
+            setProfileUnsavedDraft(true);
+            syncJsonEditorFromState();
+        });
+    });
+}
+
 function renderProfileBackups() {
     const listEl = document.getElementById('profile-backups-list');
     const countEl = document.getElementById('nav-count-backups');
@@ -2618,7 +2666,7 @@ function renderProfileBackups() {
     if (!listEl) return;
 
     if (!backups.length) {
-        listEl.innerHTML = '<p class="text-[10px] text-slate-500 italic">Aún no hay respaldos previos. Se creará uno automáticamente al publicar.</p>';
+        listEl.innerHTML = '<p class="text-[10px] text-slate-500 italic">Aún no hay respaldos previos. Se creará uno cada vez que presiones "Guardar y Publicar".</p>';
         return;
     }
 
@@ -2627,11 +2675,11 @@ function renderProfileBackups() {
             ? new Date(bk.savedAt).toLocaleString('es-CL', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
             : '';
         return `
-            <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-400/30 space-y-1">
+            <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-400/30 hover:border-amber-500 transition-colors space-y-1">
                 <div class="flex items-center justify-between gap-1">
                     <span class="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">#${idx + 1} · ${escapeHtml(dt)}</span>
-                    <button type="button" data-restore-backup="${escapeHtml(bk.id)}" class="px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold">
-                        Restaurar
+                    <button type="button" data-load-backup="${escapeHtml(bk.id)}" class="px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold" title="Carga este respaldo en el editor para revisarlo o publicarlo sin crear otro respaldo">
+                        Cargar en editor
                     </button>
                 </div>
                 <p class="text-[10px] text-slate-600 dark:text-slate-400 truncate" title="${escapeHtml(bk.summaryLabel || '')}">${escapeHtml(bk.summaryLabel || bk.reason || 'Versión guardada')}</p>
@@ -2639,21 +2687,22 @@ function renderProfileBackups() {
         `;
     }).join('');
 
-    listEl.querySelectorAll('[data-restore-backup]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const id = btn.getAttribute('data-restore-backup');
-            if (!confirm('¿Restaurar esta versión anterior en tu Perfil Maestro y Portfolio Público?\n(Tu versión actual también quedará respaldada antes de restaurar).')) return;
-            try {
-                state.profile = await storageService.restoreProfileBackup(id);
-                state.profileBackups = await storageService.listProfileBackups();
-                setProfileUnsavedDraft(false);
-                hydrateProfileForm();
-                renderProfileBackups();
-                updateProfileDbStatus();
-                showToast('¡Versión anterior restaurada en Firestore y publicada en tu Portfolio!', 'success');
-            } catch (err) {
-                showToast(`Error al restaurar: ${err.message}`, 'error');
-            }
+    // Al hacer clic en un respaldo, carga esos datos en "Mis Datos y Portfolio" como borrador
+    // sin sobrescribir la BD todavía ni crear un rollback innecesario.
+    listEl.querySelectorAll('[data-load-backup]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-load-backup');
+            const idx = backups.findIndex(b => b.id === id);
+            const target = backups[idx];
+            if (!target?.profile) return;
+            state.profile = structuredClone(target.profile);
+            hydrateProfileForm();
+            setProfileUnsavedDraft(
+                true,
+                `📂 Respaldo #${idx + 1} cargado en pantalla (sin modificar BD todavía). Puedes usar "Previsualizar Portfolio" o presionar "Publicar sin nuevo respaldo".`
+            );
+            showToast(`Respaldo #${idx + 1} cargado en el editor. Presiona "Previsualizar Portfolio" o "Publicar sin nuevo respaldo".`, 'info');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     });
 }
@@ -2707,48 +2756,73 @@ async function handleAIFillProfile() {
     }
 }
 
-async function handleSaveProfile() {
+function collectProfileFromForm() {
+    let structuredOverride = {};
+    if (jsonManuallyEdited) {
+        const jsonRaw = document.getElementById('prof-json-editor').value;
+        structuredOverride = JSON.parse(jsonRaw);
+    }
+    const val = (id) => document.getElementById(id)?.value.trim() || '';
+    const fullName = val('prof-name');
+    const shortName = val('prof-short-name') || fullName.split(/\s+/).slice(0, 2).join(' ');
+    const brandIcon = val('prof-brand-icon');
+    const headline = val('prof-headline');
+    const heroBioVal = document.getElementById('prof-hero-bio')?.value.trim() ?? (state.profile.portfolioHeroBio || '');
+    const autoInitials = shortName.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'CV';
+
+    return {
+        ...state.profile,
+        personal: {
+            ...(state.profile.personal || {}),
+            fullName,
+            shortName,
+            initials: brandIcon || autoInitials,
+            brandIcon,
+            headline,
+            roleSubtitle: headline || state.profile.personal?.roleSubtitle || '',
+            email: val('prof-email'),
+            phone: val('prof-phone'),
+            location: val('prof-location'),
+            linkedin: val('prof-linkedin'),
+            github: val('prof-github'),
+            otherSocialLabel: val('prof-other-social-label'),
+            otherSocialUrl: val('prof-other-social-url'),
+            extraSocials: (state.profile.personal?.extraSocials || []).filter(s => (s.url || '').trim()),
+            photoUrl: val('prof-photo'),
+            cvPdfUrl: val('prof-cv-pdf'),
+            availabilityBadge: val('prof-availability-badge'),
+            heroHandwriting: val('prof-hero-handwriting'),
+            contactHandwriting: val('prof-contact-handwriting'),
+            brandSuffix: val('prof-brand-suffix'),
+            footerTagline: val('prof-footer-tagline'),
+            web3formsKey: val('prof-web3forms-key')
+        },
+        summaryBase: val('prof-summary'),
+        portfolioHeroBio: heroBioVal,
+        ...structuredOverride
+    };
+}
+
+function handlePreviewPortfolioDraft() {
     try {
-        let structuredOverride = {};
-        if (jsonManuallyEdited) {
-            const jsonRaw = document.getElementById('prof-json-editor').value;
-            structuredOverride = JSON.parse(jsonRaw);
-        }
-        const val = (id) => document.getElementById(id)?.value.trim() || '';
-        const fullName = val('prof-name');
-        const headline = val('prof-headline');
-        const heroBioVal = document.getElementById('prof-hero-bio')?.value.trim() ?? (state.profile.portfolioHeroBio || '');
+        const draftProfile = collectProfileFromForm();
+        localStorage.setItem('tiare_intranet_draft_preview_v1', JSON.stringify(draftProfile));
+        localStorage.setItem('tiare_intranet_draft_preview_media_v1', JSON.stringify(state.publicMedia || {}));
+        window.open('../index.html?preview=1', '_blank', 'noopener');
+        showToast('👁️ Abriendo vista previa de tu borrador (no se modificó la BD ni se creó respaldo).', 'info');
+    } catch (err) {
+        showToast(`Error generando vista previa: ${err.message}`, 'error');
+    }
+}
 
-        state.profile = {
-            ...state.profile,
-            personal: {
-                ...(state.profile.personal || {}),
-                fullName,
-                shortName: state.profile.personal?.shortName || fullName.split(/\s+/).slice(0, 2).join(' '),
-                headline,
-                roleSubtitle: state.profile.personal?.roleSubtitle || headline,
-                email: val('prof-email'),
-                phone: val('prof-phone'),
-                location: val('prof-location'),
-                linkedin: val('prof-linkedin'),
-                github: val('prof-github'),
-                otherSocialLabel: val('prof-other-social-label'),
-                otherSocialUrl: val('prof-other-social-url'),
-                photoUrl: val('prof-photo'),
-                cvPdfUrl: val('prof-cv-pdf'),
-                availabilityBadge: val('prof-availability-badge'),
-                heroHandwriting: val('prof-hero-handwriting'),
-                contactHandwriting: val('prof-contact-handwriting'),
-                brandSuffix: val('prof-brand-suffix'),
-                footerTagline: val('prof-footer-tagline'),
-                web3formsKey: val('prof-web3forms-key')
-            },
-            summaryBase: val('prof-summary'),
-            portfolioHeroBio: heroBioVal,
-            ...structuredOverride
-        };
+async function handleSaveProfile(createBackup = true) {
+    try {
+        state.profile = collectProfileFromForm();
 
-        state.profile = await storageService.saveProfile(state.profile, { backupReason: 'Antes de publicar cambios' });
+        state.profile = await storageService.saveProfile(state.profile, {
+            createBackup: Boolean(createBackup),
+            backupReason: createBackup ? 'Respaldo automático antes de publicar' : ''
+        });
         await storageService.publishPublicPortfolio(state.profile);
         await storageService.savePublicMedia(state.publicMedia);
         state.profileBackups = await storageService.listProfileBackups().catch(() => state.profileBackups);
@@ -2758,9 +2832,11 @@ async function handleSaveProfile() {
         updateProfileDbStatus();
         if (state.currentAnalysis) handleAnalyzeOffer();
         if (state.user?.mode !== 'firebase') {
-            showToast('Guardado SOLO en este navegador (sin Base de Datos conectada). Conecta tu propia BD en "Acceso e IA" para guardarlo en la nube.', 'warning');
+            showToast('⚠️ Guardado SOLO en este navegador (sin BD conectada). Conecta tu propia BD en "Acceso e IA" para guardarlo en la nube.', 'warning');
+        } else if (createBackup) {
+            showToast('✅ Datos guardados en Firestore, publicados en tu Portfolio y nuevo respaldo (Rollback) creado.', 'success');
         } else {
-            showToast('¡Datos, etiquetas y archivos publicados en Cloud Firestore! (Respaldo anterior guardado).', 'success');
+            showToast('✅ Datos publicados en Firestore y en tu Portfolio (sin generar un nuevo respaldo).', 'success');
         }
     } catch (err) {
         showToast(`Error guardando perfil (revisa el JSON si editaste Modo Avanzado): ${err.message}`, 'error');
