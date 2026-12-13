@@ -1077,13 +1077,13 @@ html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"
 }
 
 body[data-accent="rainbow"] {
-    --rb-c1: hsl(var(--rb-hue), 82%, 48%);
-    --rb-c2: hsl(calc(var(--rb-hue) + 28), 84%, 44%);
-    --rb-light: hsl(var(--rb-hue), 88%, 64%);
-    --rb-soft: hsla(var(--rb-hue), 85%, 52%, 0.14);
-    --rb-border-light: hsla(var(--rb-hue), 78%, 55%, 0.55);
-    --rb-border-dark: hsla(var(--rb-hue), 85%, 62%, 0.48);
-    --rb-glow: hsla(var(--rb-hue), 85%, 54%, 0.34);
+    --rb-c1: hsl(var(--rb-hue), 48%, 46%);
+    --rb-c2: hsl(calc(var(--rb-hue) + 22), 46%, 40%);
+    --rb-light: hsl(var(--rb-hue), 48%, 62%);
+    --rb-soft: hsla(var(--rb-hue), 45%, 48%, 0.11);
+    --rb-border-light: hsla(var(--rb-hue), 44%, 52%, 0.42);
+    --rb-border-dark: hsla(var(--rb-hue), 45%, 58%, 0.36);
+    --rb-glow: hsla(var(--rb-hue), 46%, 48%, 0.20);
 }
 
 /* Fondos con degradado barrido sincronizado */
@@ -1104,12 +1104,12 @@ body[data-accent="rainbow"] .hero-shape-blue,
 html:not(.dark) body[data-accent="rainbow"] .hero-shape-purple,
 html:not(.dark) body[data-accent="rainbow"] .hero-shape-blue {
     background: linear-gradient(135deg, var(--rb-c1), var(--rb-light)) !important;
-    opacity: 0.42 !important;
+    opacity: 0.26 !important;
 }
 html.dark body[data-accent="rainbow"] .hero-shape-purple,
 html.dark body[data-accent="rainbow"] .hero-shape-blue {
     background: radial-gradient(circle, var(--rb-light), transparent 72%) !important;
-    opacity: 0.48 !important;
+    opacity: 0.30 !important;
 }
 
 /* Textos destacados, nombre Hero, números de estadísticas y títulos */

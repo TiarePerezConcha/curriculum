@@ -30,8 +30,23 @@ service cloud.firestore {
       allow write: if isPrimaryAdmin();
     }
 
-    // Historial privado de postulaciones laborales
+    // Historial privado de postulaciones laborales (cabecera liviana)
     match /applications/{appId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Documentos pesados por postulación (1:1 con applications/{appId}: PDF Base64, snapshot, carta, mensajes)
+    match /application_documents/{appId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Fichas de entrevista, investigación de empresa y checklist post-entrevista (1:1 con applications/{appId})
+    match /application_interviews/{appId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Apuntes de estudio y simulaciones guardadas por oferta (1:N con FK applicationId)
+    match /application_study_notes/{noteId} {
       allow read, write: if isAuthorizedUser();
     }
 

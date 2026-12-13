@@ -189,28 +189,34 @@ async function bootstrapAuth() {
     const setupNeeded = document.getElementById('auth-setup-needed');
     const localPreviewBtn = document.getElementById('btn-local-preview');
     const prodLockMsg = document.getElementById('prod-lock-msg');
+    const gateBadge = document.getElementById('auth-gate-badge');
+    const gateSubtitle = document.getElementById('auth-gate-subtitle');
+
+    const activateFirstSetupAccess = (isCloned = false) => {
+        firebaseActions?.classList.add('hidden');
+        setupNeeded?.classList.remove('hidden');
+        localPreviewBtn?.classList.remove('hidden');
+        prodLockMsg?.classList.add('hidden');
+        if (gateBadge) {
+            gateBadge.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Primera Configuración — Acceso Abierto';
+            gateBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/35 text-xs font-mono font-bold uppercase tracking-wider';
+        }
+        if (gateSubtitle) {
+            gateSubtitle.textContent = isCloned
+                ? 'Copia nueva detectada sin Base de Datos propia. Entra libremente para completar los Primeros Pasos (1–5); al conectar tu Firebase y publicar, esta intranet pasará automáticamente a Área Restringida.'
+                : 'Firebase aún no está conectado. Entra para configurar tu perfil y conectar tu propia Base de Datos.';
+        }
+    };
 
     if (!isFirebaseConfigured()) {
-        firebaseActions.classList.add('hidden');
-        setupNeeded.classList.remove('hidden');
-
-        if (storageService.isLocalhost()) {
-            localPreviewBtn.classList.remove('hidden');
-        } else {
-            prodLockMsg.classList.remove('hidden');
-        }
+        activateFirstSetupAccess(false);
         return;
     }
 
     try {
         const initRes = await storageService.initFirebase();
         if (!initRes.configured) {
-            firebaseActions.classList.add('hidden');
-            setupNeeded.classList.remove('hidden');
-            localPreviewBtn.classList.remove('hidden');
-            if (initRes.clonedTemplate) {
-                localPreviewBtn.innerHTML = '<i class="fa-solid fa-laptop-code"></i> Entrar en Modo Plantilla Local (sin BD conectada)';
-            }
+            activateFirstSetupAccess(Boolean(initRes.clonedTemplate));
             return;
         }
         storageService.subscribeAuth(
@@ -229,6 +235,26 @@ async function bootstrapAuth() {
         );
     } catch (err) {
         showAuthGate(`No se pudo inicializar Firebase: ${escapeHtml(err.message)}`);
+    }
+}
+
+let _rulesUpdateToastShown = false;
+async function ensureAppHydrated(app) {
+    if (!app || app.isLocalDemo || app._hydrated) return app;
+    try {
+        const full = await storageService.loadApplicationDetails(app.id, app);
+        const idx = (state.applications || []).findIndex(a => a.id === app.id);
+        if (idx >= 0) {
+            state.applications[idx] = full;
+        }
+        if (storageService.needsRulesUpdate && !_rulesUpdateToastShown) {
+            _rulesUpdateToastShown = true;
+            showToast('ℹ️ Aviso BD: Copia las nuevas reglas en "Acceso e IA → Copiar Reglas (firestore.rules)" y publícalas en Firebase Console para activar las colecciones separadas.', 'warning');
+        }
+        return full;
+    } catch (err) {
+        console.warn('Error hidratando detalles de la postulación:', err);
+        return app;
     }
 }
 
@@ -846,6 +872,14 @@ function bindWorkspaceUI() {
     document.getElementById('int-company-name-input')?.addEventListener('input', updateCompanyResearchBtnState);
     document.getElementById('btn-research-company-ai')?.addEventListener('click', handleResearchCompanyAI);
     document.getElementById('btn-save-interview-details')?.addEventListener('click', handleSaveInterviewDetails);
+    document.getElementById('btn-edit-interview-notes-summary')?.addEventListener('click', () => {
+        const card = document.getElementById('interview-details-card');
+        if (card) {
+            card.open = true;
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+    document.getElementById('btn-delete-interview-notes-summary')?.addEventListener('click', handleDeleteInterviewNotes);
     document.getElementById('btn-open-int-location')?.addEventListener('click', handleOpenInterviewLocation);
     document.getElementById('btn-save-study-pack-as-note')?.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1634,7 +1668,8 @@ async function handleSaveApplication(saveAsNewVersion = false) {
     const status = document.getElementById('offer-status').value;
     const notes = document.getElementById('offer-notes').value.trim();
     const existingId = document.getElementById('editing-app-id').value.trim();
-    const existingRecord = existingId ? state.applications.find(a => a.id === existingId) : null;
+    const existingRaw = existingId ? state.applications.find(a => a.id === existingId) : null;
+    const existingRecord = existingRaw ? await ensureAppHydrated(existingRaw) : null;
 
     if (!jobTitle) {
         showToast('Completa al menos el Cargo / Vacante antes de guardar (si la empresa es anónima se asignará un folio EMP-01 automáticamente).', 'warning');
@@ -1870,8 +1905,14 @@ function renderHistory() {
                     ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30'
                     : 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30';
 
-            const hasStoredPdf = Boolean(app.pdfBase64);
-            const hasAnyPdf = hasStoredPdf || Boolean(app.cvSnapshot);
+            const hasStoredPdf = Boolean(app.hasPdf || app.pdfBase64);
+            const hasAnyPdf = hasStoredPdf || Boolean(app.cvSnapshot) || app.schemaVersion === 2;
+            const hasCover = Boolean(app.hasCoverLetter || (app.coverLetter && String(app.coverLetter).trim()));
+            const hasMessages = Boolean(
+                app.hasOutreachMessages ||
+                (app.linkedinMessage && String(app.linkedinMessage).trim()) ||
+                (app.emailMessage && String(app.emailMessage).trim())
+            );
             const versionNum = Number(app.versionNumber) || 1;
             const rootId = app.rootOfferId || app.id;
             const siblingsCount = list.filter(item => (item.rootOfferId || item.id) === rootId).length;
@@ -1912,11 +1953,11 @@ function renderHistory() {
                                 }
                                 ${hasStoredPdf
                                     ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-database mr-1"></i>PDF en BD (${app.pdfSizeKb || '?'} KB)</span>`
-                                    : (app.cvSnapshot ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-file-lines mr-1"></i>CV guardado</span>' : '')
+                                    : (hasAnyPdf ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-file-lines mr-1"></i>CV guardado</span>' : '')
                                 }
                                 ${app.refinedByAI ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">✨ Refinado con IA</span>' : ''}
-                                ${app.coverLetter ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"><i class="fa-solid fa-file-signature mr-1"></i>Carta</span>' : ''}
-                                ${(app.linkedinMessage || app.emailMessage) ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-envelope mr-1"></i>Mensajes</span>' : ''}
+                                ${hasCover ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"><i class="fa-solid fa-file-signature mr-1"></i>Carta guardada</span>' : ''}
+                                ${hasMessages ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-envelope mr-1"></i>Mensajes guardados</span>' : ''}
                             </div>
 
                             <!-- Etiquetas de Empresa, Folio Anónimo, Fecha, Enfoque y Link -->
@@ -1963,6 +2004,24 @@ function renderHistory() {
                             <button type="button" data-action="load-cv" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-bold" title="Volver al Generador CV ATS para editar oferta y opciones de Decide qué incluir">
                                 <i class="fa-solid fa-pen-to-square mr-1.5"></i>Editar
                             </button>
+                            ${hasCover ? `
+                                <button type="button" data-action="copy-cover" data-id="${escapeHtml(app.id)}" class="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-bold" title="Copiar Carta de Presentación guardada al portapapeles">
+                                    <i class="fa-solid fa-copy mr-1"></i>Carta
+                                </button>
+                                <button type="button" data-action="pdf-cover" data-id="${escapeHtml(app.id)}" class="px-3 py-2 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/35 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-bold" title="Descargar Carta de Presentación en PDF elegante">
+                                    <i class="fa-solid fa-file-signature mr-1"></i>Carta PDF
+                                </button>
+                            ` : ''}
+                            ${hasMessages ? `
+                                <button type="button" data-action="view-messages" data-id="${escapeHtml(app.id)}" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-bold" title="Ver y copiar Mensajes de LinkedIn y Correo guardados">
+                                    <i class="fa-brands fa-linkedin mr-1"></i>Mensajes
+                                </button>
+                            ` : ''}
+                            ${(!hasCover && !hasMessages) ? `
+                                <button type="button" data-action="create-extras" data-id="${escapeHtml(app.id)}" class="px-3 py-2 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-bold" title="Abrir en el Generador para crear Carta de Presentación y Mensajes de LinkedIn / Correo">
+                                    <i class="fa-solid fa-envelope-open-text mr-1"></i>Carta / Msjs
+                                </button>
+                            ` : ''}
                             ${hasAnyPdf ? `
                                 <button type="button" data-action="view-pdf" data-id="${escapeHtml(app.id)}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm" title="Abrir PDF guardado en nueva pestaña">
                                     <i class="fa-solid fa-file-pdf mr-1.5"></i>Ver PDF
@@ -2025,17 +2084,45 @@ function renderHistory() {
             if (!app) return;
 
             if (action === 'view-offer') {
-                openOfferModal(app);
+                await openOfferModal(app, false);
+            } else if (action === 'view-messages') {
+                await openOfferModal(app, true);
+            } else if (action === 'copy-cover') {
+                const full = await ensureAppHydrated(app);
+                if (!full?.coverLetter) {
+                    showToast('Esta oferta aún no tiene una Carta de Presentación guardada.', 'warning');
+                    return;
+                }
+                try {
+                    await navigator.clipboard.writeText(full.coverLetter);
+                    showToast('✅ Carta de Presentación copiada al portapapeles.', 'success');
+                } catch {
+                    await openOfferModal(full, true);
+                }
+            } else if (action === 'pdf-cover') {
+                const full = await ensureAppHydrated(app);
+                if (!full?.coverLetter) {
+                    showToast('Esta oferta aún no tiene una Carta de Presentación guardada.', 'warning');
+                    return;
+                }
+                try {
+                    exportCoverLetterPdf(full.coverLetter, state.profile, { company: full.company, jobTitle: full.jobTitle });
+                    showToast('✅ Carta de Presentación descargada en PDF elegante.', 'success');
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            } else if (action === 'create-extras') {
+                await loadApplicationIntoGenerator(app, true);
             } else if (action === 'train-interview') {
-                selectInterviewOffer(app.id);
+                await selectInterviewOffer(app.id);
                 switchTab('interviews');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             } else if (action === 'load-cv') {
-                loadApplicationIntoGenerator(app);
+                await loadApplicationIntoGenerator(app, false);
             } else if (action === 'view-pdf') {
-                handleViewStoredPdf(app);
+                await handleViewStoredPdf(app);
             } else if (action === 'pdf-cv') {
-                handleDownloadStoredPdf(app);
+                await handleDownloadStoredPdf(app);
             } else if (action === 'delete') {
                 if (!confirm(`¿Eliminar la postulación a "${app.jobTitle}" en ${app.company}?`)) return;
                 if (app.isLocalDemo) {
@@ -2096,6 +2183,15 @@ function renderInterviewTab() {
     if (!state.activeInterviewAppId) {
         state.activeInterviewAppId = eligible[0].id;
     }
+    const activeAuto = eligible.find(a => a.id === state.activeInterviewAppId);
+    if (activeAuto && !activeAuto._hydrated && !activeAuto.isLocalDemo) {
+        ensureAppHydrated(activeAuto).then(() => {
+            if (state.activeInterviewAppId === activeAuto.id) {
+                renderActiveInterviewStage();
+                renderUpcomingInterviewAgenda();
+            }
+        });
+    }
 
     listEl.innerHTML = eligible.map(app => {
         const isActive = app.id === state.activeInterviewAppId;
@@ -2134,8 +2230,10 @@ function renderUpcomingInterviewAgenda() {
     if (!wrap || !listEl) return;
 
     const scheduled = (state.applications || [])
-        .filter(a => a.interviewNotes?.datetime)
-        .map(a => ({ ...a, dtMs: new Date(a.interviewNotes.datetime).getTime() }))
+        .map(a => {
+            const dtVal = a.interviewNotes?.datetime || a.interviewDateTime || '';
+            return { ...a, _dtVal: dtVal, dtMs: dtVal ? new Date(dtVal).getTime() : NaN };
+        })
         .filter(a => Number.isFinite(a.dtMs))
         .sort((a, b) => a.dtMs - b.dtMs);
 
@@ -2148,6 +2246,9 @@ function renderUpcomingInterviewAgenda() {
     const nowMs = Date.now();
     listEl.innerHTML = scheduled.map(app => {
         const n = app.interviewNotes || {};
+        const modality = n.modality || app.interviewModality || 'Online';
+        const locationLink = n.locationLink || app.interviewLocationLink || '';
+        const salary = n.salary || app.interviewSalary || '';
         const dt = new Date(app.dtMs);
         const diffDays = Math.ceil((app.dtMs - nowMs) / (1000 * 60 * 60 * 24));
         let tagText = '';
@@ -2173,14 +2274,14 @@ function renderUpcomingInterviewAgenda() {
         const gcalDetails = [
             `Cargo: ${app.jobTitle}`,
             `Empresa: ${app.company}`,
-            n.modality ? `Modalidad: ${n.modality}` : '',
+            modality ? `Modalidad: ${modality}` : '',
             n.interviewer ? `Preguntar por: ${n.interviewer}` : '',
             n.contact ? `Contacto: ${n.contact}` : '',
-            n.salary ? `Renta: ${n.salary}` : '',
+            salary ? `Renta: ${salary}` : '',
             n.dresscode && n.dresscode !== 'No indicado' ? `Tenida: ${n.dresscode}` : '',
             n.freeNotes ? `Notas: ${n.freeNotes}` : ''
         ].filter(Boolean).join('\n');
-        const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Entrevista: ${app.jobTitle} — ${app.company}`)}&dates=${toGcal(dt)}/${toGcal(endDt)}&location=${encodeURIComponent(n.locationLink || n.modality || '')}&details=${encodeURIComponent(gcalDetails)}`;
+        const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Entrevista: ${app.jobTitle} — ${app.company}`)}&dates=${toGcal(dt)}/${toGcal(endDt)}&location=${encodeURIComponent(locationLink || modality || '')}&details=${encodeURIComponent(gcalDetails)}`;
 
         const prettyDate = dt.toLocaleString('es-CL', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
         return `
@@ -2191,7 +2292,7 @@ function renderUpcomingInterviewAgenda() {
                         <span class="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">${escapeHtml(prettyDate)}</span>
                     </div>
                     <p class="font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(app.jobTitle)}</p>
-                    <p class="text-[11px] font-bold text-blue-600 dark:text-blue-400 truncate">${escapeHtml(app.company)} · ${escapeHtml(n.modality || 'Online')}</p>
+                    <p class="text-[11px] font-bold text-blue-600 dark:text-blue-400 truncate">${escapeHtml(app.company)} · ${escapeHtml(modality)}</p>
                     ${n.interviewer ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate"><i class="fa-solid fa-user-tie mr-1"></i>${escapeHtml(n.interviewer)}</p>` : ''}
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
@@ -2209,12 +2310,107 @@ function renderUpcomingInterviewAgenda() {
     });
 }
 
-function selectInterviewOffer(appId) {
+async function selectInterviewOffer(appId) {
     if (state.activeInterviewAppId !== appId) {
         state.activeInterviewAppId = appId;
         state.interviewSimHistory = [];
     }
+    const app = (state.applications || []).find(a => a.id === appId);
+    if (app && !app._hydrated && !app.isLocalDemo) {
+        await ensureAppHydrated(app);
+    }
     renderInterviewTab();
+}
+
+function renderInterviewSavedSummary(app) {
+    const card = document.getElementById('interview-saved-summary-card');
+    const body = document.getElementById('interview-saved-summary-body');
+    if (!card || !body) return;
+
+    const n = app?.interviewNotes || {};
+    const items = [];
+    if (n.datetime) {
+        const dtStr = (() => {
+            try { return new Date(n.datetime).toLocaleString('es-CL', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+            catch { return n.datetime; }
+        })();
+        items.push({ icon: 'fa-calendar-day', color: 'text-rose-500', label: 'Fecha y Hora', val: dtStr });
+    }
+    if (n.modality && (n.datetime || n.locationLink || n.interviewer || n.contact || n.salary || n.schedule || n.freeNotes)) {
+        items.push({ icon: 'fa-laptop', color: 'text-blue-500', label: 'Modalidad', val: n.modality });
+    }
+    if (n.dresscode && n.dresscode !== 'No indicado') {
+        items.push({ icon: 'fa-user-tie', color: 'text-indigo-500', label: 'Tenida', val: n.dresscode });
+    }
+    if (n.locationLink) {
+        const isUrl = /^https?:\/\//i.test(n.locationLink);
+        const href = isUrl ? n.locationLink : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(n.locationLink)}`;
+        items.push({
+            icon: isUrl ? 'fa-video' : 'fa-location-dot',
+            color: 'text-emerald-500',
+            label: isUrl ? 'Link Reunión' : 'Dirección',
+            val: n.locationLink,
+            href
+        });
+    }
+    if (n.interviewer) items.push({ icon: 'fa-user-check', color: 'text-purple-500', label: 'Preguntar por / Entrevistador', val: n.interviewer });
+    if (n.contact) items.push({ icon: 'fa-phone', color: 'text-sky-500', label: 'Contacto', val: n.contact });
+    if (n.salary) items.push({ icon: 'fa-money-bill-wave', color: 'text-emerald-600', label: 'Sueldo / Renta', val: n.salary });
+    if (n.schedule) items.push({ icon: 'fa-clock', color: 'text-amber-500', label: 'Horario laboral', val: n.schedule });
+
+    const hasFree = Boolean((n.freeNotes || '').trim());
+    if (!items.length && !hasFree) {
+        card.classList.add('hidden');
+        body.innerHTML = '';
+        return;
+    }
+
+    card.classList.remove('hidden');
+    body.innerHTML = `
+        ${items.length ? `
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                ${items.map(it => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                        <p class="text-[10px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <i class="fa-solid ${it.icon} ${it.color}"></i> ${escapeHtml(it.label)}
+                        </p>
+                        ${it.href
+                            ? `<a href="${escapeHtml(it.href)}" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-blue-600 dark:text-blue-400 hover:underline break-all mt-0.5 inline-block">${escapeHtml(it.val)} ↗</a>`
+                            : `<p class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5 break-words">${escapeHtml(it.val)}</p>`
+                        }
+                    </div>
+                `).join('')}
+            </div>
+        ` : ''}
+        ${hasFree ? `
+            <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm text-amber-950 dark:text-amber-100 whitespace-pre-wrap">
+                <strong class="block text-[10px] font-mono uppercase text-amber-700 dark:text-amber-300 mb-1"><i class="fa-solid fa-note-sticky mr-1"></i>Notas libres de entrevista</strong>
+                ${escapeHtml(n.freeNotes)}
+            </div>
+        ` : ''}
+    `;
+}
+
+async function handleDeleteInterviewNotes() {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+    if (!confirm('¿Eliminar las notas y datos de entrevista guardados para esta oferta?')) return;
+    try {
+        app.interviewNotes = null;
+        app.hasInterviewDetails = Boolean(app.companyBriefing);
+        app.interviewDateTime = '';
+        app.interviewModality = '';
+        app.interviewLocationLink = '';
+        app.interviewSalary = '';
+        app.interviewSchedule = '';
+        if (!app.isLocalDemo) {
+            await storageService.updateApplicationFields(app.id, { interviewNotes: null });
+        }
+        renderInterviewTab();
+        showToast('Notas de entrevista eliminadas correctamente.', 'info');
+    } catch (err) {
+        showToast(`Error eliminando notas: ${err.message}`, 'error');
+    }
 }
 
 function renderActiveInterviewStage() {
@@ -2248,17 +2444,23 @@ function renderActiveInterviewStage() {
         modeSel.value = 'prueba_tecnica';
     }
 
-    // Mostrar guía en caché si ya se generó para esta oferta
+    // Mostrar guía en caché si ya se generó para esta oferta (siempre visible como panel colapsable)
     const cached = state.interviewStudyCache[app.id];
     const packBox = document.getElementById('interview-study-pack-box');
     const packContent = document.getElementById('interview-study-pack-content');
-    if (cached && packBox && packContent) {
-        packContent.innerHTML = formatCoachMessageHtml(cached);
+    const savePackBtn = document.getElementById('btn-save-study-pack-as-note');
+    if (packBox && packContent) {
         packBox.classList.remove('hidden');
-    } else if (packBox) {
-        packBox.classList.add('hidden');
+        if (cached) {
+            packContent.innerHTML = formatCoachMessageHtml(cached);
+            savePackBtn?.classList.remove('hidden');
+        } else {
+            packContent.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 italic">Presiona <strong>"Generar Guía de Estudio + Preguntas + Mini Prueba (IA)"</strong> arriba para generar el temario técnico, preguntas probables y ejercicio práctico completo para esta oferta.</p>';
+            savePackBtn?.classList.add('hidden');
+        }
     }
 
+    renderInterviewSavedSummary(app);
     hydrateInterviewDetailsCard(app);
     renderInterviewSavedNotes(app);
     hydratePostInterviewChecklist(app);
@@ -2381,6 +2583,12 @@ async function handleSaveInterviewDetails() {
     try {
         app.company = newCompany;
         app.interviewNotes = interviewNotes;
+        app.hasInterviewDetails = true;
+        app.interviewDateTime = interviewNotes.datetime || '';
+        app.interviewModality = interviewNotes.modality || '';
+        app.interviewLocationLink = interviewNotes.locationLink || '';
+        app.interviewSalary = interviewNotes.salary || '';
+        app.interviewSchedule = interviewNotes.schedule || '';
         if (!app.isLocalDemo) {
             await storageService.updateApplicationFields(app.id, {
                 company: newCompany,
@@ -2394,7 +2602,13 @@ async function handleSaveInterviewDetails() {
         }
         renderHistory();
         renderInterviewTab();
-        showToast('✅ Ficha de entrevista y datos de la empresa guardados correctamente.', 'success');
+        const detailsCard = document.getElementById('interview-details-card');
+        if (detailsCard) detailsCard.open = false;
+        const summaryCard = document.getElementById('interview-saved-summary-card');
+        if (summaryCard && !summaryCard.classList.contains('hidden')) {
+            summaryCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        showToast('✅ Ficha y Notas de Entrevista guardadas en BD (ya visibles en el resumen superior).', 'success');
     } catch (err) {
         showToast(`Error guardando ficha de entrevista: ${err.message}`, 'error');
     }
@@ -2437,23 +2651,80 @@ function renderInterviewSavedNotes(app) {
     }
 
     listEl.innerHTML = notes.map((note, idx) => `
-        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-amber-400/30 space-y-2">
+        <div data-study-note-card="${idx}" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-amber-400/30 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-bold">${escapeHtml(note.source || 'Apunte')}</span>
                     <strong class="text-xs sm:text-sm text-slate-900 dark:text-white truncate">${escapeHtml(note.title || 'Apunte de estudio')}</strong>
                 </div>
-                <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-mono text-slate-400">${formatDate(note.savedAt)}</span>
-                    <button type="button" data-copy-study-note="${idx}" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-blue-500">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-mono text-slate-400">${formatDate(note.updatedAt || note.savedAt)}</span>
+                    <button type="button" data-edit-study-note="${idx}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] font-bold" title="Editar este apunte">
+                        <i class="fa-solid fa-pen"></i> Editar
+                    </button>
+                    <button type="button" data-copy-study-note="${idx}" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-blue-500" title="Copiar apunte">
                         <i class="fa-solid fa-copy"></i>
                     </button>
-                    <button type="button" data-del-study-note="${idx}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-[11px] font-bold">✕</button>
+                    <button type="button" data-del-study-note="${idx}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-[11px] font-bold" title="Eliminar apunte">✕</button>
                 </div>
             </div>
-            <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-h-64 overflow-y-auto">${formatCoachMessageHtml(note.content || '')}</div>
+            <div data-study-note-view="${idx}" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-h-64 overflow-y-auto">${formatCoachMessageHtml(note.content || '')}</div>
+            <div data-study-note-editor="${idx}" class="hidden space-y-2 pt-1">
+                <input type="text" data-edit-note-title="${idx}" value="${escapeHtml(note.title || '')}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-400/50 text-xs sm:text-sm font-bold">
+                <textarea rows="5" data-edit-note-body="${idx}" class="w-full p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-400/50 text-xs sm:text-sm leading-relaxed">${escapeHtml(note.content || '')}</textarea>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" data-cancel-edit-note="${idx}" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold">Cancelar</button>
+                    <button type="button" data-save-edit-note="${idx}" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar cambios
+                    </button>
+                </div>
+            </div>
         </div>
     `).join('');
+
+    listEl.querySelectorAll('[data-edit-study-note]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = btn.getAttribute('data-edit-study-note');
+            listEl.querySelector(`[data-study-note-view="${idx}"]`)?.classList.add('hidden');
+            listEl.querySelector(`[data-study-note-editor="${idx}"]`)?.classList.remove('hidden');
+        });
+    });
+
+    listEl.querySelectorAll('[data-cancel-edit-note]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = btn.getAttribute('data-cancel-edit-note');
+            listEl.querySelector(`[data-study-note-editor="${idx}"]`)?.classList.add('hidden');
+            listEl.querySelector(`[data-study-note-view="${idx}"]`)?.classList.remove('hidden');
+        });
+    });
+
+    listEl.querySelectorAll('[data-save-edit-note]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-save-edit-note'));
+            const n = notes[idx];
+            if (!n) return;
+            const newTitle = (listEl.querySelector(`[data-edit-note-title="${idx}"]`)?.value || '').trim() || 'Apunte de estudio';
+            const newContent = (listEl.querySelector(`[data-edit-note-body="${idx}"]`)?.value || '').trim();
+            if (!newContent) {
+                showToast('El contenido del apunte no puede quedar vacío.', 'warning');
+                return;
+            }
+            const updatedNote = { ...n, title: newTitle, content: newContent, updatedAt: new Date().toISOString() };
+            try {
+                if (!app.isLocalDemo) {
+                    const res = await storageService.saveStudyNote(app.id, updatedNote);
+                    app.studyNotes = res.notes;
+                    app.studyNotesCount = res.notes.length;
+                } else {
+                    app.studyNotes[idx] = updatedNote;
+                }
+                renderInterviewSavedNotes(app);
+                showToast('✅ Apunte actualizado en tu Base de Datos.', 'success');
+            } catch (err) {
+                showToast(`Error actualizando apunte: ${err.message}`, 'error');
+            }
+        });
+    });
 
     listEl.querySelectorAll('[data-copy-study-note]').forEach(btn => {
         btn.addEventListener('click', async () => {
@@ -2469,13 +2740,21 @@ function renderInterviewSavedNotes(app) {
     listEl.querySelectorAll('[data-del-study-note]').forEach(btn => {
         btn.addEventListener('click', async () => {
             const idx = Number(btn.getAttribute('data-del-study-note'));
-            if (!confirm('¿Eliminar este apunte guardado?')) return;
-            app.studyNotes = (app.studyNotes || []).filter((_, i) => i !== idx);
-            if (!app.isLocalDemo) {
-                await storageService.updateApplicationFields(app.id, { studyNotes: app.studyNotes });
+            const target = notes[idx];
+            if (!target || !confirm('¿Eliminar este apunte guardado?')) return;
+            try {
+                if (!app.isLocalDemo && target.id) {
+                    const remaining = await storageService.deleteStudyNote(app.id, target.id);
+                    app.studyNotes = remaining;
+                    app.studyNotesCount = remaining.length;
+                } else {
+                    app.studyNotes = (app.studyNotes || []).filter((_, i) => i !== idx);
+                }
+                renderInterviewSavedNotes(app);
+                showToast('Apunte eliminado.', 'info');
+            } catch (err) {
+                showToast(`Error eliminando apunte: ${err.message}`, 'error');
             }
-            renderInterviewSavedNotes(app);
-            showToast('Apunte eliminado.', 'info');
         });
     });
 }
@@ -2488,22 +2767,29 @@ async function addStudyNoteToActiveOffer(title, content, source = 'Apunte IA') {
         showToast('No hay contenido para guardar como apunte.', 'warning');
         return;
     }
-    app.studyNotes = Array.isArray(app.studyNotes) ? app.studyNotes : [];
-    app.studyNotes.unshift({
-        id: `note_${Date.now()}`,
+    const newNote = {
+        id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         title: String(title || 'Apunte de estudio').trim(),
         content: cleanContent,
         source,
         savedAt: new Date().toISOString()
-    });
+    };
     try {
         if (!app.isLocalDemo) {
-            await storageService.updateApplicationFields(app.id, { studyNotes: app.studyNotes });
+            const res = await storageService.saveStudyNote(app.id, newNote);
+            app.studyNotes = res.notes;
+            app.studyNotesCount = res.notes.length;
+        } else {
+            app.studyNotes = Array.isArray(app.studyNotes) ? app.studyNotes : [];
+            app.studyNotes.unshift(newNote);
         }
         renderInterviewSavedNotes(app);
         const box = document.getElementById('interview-saved-notes-box');
-        if (box) box.open = true;
-        showToast('✅ Apunte guardado en tu Base de Datos. Ya puedes consultarlo siempre sin volver a gastar tokens.', 'success');
+        if (box) {
+            box.open = true;
+            box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        showToast('✅ Apunte guardado en tu Base de Datos (tabla application_study_notes). Ya puedes consultarlo, editarlo o eliminarlo sin gastar tokens.', 'success');
     } catch (err) {
         showToast(`Error guardando apunte: ${err.message}`, 'error');
     }
@@ -2596,6 +2882,18 @@ async function handleGenerateStudyPack() {
         return;
     }
 
+    const packBox = document.getElementById('interview-study-pack-box');
+    const packContent = document.getElementById('interview-study-pack-content');
+    const savePackBtn = document.getElementById('btn-save-study-pack-as-note');
+    if (packBox) {
+        packBox.classList.remove('hidden');
+        packBox.open = true;
+        packBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (packContent) {
+        packContent.innerHTML = '<div class="flex items-center gap-3 py-6 text-indigo-600 dark:text-indigo-400 font-bold"><i class="fa-solid fa-spinner fa-spin text-lg"></i><span>Generando tu Guía de Estudio, Preguntas Probables y Mini Prueba Técnica completa con IA...</span></div>';
+    }
+
     const btn = document.getElementById('btn-generate-study-pack');
     const orig = btn.innerHTML;
     btn.disabled = true;
@@ -2609,14 +2907,16 @@ async function handleGenerateStudyPack() {
             storageService.saveAISettings(state.aiSettings).catch(() => {});
         }
         state.interviewStudyCache[app.id] = res.content;
-        const packBox = document.getElementById('interview-study-pack-box');
-        const packContent = document.getElementById('interview-study-pack-content');
         packContent.innerHTML = formatCoachMessageHtml(res.content);
         packBox.classList.remove('hidden');
         packBox.open = true;
-        showToast('¡Guía de estudio, preguntas probables y mini prueba técnica listas!', 'success');
+        savePackBtn?.classList.remove('hidden');
+        showToast('¡Guía de estudio, preguntas probables y mini prueba técnica completas!', 'success');
     } catch (err) {
         console.error(err);
+        if (packContent) {
+            packContent.innerHTML = `<p class="text-xs font-bold text-rose-600 dark:text-rose-400">No se pudo generar la guía: ${escapeHtml(err.message)}</p>`;
+        }
         showToast(err.message, 'error');
     } finally {
         btn.disabled = false;
@@ -2631,6 +2931,12 @@ async function handleStartInterviewSim() {
         showToast('Configura tu API Key en "Acceso e IA" para iniciar el simulador de entrevistas con IA.', 'warning');
         switchTab('settings');
         return;
+    }
+
+    const simDetails = document.getElementById('interview-sim-details');
+    if (simDetails) {
+        simDetails.open = true;
+        simDetails.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     const opts = getInterviewOptions();
@@ -2725,7 +3031,9 @@ function renderInterviewSimMessages() {
     box.scrollTop = box.scrollHeight;
 }
 
-function loadApplicationIntoGenerator(app) {
+async function loadApplicationIntoGenerator(rawApp, enableExtras = false) {
+    const app = await ensureAppHydrated(rawApp);
+    if (!app) return;
     document.getElementById('editing-app-id').value = app.id;
     document.getElementById('offer-company').value = app.company || '';
     document.getElementById('offer-title').value = app.jobTitle || '';
@@ -2734,7 +3042,7 @@ function loadApplicationIntoGenerator(app) {
     document.getElementById('offer-notes').value = app.notes || '';
     document.getElementById('offer-status').value = app.status || 'Postulada';
 
-    // Restaurar Carta de Presentación y Mensajes guardados si existen
+    // Restaurar Carta de Presentación y Mensajes guardados si existen (o activarlos si pidió crearlos)
     const covEl = document.getElementById('cover-letter-output');
     const lnEl = document.getElementById('outreach-linkedin-output');
     const emEl = document.getElementById('outreach-email-output');
@@ -2743,8 +3051,8 @@ function loadApplicationIntoGenerator(app) {
     if (covEl) covEl.value = app.coverLetter || '';
     if (lnEl) lnEl.value = app.linkedinMessage || '';
     if (emEl) emEl.value = app.emailMessage || '';
-    if (covChk) covChk.checked = Boolean(app.coverLetter);
-    if (msgChk) msgChk.checked = Boolean(app.linkedinMessage || app.emailMessage);
+    if (covChk) covChk.checked = Boolean(enableExtras || app.coverLetter);
+    if (msgChk) msgChk.checked = Boolean(enableExtras || app.linkedinMessage || app.emailMessage);
     toggleOptionalPostulationTools();
 
     const compactMode = document.getElementById('opt-compact').checked;
@@ -2804,8 +3112,16 @@ function loadApplicationIntoGenerator(app) {
     }
 
     switchTab('generator');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast(`Editando "${app.jobTitle}" (${app.company}). Puedes modificar las opciones de "Decide qué incluir" en vivo.`, 'info');
+    if (enableExtras) {
+        const extrasTarget = document.getElementById('opt-enable-cover-letter') || document.getElementById('cover-letter-panel');
+        if (extrasTarget) {
+            setTimeout(() => extrasTarget.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+        }
+        showToast(`Oferta "${app.jobTitle}" lista para redactar Carta de Presentación y Mensajes (LinkedIn/Correo). Luego presiona "Actualizar en Historial".`, 'info');
+    } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`Editando "${app.jobTitle}" (${app.company}). Puedes modificar las opciones de "Decide qué incluir" en vivo.`, 'info');
+    }
 }
 
 function exportHistoryCSV() {
@@ -4040,6 +4356,9 @@ service cloud.firestore {
       allow write: if isPrimaryAdmin();
     }
     match /applications/{appId} { allow read, write: if isAuthorizedUser(); }
+    match /application_documents/{appId} { allow read, write: if isAuthorizedUser(); }
+    match /application_interviews/{appId} { allow read, write: if isAuthorizedUser(); }
+    match /application_study_notes/{noteId} { allow read, write: if isAuthorizedUser(); }
     match /profile/{docId} { allow read, write: if isAuthorizedUser(); }
     match /settings/{docId} { allow read, write: if isAuthorizedUser(); }
     match /public_portfolio/{docId} { allow read: if true; allow write: if isAuthorizedUser(); }
@@ -4206,11 +4525,12 @@ function withLocalDemoApplicationIfEmpty(apps) {
     return [createLocalDemoApplication()];
 }
 
-function handleExportFullBackup() {
+async function handleExportFullBackup() {
     try {
-        const realApplications = (state.applications || []).filter(a => !a.isLocalDemo);
+        const rawApps = (state.applications || []).filter(a => !a.isLocalDemo);
+        const realApplications = await Promise.all(rawApps.map(a => ensureAppHydrated(a)));
         const bundle = {
-            schemaVersion: 'full-backup-v1',
+            schemaVersion: 'full-backup-v2',
             exportedAt: new Date().toISOString(),
             profile: state.profile,
             publicMedia: state.publicMedia || {},
@@ -4376,9 +4696,14 @@ function refreshOnboardingChecklist() {
     const badge = document.getElementById('checklist-progress-badge');
     const bar = document.getElementById('checklist-progress-bar');
     const hdrProg = document.getElementById('header-checklist-progress');
+    const secBanner = document.getElementById('checklist-all-done-security-banner');
     if (badge) badge.textContent = `${doneCount}/${steps.length} completados`;
     if (bar) bar.style.width = `${pct}%`;
     if (hdrProg) hdrProg.textContent = `${doneCount}/${steps.length}`;
+    if (secBanner) {
+        const showSecNotice = doneCount >= steps.length;
+        secBanner.classList.toggle('hidden', !showSecNotice);
+    }
 
     const hiddenByUser = localStorage.getItem('tiare_intranet_checklist_hidden') === '1';
     const wrap = document.getElementById('onboarding-checklist-bar');
@@ -5189,12 +5514,13 @@ async function handleTestAIConnection() {
 
 // ==================== MODAL & HELPERS ====================
 
-function handleViewStoredPdf(app) {
-    if (app.pdfBase64) {
+async function handleViewStoredPdf(rawApp) {
+    const app = await ensureAppHydrated(rawApp);
+    if (app?.pdfBase64) {
         openStoredPdfInNewTab(app.pdfBase64);
         return;
     }
-    if (app.cvSnapshot) {
+    if (app?.cvSnapshot) {
         const generated = buildATSPdfPayload(app.cvSnapshot);
         if (generated?.pdfBase64) {
             openStoredPdfInNewTab(generated.pdfBase64);
@@ -5204,13 +5530,14 @@ function handleViewStoredPdf(app) {
     showToast('Esta postulación no tiene un PDF guardado todavía.', 'warning');
 }
 
-function handleDownloadStoredPdf(app) {
-    if (app.pdfBase64) {
-        downloadStoredPdf(app.pdfBase64, app.pdfFileName || 'CV_Tiare_Perez_Concha.pdf');
+async function handleDownloadStoredPdf(rawApp) {
+    const app = await ensureAppHydrated(rawApp);
+    if (app?.pdfBase64) {
+        downloadStoredPdf(app.pdfBase64, app.pdfFileName || 'CV_ATS.pdf');
         showToast('PDF guardado en BD descargado.', 'success');
         return;
     }
-    if (app.cvSnapshot) {
+    if (app?.cvSnapshot) {
         exportATSPdf(app.cvSnapshot);
         showToast('PDF ATS regenerado y descargado desde el CV guardado.', 'success');
         return;
@@ -5218,7 +5545,9 @@ function handleDownloadStoredPdf(app) {
     showToast('Esta postulación no tiene un CV guardado.', 'warning');
 }
 
-function openOfferModal(app) {
+async function openOfferModal(rawApp, scrollToExtras = false) {
+    const app = await ensureAppHydrated(rawApp);
+    if (!app) return;
     document.getElementById('modal-offer-company').textContent = app.company || 'Sin empresa';
     document.getElementById('modal-offer-title').textContent = app.jobTitle || 'Oferta';
 
@@ -5238,7 +5567,7 @@ function openOfferModal(app) {
     if (app.trackLabel) {
         badges.push(`<span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"><i class="fa-solid fa-compass mr-1"></i>${escapeHtml(app.trackLabel)}</span>`);
     }
-    if (app.pdfBase64) {
+    if (app.pdfBase64 || app.hasPdf) {
         badges.push(`<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-database mr-1"></i>PDF en BD (${app.pdfSizeKb || '?'} KB)</span>`);
     }
     if (app.isEditedVariant) {
@@ -5273,14 +5602,14 @@ function openOfferModal(app) {
     if (editModalBtn) {
         editModalBtn.onclick = () => {
             closeOfferModal();
-            loadApplicationIntoGenerator(app);
+            loadApplicationIntoGenerator(app, false);
         };
     }
 
     // Botones de PDF guardado en el modal
     const viewPdfBtn = document.getElementById('modal-btn-view-pdf');
     const dlPdfBtn = document.getElementById('modal-btn-download-pdf');
-    if (app.pdfBase64 || app.cvSnapshot) {
+    if (app.pdfBase64 || app.hasPdf || app.cvSnapshot) {
         viewPdfBtn.classList.remove('hidden');
         dlPdfBtn.classList.remove('hidden');
         viewPdfBtn.onclick = () => handleViewStoredPdf(app);
@@ -5321,10 +5650,19 @@ function openOfferModal(app) {
     const lnTextEl = document.getElementById('modal-offer-linkedin-text');
     const emWrap = document.getElementById('modal-offer-email-wrap');
     const emTextEl = document.getElementById('modal-offer-email-text');
+    const genExtrasBtn = document.getElementById('modal-btn-generate-extras');
 
     const hasCover = Boolean((app.coverLetter || '').trim());
     const hasLn = Boolean((app.linkedinMessage || '').trim());
     const hasEm = Boolean((app.emailMessage || '').trim());
+
+    if (genExtrasBtn) {
+        genExtrasBtn.classList.toggle('hidden', hasCover && hasLn && hasEm);
+        genExtrasBtn.onclick = () => {
+            closeOfferModal();
+            loadApplicationIntoGenerator(app, true);
+        };
+    }
 
     extrasWrap?.classList.toggle('hidden', !hasCover && !hasLn && !hasEm);
     coverWrap?.classList.toggle('hidden', !hasCover);
@@ -5373,6 +5711,9 @@ function openOfferModal(app) {
 
     document.getElementById('modal-offer-text').textContent = app.offerText || 'Sin texto registrado.';
     document.getElementById('offer-detail-modal').classList.remove('hidden');
+    if (scrollToExtras && extrasWrap && !extrasWrap.classList.contains('hidden')) {
+        setTimeout(() => extrasWrap.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    }
 }
 
 function closeOfferModal() {
@@ -5403,15 +5744,16 @@ function closeCompareOffersModal() {
     document.getElementById('compare-offers-modal')?.classList.add('hidden');
 }
 
-function renderOffersComparisonTable() {
+async function renderOffersComparisonTable() {
     const box = document.getElementById('compare-table-container');
     if (!box) return;
     const idA = document.getElementById('compare-select-a')?.value;
     const idB = document.getElementById('compare-select-b')?.value;
-    const a = (state.applications || []).find(x => x.id === idA);
-    const b = (state.applications || []).find(x => x.id === idB);
-    if (!a || !b) return;
+    const rawA = (state.applications || []).find(x => x.id === idA);
+    const rawB = (state.applications || []).find(x => x.id === idB);
+    if (!rawA || !rawB) return;
 
+    const [a, b] = await Promise.all([ensureAppHydrated(rawA), ensureAppHydrated(rawB)]);
     const na = a.interviewNotes || {};
     const nb = b.interviewNotes || {};
     const scoreA = Number(a.atsScore) || 0;
@@ -5428,11 +5770,11 @@ function renderOffersComparisonTable() {
             highlightA: scoreA > scoreB,
             highlightB: scoreB > scoreA
         },
-        { label: 'Sueldo / Renta', valA: na.salary || 'No registrado', valB: nb.salary || 'No registrado' },
-        { label: 'Modalidad', valA: na.modality || 'No registrada', valB: nb.modality || 'No registrada' },
-        { label: 'Horario laboral', valA: na.schedule || 'No registrado', valB: nb.schedule || 'No registrado' },
-        { label: 'Fecha Entrevista', valA: na.datetime ? new Date(na.datetime).toLocaleString('es-CL') : 'Sin fecha', valB: nb.datetime ? new Date(nb.datetime).toLocaleString('es-CL') : 'Sin fecha' },
-        { label: 'Dirección / Link', valA: na.locationLink || '—', valB: nb.locationLink || '—' },
+        { label: 'Sueldo / Renta', valA: na.salary || a.interviewSalary || 'No registrado', valB: nb.salary || b.interviewSalary || 'No registrado' },
+        { label: 'Modalidad', valA: na.modality || a.interviewModality || 'No registrada', valB: nb.modality || b.interviewModality || 'No registrada' },
+        { label: 'Horario laboral', valA: na.schedule || a.interviewSchedule || 'No registrado', valB: nb.schedule || b.interviewSchedule || 'No registrado' },
+        { label: 'Fecha Entrevista', valA: (na.datetime || a.interviewDateTime) ? new Date(na.datetime || a.interviewDateTime).toLocaleString('es-CL') : 'Sin fecha', valB: (nb.datetime || b.interviewDateTime) ? new Date(nb.datetime || b.interviewDateTime).toLocaleString('es-CL') : 'Sin fecha' },
+        { label: 'Dirección / Link', valA: na.locationLink || a.interviewLocationLink || '—', valB: nb.locationLink || b.interviewLocationLink || '—' },
         { label: 'Entrevistador', valA: na.interviewer || '—', valB: nb.interviewer || '—' },
         { label: 'Tenida', valA: na.dresscode || 'No indicada', valB: nb.dresscode || 'No indicada' },
         { label: 'Notas privadas', valA: a.notes || na.freeNotes || '—', valB: b.notes || nb.freeNotes || '—' },

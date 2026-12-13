@@ -21,7 +21,11 @@ Para **entrar y configurar tu portfolio, diseño, historial de postulaciones, IA
   - `http://localhost:8088/tiare/intranet/`
 - **Si abres el Portfolio vacío por primera vez** (sin haber cargado datos aún), verás un botón directo **"Abrir Intranet y Rellenar con IA"**; una vez que publiques tus datos, ese botón desaparece y el acceso queda únicamente escribiendo `/intranet/` manualmente.
 
-> **Al entrar por primera vez:** verás un **Checklist interactivo de Primeros Pasos (1-2-3-4-5)**, guías explicativas de colores en cada pestaña y una **Oferta de Ejemplo local (eliminable y no guardada en BD)** para que puedas probar de inmediato cómo funcionan el *Historial* y *Entrevista y Entrenamiento*.
+> **🔓 Cómo funciona el primer acceso para nuevos usuarios que clonen el repositorio:**
+> - **Antes de conectar tu propia Base de Datos:** la Intranet detecta que es una copia limpia sin Firebase propio y abre automáticamente en **Modo Primera Configuración (Acceso Abierto)** para que puedas entrar sin bloqueos y completar los **Primeros Pasos (1–5)** (tu perfil, diseño, correo de contacto, IA y tu propia BD).
+> - **Después de conectar tu Firebase y publicar:** apenas reemplazas `tiare/intranet/js/firebase-config.js` con tus claves, pegas `firestore.rules` con tu correo Gmail y publicas tu sitio, la Intranet se bloquea **automáticamente en Área Restringida**, pidiendo inicio de sesión con Google exclusivamente a tu cuenta autorizada.
+>
+> **Al entrar por primera vez:** verás un **Checklist interactivo de Primeros Pasos (1-2-3-4-5)** (con aviso de seguridad al llegar a 5/5), guías explicativas de colores en cada pestaña y una **Oferta de Ejemplo local (eliminable y no guardada en BD)** para que puedas probar de inmediato cómo funcionan el *Historial* y *Entrevista y Entrenamiento*.
 
 ---
 
@@ -85,7 +89,10 @@ Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/Postgre
 | `public_portfolio/media` | Lectura pública · Escritura solo Admin | Foto de perfil y CV PDF descargable del Portfolio |
 | `profile/master` | Solo usuarios autorizados | Perfil maestro completo (CV ATS + Portfolio) |
 | `profile/backups` | Solo usuarios autorizados | Últimos 5 snapshots automáticos para Rollback |
-| `applications/{id}` | Solo usuarios autorizados | Historial de postulaciones, folios `EMP-XX` + PDF ATS Base64 |
+| `applications/{appId}` | Solo usuarios autorizados | Cabecera liviana de postulaciones, folios `EMP-XX`, estado y score ATS |
+| `application_documents/{appId}` | Solo usuarios autorizados | (1:1) PDF ATS Base64, snapshot limpio, carta de presentación y mensajes |
+| `application_interviews/{appId}` | Solo usuarios autorizados | (1:1) Ficha de entrevista, investigación de empresa IA y post-entrevista |
+| `application_study_notes/{noteId}` | Solo usuarios autorizados | (1:N `applicationId`) Apuntes de estudio y fragmentos del simulador IA |
 | `authorized_emails/{email}` | Lectura propia/Admin · Escritura Admin | Correos Google adicionales autorizados |
 | `settings/ai` | Solo usuarios autorizados | Proveedor IA, modelo, endpoint personalizado y API Key privada |
 

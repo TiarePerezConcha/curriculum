@@ -819,11 +819,11 @@ async function resolveAvailableGeminiModel(apiKey, failedModel = '') {
     return models.find(m => /^gemini-/i.test(m) && !/(embedding|tts|imagen)/i.test(m)) || models[0];
 }
 
-async function callGeminiGenerate(apiKey, modelName, prompt, expectJson = true) {
+async function callGeminiGenerate(apiKey, modelName, prompt, expectJson = true, options = {}) {
     const cleanModel = String(modelName || 'gemini-3.5-flash-lite').replace(/^models\//, '').trim();
     const generationConfig = expectJson
-        ? { temperature: 0.35, responseMimeType: 'application/json' }
-        : { temperature: 0.2, maxOutputTokens: 40 };
+        ? { temperature: options.temperature ?? 0.35, responseMimeType: 'application/json', maxOutputTokens: options.maxOutputTokens || 4096 }
+        : { temperature: options.temperature ?? 0.45, maxOutputTokens: options.maxOutputTokens || 4096 };
 
     const tryOnce = async (targetModel) => {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
@@ -899,7 +899,7 @@ export async function testAIConnection(aiSettings) {
 
     if (provider === 'gemini') {
         const initialModel = model.trim() || 'gemini-3.5-flash-lite';
-        const { resolvedModel } = await callGeminiGenerate(apiKey, initialModel, 'Responde solo con: OK', false);
+        const { resolvedModel } = await callGeminiGenerate(apiKey, initialModel, 'Responde solo con: OK', false, { maxOutputTokens: 40, temperature: 0.2 });
         return { ok: true, resolvedModel };
     }
 

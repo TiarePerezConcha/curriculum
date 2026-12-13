@@ -338,15 +338,15 @@ html.dark .ats-paper-wrapper {
 }
 
 .rainbow-live-sweep {
-    background: linear-gradient(125deg, hsl(var(--rb-hue), 82%, 48%), hsl(calc(var(--rb-hue) + 28), 84%, 44%)) !important;
+    background: linear-gradient(125deg, hsl(var(--rb-hue), 48%, 46%), hsl(calc(var(--rb-hue) + 22), 46%, 40%)) !important;
 }
 
 .rainbow-live-border {
-    border-color: hsl(var(--rb-hue), 82%, 52%) !important;
+    border-color: hsla(var(--rb-hue), 44%, 52%, 0.55) !important;
 }
 
 .rainbow-live-text {
-    background-image: linear-gradient(95deg, hsl(var(--rb-hue), 82%, 48%), hsl(calc(var(--rb-hue) + 28), 84%, 44%)) !important;
+    background-image: linear-gradient(95deg, hsl(var(--rb-hue), 48%, 44%), hsl(calc(var(--rb-hue) + 22), 46%, 38%)) !important;
     -webkit-background-clip: text !important;
     background-clip: text !important;
     color: transparent !important;
