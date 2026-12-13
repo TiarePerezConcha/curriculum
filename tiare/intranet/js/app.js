@@ -695,14 +695,16 @@ function bindWorkspaceUI() {
     });
     document.getElementById('btn-apply-coach-to-profile')?.addEventListener('click', handleApplyCoachChatToProfile);
 
-    // Configurador de Base de Datos (Firebase / Supabase / Local)
+    // Configurador de Base de Datos (Firebase / Supabase / Local) + Formulario de Contacto No-Code
     document.getElementById('btn-download-fb-config')?.addEventListener('click', handleDownloadFirebaseConfigFile);
+    document.getElementById('btn-copy-firestore-rules')?.addEventListener('click', handleCopyFirestoreRules);
     document.getElementById('btn-apply-fb-override')?.addEventListener('click', handleApplyFirebaseOverride);
     document.getElementById('btn-reset-fb-override')?.addEventListener('click', () => {
         clearCustomFirebaseOverride();
         showToast('Restaurando configuración Firebase del proyecto...', 'info');
         setTimeout(() => window.location.reload(), 600);
     });
+    document.getElementById('btn-save-contact-form-settings')?.addEventListener('click', handleSaveContactFormSettings);
 
     // Settings: Authorized emails
     document.getElementById('form-add-email')?.addEventListener('submit', handleAddAuthorizedEmail);
@@ -2601,6 +2603,7 @@ function hydrateProfileForm() {
 
     renderExtraSocialsEditor();
     renderPublicMediaStatus();
+    hydrateContactFormSettings();
 
     jsonManuallyEdited = false;
     syncJsonEditorFromState();
@@ -2795,7 +2798,8 @@ function collectProfileFromForm() {
             contactHandwriting: val('prof-contact-handwriting'),
             brandSuffix: val('prof-brand-suffix'),
             footerTagline: val('prof-footer-tagline'),
-            web3formsKey: val('prof-web3forms-key')
+            web3formsKey: val('prof-web3forms-key'),
+            contactFormEndpoint: state.profile.personal?.contactFormEndpoint || ''
         },
         summaryBase: val('prof-summary'),
         portfolioHeroBio: heroBioVal,
@@ -3311,6 +3315,93 @@ function handleApplyFirebaseOverride() {
         setTimeout(() => window.location.reload(), 700);
     } catch (err) {
         showToast(err.message, 'warning');
+    }
+}
+
+async function handleCopyFirestoreRules() {
+    const adminEmail = (document.getElementById('db-fb-adminEmail')?.value || '').trim().toLowerCase() || 'tu.correo@gmail.com';
+    const rulesText = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isPrimaryAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['${adminEmail}'];
+    }
+    function isAuthorizedUser() {
+      return isPrimaryAdmin() || (
+        request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email.lower()))
+      );
+    }
+    match /authorized_emails/{emailDoc} {
+      allow read: if request.auth != null && request.auth.token.email_verified == true && (isPrimaryAdmin() || request.auth.token.email.lower() == emailDoc);
+      allow write: if isPrimaryAdmin();
+    }
+    match /applications/{appId} { allow read, write: if isAuthorizedUser(); }
+    match /profile/{docId} { allow read, write: if isAuthorizedUser(); }
+    match /settings/{docId} { allow read, write: if isAuthorizedUser(); }
+    match /public_portfolio/{docId} { allow read: if true; allow write: if isAuthorizedUser(); }
+  }
+}`;
+    try {
+        await navigator.clipboard.writeText(rulesText);
+        showToast(`✅ Reglas de seguridad (firestore.rules) copiadas con "${adminEmail}". Pégalas en Firebase Console → Firestore → Reglas y haz clic en Publicar.`, 'success');
+    } catch {
+        showToast('No se pudo copiar automáticamente; abre tiare/intranet/firestore.rules.', 'warning');
+    }
+}
+
+function hydrateContactFormSettings() {
+    const p = state.profile.personal || {};
+    const web3 = (p.web3formsKey || '').trim();
+    const formspree = (p.contactFormEndpoint || '').trim();
+    const wEl = document.getElementById('settings-web3forms-key');
+    const fEl = document.getElementById('settings-formspree-url');
+    if (wEl) wEl.value = web3;
+    if (fEl) fEl.value = formspree;
+
+    const isConfigured = Boolean(web3 || formspree);
+    document.getElementById('contact-form-missing-alert')?.classList.toggle('hidden', isConfigured);
+
+    const badge = document.getElementById('contact-form-status-badge');
+    if (badge) {
+        if (web3) {
+            badge.textContent = '✓ Activo con Web3Forms';
+            badge.className = 'text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+        } else if (formspree) {
+            badge.textContent = '✓ Activo con Formspree / Custom';
+            badge.className = 'text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+        } else {
+            badge.textContent = '⚠️ Sin configurar (No recibe mensajes)';
+            badge.className = 'text-xs font-mono font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300';
+        }
+    }
+}
+
+async function handleSaveContactFormSettings() {
+    const web3 = (document.getElementById('settings-web3forms-key')?.value || '').trim();
+    const formspree = (document.getElementById('settings-formspree-url')?.value || '').trim();
+
+    state.profile.personal = state.profile.personal || {};
+    state.profile.personal.web3formsKey = web3;
+    state.profile.personal.contactFormEndpoint = formspree;
+
+    const profWeb3 = document.getElementById('prof-web3forms-key');
+    if (profWeb3) profWeb3.value = web3;
+
+    try {
+        state.profile = await storageService.saveProfile(state.profile, { createBackup: false });
+        await storageService.publishPublicPortfolio(state.profile);
+        hydrateContactFormSettings();
+        if (web3 || formspree) {
+            showToast('✅ Formulario "Enviar mensaje directo" guardado y activado en tu Portfolio Público.', 'success');
+        } else {
+            showToast('⚠️ Claves borradas: el formulario de mensaje directo permanecerá oculto hasta que configures Web3Forms o Formspree.', 'warning');
+        }
+    } catch (err) {
+        showToast(`Error guardando configuración de contacto: ${err.message}`, 'error');
     }
 }
 

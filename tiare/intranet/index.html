@@ -115,7 +115,7 @@
 
         <!-- TOP NAVBAR -->
         <header class="sticky top-0 z-40 bg-white/85 dark:bg-[#0B1120]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-            <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12 h-16 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-3 min-w-0">
                     <span class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md flex-shrink-0">
                         TP
@@ -185,7 +185,7 @@
         </header>
 
         <!-- MAIN WORKSPACE -->
-        <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        <main class="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-6 space-y-5">
 
             <!-- ALERTAS GLOBALES SI NO HAY BASE DE DATOS O API KEY CONECTADA -->
             <div id="global-no-db-alert" class="hidden p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/45 text-rose-900 dark:text-rose-100 flex flex-wrap items-center justify-between gap-3">
@@ -1509,6 +1509,60 @@
                     </div>
                 </div>
 
+                <!-- PANEL FORMULARIO "ENVIAR MENSAJE DIRECTO" (GUÍA NO-CODE PARA RECIBIR CORREOS EN TU PORTFOLIO) -->
+                <div class="bg-white dark:bg-slate-900 border-2 border-blue-500/30 rounded-3xl p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                        <div class="space-y-1">
+                            <span class="text-[11px] font-mono font-extrabold uppercase text-blue-600 dark:text-blue-400">Contacto del Portfolio Público (Sin saber programar)</span>
+                            <h3 class="text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-envelope-open-text text-blue-500"></i> Configurar "Enviar mensaje directo" a tu Correo
+                            </h3>
+                        </div>
+                        <span id="contact-form-status-badge" class="text-xs font-mono font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800">Sin configurar</span>
+                    </div>
+
+                    <!-- Alerta automática cuando no hay Web3Forms ni Formspree configurado -->
+                    <div id="contact-form-missing-alert" class="hidden p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-400/60 text-amber-950 dark:text-amber-100 text-xs sm:text-sm font-bold flex items-start gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400 text-base mt-0.5"></i>
+                        <span>
+                            <strong>Aviso importante:</strong> todavía no has configurado un servicio de envío de correos (Web3Forms o Formspree). Mientras esto quede vacío, <strong>NO recibirás mensajes desde el formulario "Enviar mensaje directo"</strong> (el formulario permanecerá oculto en tu web pública y solo se mostrará tu correo para copiar).
+                        </span>
+                    </div>
+
+                    <div class="grid lg:grid-cols-12 gap-6 items-start">
+                        <!-- Paso a paso amigable sin programación -->
+                        <div class="lg:col-span-6 p-4 rounded-2xl bg-blue-500/[0.06] border border-blue-500/25 space-y-3 text-xs">
+                            <p class="font-extrabold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-list-ol"></i> Paso a paso en 1 minuto (100% gratis, sin código):
+                            </p>
+                            <ol class="space-y-2 text-slate-700 dark:text-slate-300 list-decimal list-inside leading-relaxed">
+                                <li>Abre <a href="https://web3forms.com/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 font-bold underline">web3forms.com ↗</a> (no requiere tarjeta ni cuenta compleja).</li>
+                                <li>Escribe el <strong>correo donde quieres recibir mensajes</strong> y haz clic en <strong>"Create Your Access Key"</strong>.</li>
+                                <li>Abre tu correo, copia el código (Access Key) que te llegó y pégalo en el campo de la derecha.</li>
+                                <li>Haz clic en <strong>Guardar y Activar Formulario</strong>. ¡Listo!</li>
+                            </ol>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-blue-500/20">
+                                <strong>Alternativa:</strong> también puedes usar <a href="https://formspree.io/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 font-bold underline">Formspree.io ↗</a> pegando su URL (ej. <code class="font-mono">https://formspree.io/f/tuCodigo</code>).
+                            </p>
+                        </div>
+
+                        <!-- Campos de configuración -->
+                        <div class="lg:col-span-6 space-y-3 text-xs">
+                            <div class="space-y-1">
+                                <label class="font-bold text-slate-700 dark:text-slate-300">Opción A (Recomendada): Clave de Web3Forms (Access Key)</label>
+                                <input id="settings-web3forms-key" type="text" placeholder="Ej: fdeed13b-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs sm:text-sm">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="font-bold text-slate-700 dark:text-slate-300">Opción B (Alternativa): URL de Formspree u otro servicio</label>
+                                <input id="settings-formspree-url" type="url" placeholder="Ej: https://formspree.io/f/tu_id (opcional si ya pusiste Web3Forms)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs sm:text-sm">
+                            </div>
+                            <button id="btn-save-contact-form-settings" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-paper-plane"></i> Guardar y Activar Formulario de Contacto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- PANEL CONFIGURACIÓN Y CONEXIÓN DE BASE DE DATOS (FIREBASE RECOMENDADO + DIAGRAMA SUPABASE / LOCAL) -->
                 <div class="bg-white dark:bg-slate-900 border-2 border-amber-500/30 rounded-3xl p-6 space-y-6">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -1524,13 +1578,16 @@
                     <div class="grid xl:grid-cols-12 gap-6 items-start">
                         <!-- Izquierda: Configurador Firebase para nuevos usuarios que clonen -->
                         <div class="xl:col-span-6 space-y-4">
-                            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1">
+                            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
                                 <p class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-fire text-amber-500"></i> Opción 1 (Recomendada — $0 sin pausas): Cloud Firestore + Google Auth
+                                    <i class="fa-solid fa-fire text-amber-500"></i> Opción 1 (Recomendada — $0 sin pausas): Guía paso a paso sin saber programar
                                 </p>
-                                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                                    Si clonaste este repositorio, pega aquí los datos de tu proyecto Firebase (<code class="font-mono">firebaseConfig</code>) y tu correo Google principal para generar automáticamente tu archivo <code class="font-mono">firebase-config.js</code> o probarlo en este navegador.
-                                </p>
+                                <ol class="text-xs text-slate-700 dark:text-slate-300 list-decimal list-inside space-y-1 leading-relaxed">
+                                    <li>Entra a <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" class="text-amber-700 dark:text-amber-300 font-bold underline">Firebase Console ↗</a> con tu Gmail y crea un proyecto gratuito (Plan Spark).</li>
+                                    <li>En el menú izquierdo abre <strong>Authentication → Sign-in method</strong> y activa <strong>Google</strong> (añade tu dominio en <em>Authorized domains</em>).</li>
+                                    <li>Abre <strong>Firestore Database → Crear base de datos</strong> y en la pestaña <strong>Reglas</strong> pega las reglas que copias con el botón de abajo.</li>
+                                    <li>En <strong>Configuración del proyecto → Tus apps → Web (&lt;/&gt;)</strong> copia los 6 datos y pégalos aquí abajo.</li>
+                                </ol>
                             </div>
 
                             <div class="grid sm:grid-cols-2 gap-3 text-xs">
@@ -1567,6 +1624,9 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <button id="btn-download-fb-config" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-sm flex items-center gap-1.5">
                                     <i class="fa-solid fa-download"></i> Descargar firebase-config.js
+                                </button>
+                                <button id="btn-copy-firestore-rules" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5" title="Copia las reglas de seguridad ya listas con tu correo para pegarlas en Firebase Console">
+                                    <i class="fa-solid fa-shield-halved"></i> Copiar Reglas (firestore.rules)
                                 </button>
                                 <button id="btn-apply-fb-override" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
                                     <i class="fa-solid fa-plug"></i> Probar mi Firebase aquí

@@ -317,20 +317,23 @@ function renderPortfolio(data) {
     bioEl.textContent = bioText;
     bioEl.classList.toggle('hidden', !bioText);
 
-    // Estadísticas / Etiquetas Hero (se omiten si están vacías)
+    // Estadísticas / Etiquetas Hero (se omiten si están vacías; si trae ∞ lo reemplaza por texto/ícono positivo)
     const statsGrid = document.getElementById('hero-stats-grid');
     const stats = Array.isArray(data.portfolioStats) ? data.portfolioStats.filter(s => s.value || s.label) : [];
     if (stats.length > 0) {
         statsGrid.classList.remove('hidden');
         statsGrid.innerHTML = stats.map(st => {
             const c = getColor(st.color);
+            const isInfinity = String(st.value || '').trim() === '∞' || /fa-infinity/i.test(st.icon || '');
+            const displayIcon = isInfinity ? 'fa-solid fa-thumbs-up' : (st.icon || 'fa-solid fa-star');
+            const displayValue = String(st.value || '').trim() === '∞' ? '¡Siempre!' : st.value;
             return `
                 <div class="stat-hero-card portfolio-card p-4 rounded-2xl flex items-center gap-3">
                     <span class="stat-icon-wrap ${c.box}">
-                        <i class="${escapeHtml(st.icon || 'fa-solid fa-star')} text-sm"></i>
+                        <i class="${escapeHtml(displayIcon)} text-sm"></i>
                     </span>
                     <div>
-                        <p class="text-2xl font-extrabold text-blue-600 dark:text-blue-400 font-heading leading-none">${escapeHtml(st.value)}</p>
+                        <p class="text-xl sm:text-2xl font-extrabold text-blue-600 dark:text-blue-400 font-heading leading-none">${escapeHtml(displayValue)}</p>
                         <p class="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight mt-1">${escapeHtml(st.label)}</p>
                     </div>
                 </div>
@@ -339,6 +342,9 @@ function renderPortfolio(data) {
     } else {
         statsGrid.classList.add('hidden');
     }
+
+    // Etiquetas y títulos automáticos según el área profesional del contenido cargado
+    applyDynamicAreaLabels(data);
 
     // Columna de Foto (soporta foto en Firestore public_portfolio/media O URL; se omite si está vacía)
     const bioCol = document.getElementById('hero-bio-col');
@@ -611,10 +617,24 @@ function renderPortfolio(data) {
 
         const formCol = document.getElementById('contact-form-col');
         const infoCol = document.getElementById('contact-info-col');
-        if (p.web3formsKey && p.web3formsKey.trim()) {
+        const formEl = document.getElementById('contact-direct-form');
+        const accessKeyInput = document.getElementById('web3forms-access-key');
+        const hasWeb3 = Boolean(p.web3formsKey && p.web3formsKey.trim());
+        const hasCustomEndpoint = Boolean(p.contactFormEndpoint && p.contactFormEndpoint.trim());
+
+        if (hasWeb3 || hasCustomEndpoint) {
             formCol.classList.remove('hidden');
             infoCol.className = 'lg:col-span-5 space-y-6';
-            document.getElementById('web3forms-access-key').value = p.web3formsKey.trim();
+            if (hasCustomEndpoint && !hasWeb3) {
+                if (formEl) formEl.setAttribute('action', p.contactFormEndpoint.trim());
+                if (accessKeyInput) accessKeyInput.disabled = true;
+            } else {
+                if (formEl) formEl.setAttribute('action', 'https://api.web3forms.com/submit');
+                if (accessKeyInput) {
+                    accessKeyInput.disabled = false;
+                    accessKeyInput.value = p.web3formsKey.trim();
+                }
+            }
             document.getElementById('web3forms-subject').value = `Nuevo Mensaje desde el Portfolio de ${shortName}`;
         } else {
             formCol.classList.add('hidden');
@@ -643,6 +663,114 @@ function renderPortfolio(data) {
     if (creditEl) {
         creditEl.classList.toggle('hidden', isTiareOwnSite);
     }
+}
+
+function applyDynamicAreaLabels(data) {
+    const p = data.personal || {};
+    const corpus = [
+        p.headline,
+        p.roleSubtitle,
+        data.summaryBase,
+        ...(data.skillCategories || []).map(c => `${c.label} ${(c.skills || []).join(' ')}`),
+        ...(data.projects || []).map(pr => `${pr.name} ${pr.categoryLabel} ${(pr.tech || []).join(' ')}`),
+        ...(data.experiences || []).map(e => `${e.role} ${e.company}`)
+    ].join(' ').toLowerCase();
+
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el && text) el.textContent = text;
+    };
+
+    let preset = {
+        skillsBadge: 'Habilidades & Herramientas',
+        skillsTitle: 'Competencias & Herramientas',
+        skillsSub: 'Herramientas, metodologías y competencias aplicadas activamente en proyectos y trabajo diario.',
+        projectsBadge: 'Proyectos & Logros',
+        projectsTitle: 'Proyectos destacados',
+        expBadge: 'Experiencia Laboral',
+        expTitle: 'Mi experiencia',
+        eduBadge: 'Educación & Certificaciones',
+        eduTitle: 'Formación académica y certificaciones',
+        contactBadge: 'Hablemos'
+    };
+
+    if (/\b(react|node|java|python|javascript|typescript|sql|docker|aws|azure|inform[aá]tica|programador|software|full-?stack|ciberseguridad|qa|devops|cloud)\b/i.test(corpus)) {
+        preset = {
+            skillsBadge: 'Stack Tecnológico',
+            skillsTitle: 'Tecnologías & Herramientas',
+            skillsSub: 'Herramientas y tecnologías utilizadas activamente para diseñar y construir soluciones digitales.',
+            projectsBadge: 'Proyectos Destacados',
+            projectsTitle: 'Mis proyectos',
+            expBadge: 'Experiencia Laboral',
+            expTitle: 'Mi experiencia',
+            eduBadge: 'Educación & Certificaciones',
+            eduTitle: 'Formación académica y certificaciones',
+            contactBadge: 'Hablemos'
+        };
+    } else if (/\b(dise[ñn]o|ux|ui|figma|photoshop|illustrator|marketing|branding|social media|contenido|publicidad|arquitectura)\b/i.test(corpus)) {
+        preset = {
+            skillsBadge: 'Herramientas & Especialidades',
+            skillsTitle: 'Especialidades & Herramientas',
+            skillsSub: 'Programas, disciplinas creativas y metodologías aplicadas en proyectos reales.',
+            projectsBadge: 'Portfolio Creativo',
+            projectsTitle: 'Trabajos y proyectos',
+            expBadge: 'Trayectoria Profesional',
+            expTitle: 'Mi trayectoria',
+            eduBadge: 'Formación & Cursos',
+            eduTitle: 'Estudios y especializaciones',
+            contactBadge: 'Trabajemos juntos'
+        };
+    } else if (/\b(enfermer|medic|salud|kinesiolog|psicolog|nutrici|cl[ií]nic|odontolog|hospital|paciente)\b/i.test(corpus)) {
+        preset = {
+            skillsBadge: 'Competencias Clínicas',
+            skillsTitle: 'Competencias & Especialidades',
+            skillsSub: 'Áreas de atención, protocolos y habilidades aplicadas al cuidado y bienestar.',
+            projectsBadge: 'Programas & Casos',
+            projectsTitle: 'Iniciativas y programas',
+            expBadge: 'Experiencia Clínica',
+            expTitle: 'Trayectoria asistencial',
+            eduBadge: 'Formación & Especialidades',
+            eduTitle: 'Formación académica y cursos',
+            contactBadge: 'Contacto Profesional'
+        };
+    } else if (/\b(administraci[oó]n|finanzas|contab|contador|recursos humanos|rr\.?hh|comercial|ventas|log[ií]stica|derecho|abogad|auditor)\b/i.test(corpus)) {
+        preset = {
+            skillsBadge: 'Competencias & Gestión',
+            skillsTitle: 'Competencias & Herramientas',
+            skillsSub: 'Herramientas de gestión, análisis y liderazgo aplicadas a resultados.',
+            projectsBadge: 'Logros & Proyectos',
+            projectsTitle: 'Hitos y proyectos clave',
+            expBadge: 'Trayectoria Laboral',
+            expTitle: 'Experiencia profesional',
+            eduBadge: 'Educación & Diplomados',
+            eduTitle: 'Formación académica y certificaciones',
+            contactBadge: 'Conectemos'
+        };
+    } else if (/\b(docente|profesor|pedagog|educaci[oó]n|ense[ñn]anza|aula|colegio|escuela)\b/i.test(corpus)) {
+        preset = {
+            skillsBadge: 'Metodologías & Competencias',
+            skillsTitle: 'Competencias Pedagógicas',
+            skillsSub: 'Estrategias de enseñanza, herramientas educativas y acompañamiento formativo.',
+            projectsBadge: 'Iniciativas Educativas',
+            projectsTitle: 'Proyectos y talleres',
+            expBadge: 'Experiencia Docente',
+            expTitle: 'Trayectoria educativa',
+            eduBadge: 'Formación Académica',
+            eduTitle: 'Títulos y perfeccionamientos',
+            contactBadge: 'Contacto'
+        };
+    }
+
+    setText('badge-skills', preset.skillsBadge);
+    setText('title-skills', preset.skillsTitle);
+    setText('subtitle-skills', preset.skillsSub);
+    setText('badge-projects', preset.projectsBadge);
+    setText('title-projects', preset.projectsTitle);
+    setText('badge-experience', preset.expBadge);
+    setText('title-experience', preset.expTitle);
+    setText('badge-education', preset.eduBadge);
+    setText('title-education', preset.eduTitle);
+    setText('badge-contact', preset.contactBadge);
 }
 
 function showEmptyTemplateMode() {

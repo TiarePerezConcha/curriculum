@@ -163,12 +163,24 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
                 ${stats.length === 0 ? '<p class="text-xs text-slate-500 italic">Sin métricas todavía. Usa "+ Agregar Etiqueta" para crear una.</p>' : ''}
                 ${stats.map((st, idx) => `
                     <div class="grid sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-cyan-50/40 dark:bg-slate-800/50 border border-cyan-200/70 dark:border-slate-700 items-center">
-                        <input data-stat-idx="${idx}" data-field="value" value="${esc(st.value)}" placeholder="Ej: +3" class="sm:col-span-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
-                        <input data-stat-idx="${idx}" data-field="label" value="${esc(st.label)}" placeholder="Ej: Años de experiencia" class="sm:col-span-6 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm">
-                        <select data-stat-idx="${idx}" data-field="color" class="sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                        <input data-stat-idx="${idx}" data-field="value" value="${esc(st.value)}" placeholder="Ej: +3 o ¡Siempre!" class="sm:col-span-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+                        <input data-stat-idx="${idx}" data-field="label" value="${esc(st.label)}" placeholder="Ej: Años de experiencia" class="sm:col-span-4 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm">
+                        <select data-stat-idx="${idx}" data-field="icon" class="sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                            ${[
+                                ['fa-solid fa-thumbs-up', '👍 Pulgar arriba'],
+                                ['fa-regular fa-face-smile-beam', '😊 Cara sonriente'],
+                                ['fa-solid fa-briefcase', '💼 Maletín'],
+                                ['fa-solid fa-code-branch', '🔀 Proyectos'],
+                                ['fa-solid fa-shield-halved', '🛡️ Escudo'],
+                                ['fa-solid fa-rocket', '🚀 Cohete'],
+                                ['fa-solid fa-award', '🏆 Logro'],
+                                ['fa-solid fa-star', '⭐ Estrella']
+                            ].map(([val, lbl]) => `<option value="${val}" ${st.icon === val ? 'selected' : ''}>${lbl}</option>`).join('')}
+                        </select>
+                        <select data-stat-idx="${idx}" data-field="color" class="sm:col-span-2 px-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
                             ${['blue', 'indigo', 'purple', 'cyan', 'emerald', 'amber'].map(c => `<option value="${c}" ${st.color === c ? 'selected' : ''}>${c}</option>`).join('')}
                         </select>
-                        <button type="button" data-del-stat="${idx}" class="sm:col-span-2 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold">Eliminar</button>
+                        <button type="button" data-del-stat="${idx}" class="sm:col-span-1 px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold">✕</button>
                     </div>
                 `).join('')}
             </div>
