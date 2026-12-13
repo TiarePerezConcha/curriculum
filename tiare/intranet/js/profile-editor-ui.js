@@ -344,15 +344,33 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
                 ${education.length === 0 ? '<p class="text-xs text-slate-500 italic">Sin estudios registrados todavía. Usa "+ Agregar Estudio".</p>' : ''}
                 ${education.map((ed, idx) => `
                     <div class="p-3.5 rounded-2xl bg-amber-50/40 dark:bg-slate-800/40 border border-amber-500/25 space-y-2.5">
-                        <div class="grid sm:grid-cols-3 gap-2">
-                            <input data-edu-idx="${idx}" data-field="degree" value="${esc(ed.degree)}" placeholder="Título / Carrera" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold">
-                            <input data-edu-idx="${idx}" data-field="institution" value="${esc(ed.institution)}" placeholder="Institución" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
-                            <div class="flex gap-2">
-                                <input data-edu-idx="${idx}" data-field="period" value="${esc(ed.period)}" placeholder="Periodo" class="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
-                                <button type="button" data-del-edu="${idx}" class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-xs font-bold">✕</button>
-                            </div>
+                        <div class="grid sm:grid-cols-12 gap-2 items-center">
+                            <input data-edu-idx="${idx}" data-field="degree" value="${esc(ed.degree)}" placeholder="Título / Carrera" class="sm:col-span-4 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold">
+                            <input data-edu-idx="${idx}" data-field="institution" value="${esc(ed.institution)}" placeholder="Institución" class="sm:col-span-3 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm">
+                            <input data-edu-idx="${idx}" data-field="period" value="${esc(ed.period)}" placeholder="Periodo" class="sm:col-span-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                            <input data-edu-idx="${idx}" data-field="url" value="${esc(ed.url || '')}" placeholder="URL credencial (opcional)" class="sm:col-span-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                            <button type="button" data-del-edu="${idx}" class="sm:col-span-1 px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-xs font-bold">✕</button>
                         </div>
                         <input data-edu-idx="${idx}" data-field="details" value="${esc(ed.details)}" placeholder="Detalle opcional (mención, ramos clave, estado...)" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/60 dark:border-slate-700/60">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5">
+                                    <i class="fa-solid fa-paperclip"></i> ${ed.fileDataUrl ? 'Cambiar archivo' : 'Subir archivo (PDF / JPG / PNG)'}
+                                    <input type="file" data-edu-file="${idx}" accept=".pdf,image/*" class="hidden">
+                                </label>
+                                ${ed.fileDataUrl ? `
+                                    <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1">
+                                        <i class="fa-solid fa-file-circle-check"></i> ${esc(ed.fileName || 'Título adjunto')}${ed.fileSizeKb ? ` (${ed.fileSizeKb} KB)` : ''}
+                                    </span>
+                                    <button type="button" data-view-edu-file="${idx}" class="px-2.5 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                                        <i class="fa-solid fa-eye mr-1"></i>Ver
+                                    </button>
+                                    <button type="button" data-remove-edu-file="${idx}" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
+                                        Quitar archivo
+                                    </button>
+                                ` : '<span class="text-[11px] text-slate-400">Sin archivo adjunto (opcional)</span>'}
+                            </div>
+                        </div>
                     </div>
                 `).join('')}
             </div>
@@ -592,9 +610,44 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
             syncJson();
         });
     });
+    root.querySelectorAll('[data-edu-file]').forEach(input => {
+        input.addEventListener('change', async () => {
+            const idx = Number(input.dataset.eduFile);
+            const file = input.files?.[0];
+            if (!file) return;
+            try {
+                const processed = await processCertificateFile(file);
+                if (processed) {
+                    profile.education[idx].fileDataUrl = processed.fileDataUrl;
+                    profile.education[idx].fileName = processed.fileName;
+                    profile.education[idx].fileSizeKb = processed.fileSizeKb;
+                    rerenderOpening('sec-education');
+                }
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                input.value = '';
+            }
+        });
+    });
+    root.querySelectorAll('[data-view-edu-file]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const ed = profile.education[Number(btn.dataset.viewEduFile)];
+            if (ed?.fileDataUrl) openDataUrlInNewTab(ed.fileDataUrl);
+        });
+    });
+    root.querySelectorAll('[data-remove-edu-file]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.removeEduFile);
+            delete profile.education[idx].fileDataUrl;
+            delete profile.education[idx].fileName;
+            delete profile.education[idx].fileSizeKb;
+            rerenderOpening('sec-education');
+        });
+    });
     bindAddBtn('btn-add-edu', 'sec-education', () => {
         profile.education = profile.education || [];
-        profile.education.unshift({ id: `edu-${Date.now()}`, degree: '', institution: '', period: '', details: '' });
+        profile.education.unshift({ id: `edu-${Date.now()}`, degree: '', institution: '', period: '', url: '', details: '' });
     });
 
     // Certifications + File Upload

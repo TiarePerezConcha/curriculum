@@ -1587,3 +1587,32 @@ REGLAS DE LA SIMULACIÓN:
     const res = await callFreeformLLM(prompt, systemRole, aiSettings, 0.5);
     return { reply: res.text, resolvedModel: res.resolvedModel };
 }
+
+/**
+ * Investigación opcional de la empresa con IA antes de la entrevista (solo cuando no es anónima).
+ */
+export async function researchCompanyForInterviewAI(application, profile, aiSettings) {
+    const company = (application?.company || '').trim();
+    const jobTitle = (application?.jobTitle || '').trim() || 'Vacante';
+    const location = (profile?.personal?.location || 'Chile / LATAM').trim();
+
+    const systemRole = 'Eres un analista de mercado laboral y coach de entrevistas experto en investigación previa de empresas en Chile y Latinoamérica. Si no conoces datos recientes o exactos de una empresa pequeña/privada, dilo con honestidad y explica qué revisar en su web/LinkedIn sin inventar hechos falsos.';
+
+    const prompt = `Necesito un BRIEFING PRÁCTICO DE INVESTIGACIÓN sobre la empresa "${company}" antes de ir a una entrevista para el cargo "${jobTitle}" (ubicación de referencia: ${location}).
+
+CONTEXTO DE LA OFERTA:
+${(application?.offerText || '').slice(0, 2500)}
+
+NOTAS ADICIONALES DE LA ENTREVISTA:
+${application?.notes || 'Ninguna'}
+
+ENTREGA ESTAS 5 SECCIONES CLARAS Y DIRECTAS:
+1. **🏢 Quién es ${company} y a qué se dedica**: rubro, modelo de negocio, productos/servicios principales y tipo de clientes (si es una empresa pequeña o poco documentada, indícalo con honestidad y deduce el perfil desde la oferta).
+2. **🎯 Posibles desafíos del área para el cargo "${jobTitle}"**: qué dolores o prioridades suele tener una empresa de este rubro al contratar este perfil.
+3. **💡 Puntos clave para destacar tu valor**: 3 ideas concretas de cómo conectar la entrevista con el negocio de esta empresa para demostrar que investigaste.
+4. **❓ 4 Preguntas inteligentes que TÚ puedes hacerles al final**: preguntas estratégicas que causan excelente impresión.
+5. **🔍 Checklist de 5 minutos antes de entrar**: qué verificar rápido en Google, LinkedIn o el sitio web oficial de ${company} (noticias recientes, cultura, entrevistadores, etc.).`;
+
+    const res = await callFreeformLLM(prompt, systemRole, aiSettings, 0.4);
+    return { content: res.text, resolvedModel: res.resolvedModel };
+}

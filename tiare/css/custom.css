@@ -1068,25 +1068,25 @@ html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"
 }
 
 /* ============================================================================
-   MODO ARCOÍRIS DINÁMICO (ARRASTRE SUAVE POR TODOS LOS COLORES DE LA PALETA)
+   MODO ARCOÍRIS 100% SINCRONIZADO (RELOJ MAESTRO --rb-hue EN TODO EL SITIO)
+   Todos los segmentos, textos, botones, bordes y formas cambian juntos en
+   secuencia exacta sin desfase, tanto en modo claro como en modo oscuro.
    ============================================================================ */
-@keyframes rainbowSweep {
-    0%   { background-position: 0% 50%; }
-    50%  { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+:root {
+    --rb-hue: 220;
 }
 
-@keyframes rainbowBorderCycle {
-    0%   { border-color: #2563EB; box-shadow: 0 8px 26px -8px rgba(37, 99, 235, 0.25); }
-    16%  { border-color: #0891B2; box-shadow: 0 8px 26px -8px rgba(8, 145, 178, 0.25); }
-    32%  { border-color: #059669; box-shadow: 0 8px 26px -8px rgba(5, 150, 105, 0.25); }
-    48%  { border-color: #D97706; box-shadow: 0 8px 26px -8px rgba(217, 119, 6, 0.25); }
-    64%  { border-color: #DC2626; box-shadow: 0 8px 26px -8px rgba(220, 38, 38, 0.25); }
-    80%  { border-color: #E11D48; box-shadow: 0 8px 26px -8px rgba(225, 29, 72, 0.25); }
-    92%  { border-color: #7C3AED; box-shadow: 0 8px 26px -8px rgba(124, 58, 237, 0.25); }
-    100% { border-color: #2563EB; box-shadow: 0 8px 26px -8px rgba(37, 99, 235, 0.25); }
+body[data-accent="rainbow"] {
+    --rb-c1: hsl(var(--rb-hue), 82%, 48%);
+    --rb-c2: hsl(calc(var(--rb-hue) + 28), 84%, 44%);
+    --rb-light: hsl(var(--rb-hue), 88%, 64%);
+    --rb-soft: hsla(var(--rb-hue), 85%, 52%, 0.14);
+    --rb-border-light: hsla(var(--rb-hue), 78%, 55%, 0.55);
+    --rb-border-dark: hsla(var(--rb-hue), 85%, 62%, 0.48);
+    --rb-glow: hsla(var(--rb-hue), 85%, 54%, 0.34);
 }
 
+/* Fondos con degradado barrido sincronizado */
 body[data-accent="rainbow"] [data-bind="initials"],
 body[data-accent="rainbow"] nav [data-bind="cv-download"],
 body[data-accent="rainbow"] .hero-btn-primary,
@@ -1094,42 +1094,94 @@ body[data-accent="rainbow"] #contact-direct-form button[type="submit"],
 body[data-accent="rainbow"] #contacto,
 body[data-accent="rainbow"] #contacto-bg-overlay,
 body[data-accent="rainbow"] .bg-blue-600 {
-    background: linear-gradient(120deg, #2563EB, #0891B2, #059669, #0F766E, #D97706, #DC2626, #E11D48, #7C3AED, #4338CA, #2563EB) !important;
-    background-size: 380% 380% !important;
-    animation: rainbowSweep 11s ease infinite !important;
+    background: linear-gradient(125deg, var(--rb-c1), var(--rb-c2)) !important;
+    box-shadow: 0 8px 24px -6px var(--rb-glow) !important;
 }
 
-body[data-accent="rainbow"] #hero-name {
-    background-image: linear-gradient(120deg, #2563EB, #06B6D4, #10B981, #F59E0B, #EF4444, #EC4899, #8B5CF6, #2563EB) !important;
-    background-size: 360% 360% !important;
-    animation: rainbowSweep 9s ease infinite !important;
-}
-
+/* Cuadros detrás de la foto (Modo Claro y Modo Oscuro sincronizados) */
 body[data-accent="rainbow"] .hero-shape-purple,
 body[data-accent="rainbow"] .hero-shape-blue,
 html:not(.dark) body[data-accent="rainbow"] .hero-shape-purple,
 html:not(.dark) body[data-accent="rainbow"] .hero-shape-blue {
-    background: linear-gradient(120deg, #2563EB, #06B6D4, #10B981, #F59E0B, #EF4444, #EC4899, #8B5CF6, #2563EB) !important;
-    background-size: 360% 360% !important;
-    animation: rainbowSweep 9s linear infinite !important;
-    opacity: 0.58 !important;
+    background: linear-gradient(135deg, var(--rb-c1), var(--rb-light)) !important;
+    opacity: 0.42 !important;
+}
+html.dark body[data-accent="rainbow"] .hero-shape-purple,
+html.dark body[data-accent="rainbow"] .hero-shape-blue {
+    background: radial-gradient(circle, var(--rb-light), transparent 72%) !important;
+    opacity: 0.48 !important;
 }
 
-body[data-accent="rainbow"] .hero-photo-card,
-body[data-accent="rainbow"] .portfolio-card,
-body[data-accent="rainbow"] .tech-carousel-card,
-body[data-accent="rainbow"] #tech-detail-card > div {
-    animation: rainbowBorderCycle 11s linear infinite !important;
-}
-
+/* Textos destacados, nombre Hero, números de estadísticas y títulos */
+body[data-accent="rainbow"] #hero-name,
 body[data-accent="rainbow"] .stat-hero-card p:first-child,
 body[data-accent="rainbow"] .section-main-title:not(#title-contact) {
-    background-image: linear-gradient(120deg, #2563EB, #0891B2, #059669, #D97706, #DC2626, #E11D48, #7C3AED, #2563EB) !important;
-    background-size: 360% 360% !important;
+    background-image: linear-gradient(95deg, var(--rb-c1), var(--rb-c2)) !important;
     -webkit-background-clip: text !important;
     background-clip: text !important;
     color: transparent !important;
-    animation: rainbowSweep 11s linear infinite !important;
+}
+html.dark body[data-accent="rainbow"] #hero-name,
+html.dark body[data-accent="rainbow"] .stat-hero-card p:first-child,
+html.dark body[data-accent="rainbow"] .section-main-title:not(#title-contact) {
+    background-image: linear-gradient(95deg, var(--rb-light), var(--rb-c1)) !important;
+}
+
+/* Íconos, enlaces, etiquetas de educación y acentos de texto */
+body[data-accent="rainbow"] .text-blue-600,
+body[data-accent="rainbow"] #contact-direct-form .fa-paper-plane,
+body[data-accent="rainbow"] #habilidades svg,
+body[data-accent="rainbow"] nav a:hover,
+body[data-accent="rainbow"] footer a:hover {
+    color: var(--rb-c1) !important;
+}
+html.dark body[data-accent="rainbow"] .dark\:text-blue-400,
+html.dark body[data-accent="rainbow"] #contact-direct-form .fa-paper-plane,
+html.dark body[data-accent="rainbow"] #habilidades svg,
+html.dark body[data-accent="rainbow"] nav a:hover,
+html.dark body[data-accent="rainbow"] footer a:hover {
+    color: var(--rb-light) !important;
+}
+
+body[data-accent="rainbow"] #education-card-wrap .bg-blue-600\/10,
+body[data-accent="rainbow"] #education-timeline .bg-blue-100 {
+    background-color: var(--rb-soft) !important;
+    color: var(--rb-c1) !important;
+    border-color: var(--rb-border-light) !important;
+}
+html.dark body[data-accent="rainbow"] #education-timeline .dark\:bg-blue-950\/60 {
+    background-color: var(--rb-soft) !important;
+    color: var(--rb-light) !important;
+    border-color: var(--rb-border-dark) !important;
+}
+
+/* Bordes sincronizados en foto, tarjetas, tecnologías y detalle abierto (Claro y Oscuro) */
+html:not(.dark) body[data-accent="rainbow"] .hero-photo-card,
+html:not(.dark) body[data-accent="rainbow"] .portfolio-card,
+html:not(.dark) body[data-accent="rainbow"] .tech-carousel-card,
+html:not(.dark) body[data-accent="rainbow"] #tech-detail-card > div {
+    border-color: var(--rb-border-light) !important;
+}
+html:not(.dark) body[data-accent="rainbow"] .portfolio-card:hover,
+html:not(.dark) body[data-accent="rainbow"] .tech-carousel-card:hover,
+html:not(.dark) body[data-accent="rainbow"] .tech-carousel-card.active {
+    border-color: var(--rb-c1) !important;
+    box-shadow: 0 14px 30px -6px var(--rb-glow) !important;
+}
+html.dark body[data-accent="rainbow"] .hero-photo-card,
+html.dark body[data-accent="rainbow"] .portfolio-card,
+html.dark body[data-accent="rainbow"] .tech-carousel-card,
+html.dark body[data-accent="rainbow"] #tech-detail-card > div {
+    border-color: var(--rb-border-dark) !important;
+}
+html.dark body[data-accent="rainbow"] .hero-photo-card {
+    box-shadow: 0 0 36px var(--rb-glow) !important;
+}
+html.dark body[data-accent="rainbow"] .portfolio-card:hover,
+html.dark body[data-accent="rainbow"] .tech-carousel-card:hover,
+html.dark body[data-accent="rainbow"] .tech-carousel-card.active {
+    border-color: var(--rb-light) !important;
+    box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.55), 0 0 18px var(--rb-glow) !important;
 }
 
 /* Estilo alternativo de sección Contacto (SIEMPRE tiene prioridad sobre cualquier color principal) */

@@ -255,8 +255,7 @@ function renderPortfolio(data) {
         }
     });
     document.querySelectorAll('[data-bind="brand-name"]').forEach(el => {
-        const suffix = p.brandSuffix !== undefined ? p.brandSuffix : '.dev';
-        el.innerHTML = `${escapeHtml(shortName)}${suffix ? `<span class="text-blue-600 dark:text-blue-400">${escapeHtml(suffix)}</span>` : ''}`;
+        el.textContent = 'Mi Portafolio';
     });
 
     // Botones Descargar CV (soporta PDF guardado en Firestore public_portfolio/media O URL externa; se omite si está vacío)
@@ -346,13 +345,17 @@ function renderPortfolio(data) {
     // Etiquetas y títulos automáticos según el área profesional del contenido cargado
     applyDynamicAreaLabels(data);
 
-    // Columna de Foto (soporta foto en Firestore public_portfolio/media O URL; se omite si está vacía)
+    // Columna de Foto (soporta foto en Firestore public_portfolio/media O URL; si no hay foto, oculta la columna y expande+centra el Hero al 100%)
     const bioCol = document.getElementById('hero-bio-col');
     const photoCol = document.getElementById('hero-photo-col');
+    const ctaRow = document.getElementById('hero-cta-row');
+    const heroBioEl = document.getElementById('hero-bio');
     const resolvedPhoto = media.photoDataUrl || (p.photoUrl && p.photoUrl.trim()) || '';
     if (resolvedPhoto) {
         photoCol.classList.remove('hidden');
         bioCol.className = 'lg:col-span-7 space-y-6';
+        if (ctaRow) ctaRow.className = 'flex flex-wrap gap-4 pt-2';
+        if (heroBioEl) heroBioEl.className = 'text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed';
         const img = document.getElementById('hero-photo-img');
         img.src = resolvedPhoto;
         img.alt = fullName || shortName;
@@ -365,7 +368,10 @@ function renderPortfolio(data) {
         }
     } else {
         photoCol.classList.add('hidden');
-        bioCol.className = 'lg:col-span-12 max-w-4xl space-y-6';
+        bioCol.className = 'lg:col-span-12 w-full flex flex-col items-center text-center space-y-6';
+        if (ctaRow) ctaRow.className = 'flex flex-wrap justify-center gap-4 pt-2';
+        if (heroBioEl) heroBioEl.className = 'text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed max-w-4xl mx-auto';
+        if (statsGrid) statsGrid.classList.add('w-full');
     }
 
     // SECCIÓN TECNOLOGÍAS & HERRAMIENTAS (se omite si no hay datos)
@@ -503,8 +509,16 @@ function renderPortfolio(data) {
                 const badgeText = ed.institution && ed.period
                     ? `${ed.institution} · ${ed.period}`
                     : (ed.period || ed.institution || '');
+                const hasFile = Boolean(ed.fileDataUrl);
+                const hasUrl = Boolean(!hasFile && ed.url && ed.url.trim());
+                const clickableAttrs = hasFile
+                    ? `data-edu-download="${idx}" role="button" tabindex="0" title="Descargar certificado / título"`
+                    : (hasUrl ? `data-edu-url="${escapeHtml(ed.url.trim())}" role="button" tabindex="0" title="Abrir credencial académica"` : '');
+                const hoverClass = (hasFile || hasUrl)
+                    ? 'cursor-pointer hover:bg-blue-500/[0.05] rounded-xl pr-2 py-1 -my-1 transition-colors'
+                    : '';
                 return `
-                <div class="relative pl-6 border-l-2 border-blue-500/40 dark:border-blue-500/30 space-y-1.5">
+                <div ${clickableAttrs} class="relative pl-6 border-l-2 border-blue-500/40 dark:border-blue-500/30 space-y-1.5 ${hoverClass}">
                     <span class="absolute -left-[9px] top-1 w-4 h-4 rounded-full ${dotColors[idx % dotColors.length]} border-2 border-white dark:border-[#0F172A]"></span>
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <h5 class="text-base font-bold text-slate-900 dark:text-white font-heading">${escapeHtml(ed.degree)}</h5>
@@ -514,6 +528,38 @@ function renderPortfolio(data) {
                 </div>
             `;
             }).join('');
+
+            // Solo si subió archivo o URL en Educación: al pinchar descarga/abre directamente (si no subió nada, no hace nada)
+            document.querySelectorAll('[data-edu-download]').forEach(item => {
+                const triggerDownload = () => {
+                    const ed = education[Number(item.getAttribute('data-edu-download'))];
+                    if (!ed?.fileDataUrl) return;
+                    try {
+                        const [meta, b64] = ed.fileDataUrl.split(',');
+                        const mime = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+                        const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+                        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = ed.fileName || `${(ed.degree || 'titulo').replace(/\s+/g, '_')}.pdf`;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                    } catch {
+                        window.open(ed.fileDataUrl, '_blank', 'noopener');
+                    }
+                };
+                item.addEventListener('click', triggerDownload);
+                item.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerDownload(); } });
+            });
+
+            document.querySelectorAll('[data-edu-url]').forEach(item => {
+                item.addEventListener('click', () => {
+                    const url = item.getAttribute('data-edu-url');
+                    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                });
+            });
         }
 
         if (certifications.length > 0) {
@@ -681,6 +727,8 @@ function applyPortfolioDesign(design) {
     if (accent && accent !== 'blue') body.dataset.accent = accent;
     else delete body.dataset.accent;
 
+    syncPortfolioRainbowClock(accent === 'rainbow');
+
     if (font && font !== 'jakarta') body.dataset.font = font;
     else delete body.dataset.font;
 
@@ -724,6 +772,23 @@ function applyPortfolioDesign(design) {
     if (multiLangEnabled) {
         initPortfolioGoogleTranslate();
     }
+}
+
+let rainbowRafId = null;
+function syncPortfolioRainbowClock(enable) {
+    if (rainbowRafId) {
+        cancelAnimationFrame(rainbowRafId);
+        rainbowRafId = null;
+    }
+    if (!enable) return;
+    const startMs = performance.now();
+    const tick = (now) => {
+        // 22 grados/segundo (~16.3s ciclo completo: azul -> cian -> esmeralda -> ámbar -> rojo -> rosa -> violeta -> azul)
+        const hue = (220 + ((now - startMs) / 1000) * 22) % 360;
+        document.documentElement.style.setProperty('--rb-hue', hue.toFixed(1));
+        rainbowRafId = requestAnimationFrame(tick);
+    };
+    rainbowRafId = requestAnimationFrame(tick);
 }
 
 const PORTFOLIO_FONT_SIZE_MAP = {

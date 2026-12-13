@@ -1021,6 +1021,98 @@
                                 </div>
                             </div>
 
+                            <!-- FICHA DE DATOS DE LA ENTREVISTA + INVESTIGACIÓN OPCIONAL DE EMPRESA CON IA -->
+                            <details id="interview-details-card" class="bg-white dark:bg-slate-900 border-2 border-emerald-500/30 border-l-8 border-l-emerald-500 rounded-3xl overflow-hidden shadow-sm">
+                                <summary class="cursor-pointer p-4 sm:p-5 bg-emerald-500/[0.06] flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-clipboard-list text-emerald-600 dark:text-emerald-400"></i>
+                                        Ficha de Entrevista, Datos de la Empresa e Investigación IA (Opcional)
+                                    </span>
+                                    <span class="text-xs font-normal text-slate-500">Clic para abrir / contraer</span>
+                                </summary>
+                                <div class="p-5 space-y-5 text-xs">
+                                    <!-- Editar nombre real de la empresa (útil si era anónima) + Investigar con IA -->
+                                    <div class="p-4 rounded-2xl bg-sky-500/[0.06] border border-sky-500/30 space-y-3">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <p class="font-extrabold text-sky-900 dark:text-sky-200 flex items-center gap-1.5">
+                                                <i class="fa-solid fa-building-circle-check text-sky-500"></i>
+                                                Nombre real de la empresa (edítalo aquí si era Anónima y te la revelaron al llamarte)
+                                            </p>
+                                            <span id="int-company-anon-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold">⚠️ Empresa anónima — ingresa el nombre real para investigar con IA</span>
+                                        </div>
+                                        <div class="flex flex-col sm:flex-row gap-2">
+                                            <input id="int-company-name-input" type="text" placeholder="Ej: Banco de Chile / Mercado Libre / Nombre real..." class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                            <button id="btn-research-company-ai" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                                <i class="fa-solid fa-magnifying-glass-chart"></i> Investigar Empresa con IA (Opcional)
+                                            </button>
+                                        </div>
+                                        <div id="int-company-briefing-box" class="hidden p-4 rounded-2xl bg-white dark:bg-slate-950 border border-sky-200 dark:border-slate-700 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-2 max-h-[340px] overflow-y-auto"></div>
+                                    </div>
+
+                                    <!-- Notas estructuradas de la entrevista (datos recibidos por teléfono o correo) -->
+                                    <div class="space-y-3">
+                                        <p class="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs sm:text-sm">
+                                            <i class="fa-solid fa-calendar-check text-emerald-500"></i>
+                                            Datos y Notas de la Entrevista (lo que te indicaron por teléfono o correo)
+                                        </p>
+                                        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Modalidad</label>
+                                                <select id="int-note-modality" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                                                    <option value="Online (Videollamada)">💻 Online (Videollamada)</option>
+                                                    <option value="Presencial">🏢 Presencial</option>
+                                                    <option value="Telefónica">📞 Telefónica</option>
+                                                    <option value="Híbrida">🔄 Híbrida</option>
+                                                </select>
+                                            </div>
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Fecha y hora de la entrevista</label>
+                                                <input id="int-note-datetime" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                                            </div>
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Tenida / Vestimenta</label>
+                                                <select id="int-note-dresscode" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                                                    <option value="No indicado">No indicado</option>
+                                                    <option value="Formal">👔 Formal</option>
+                                                    <option value="Semi-formal / Smart Casual">🧥 Semi-formal / Smart Casual</option>
+                                                    <option value="Casual">👕 Casual</option>
+                                                </select>
+                                            </div>
+                                            <div class="sm:col-span-2 lg:col-span-2 space-y-1">
+                                                <label id="int-note-location-label" class="font-bold text-slate-600 dark:text-slate-400">Link de reunión (si es Online) o Dirección exacta (si es Presencial)</label>
+                                                <div class="flex gap-2">
+                                                    <input id="int-note-location-link" type="text" placeholder="Ej: https://meet.google.com/... o Av. Providencia 1234, Oficina 502" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                                    <button id="btn-open-int-location" type="button" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold whitespace-nowrap" title="Abrir enlace de reunión o buscar dirección en Google Maps">
+                                                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Entrevistador / Contacto</label>
+                                                <input id="int-note-contact" type="text" placeholder="Ej: María Pérez (RR.HH.) · +56 9..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                            <div class="space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Sueldo / Renta conversada</label>
+                                                <input id="int-note-salary" type="text" placeholder="Ej: $1.300.000 líquido + bono" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                            <div class="sm:col-span-2 space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Horario laboral informado</label>
+                                                <input id="int-note-schedule" type="text" placeholder="Ej: Lunes a Viernes 09:00 a 18:00 (2 días teletrabajo)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                            </div>
+                                            <div class="sm:col-span-2 lg:col-span-3 space-y-1">
+                                                <label class="font-bold text-slate-600 dark:text-slate-400">Notas libres (todo lo demás que te comentaron por teléfono o correo)</label>
+                                                <textarea id="int-note-free" rows="3" placeholder="Ej: Llevar CV impreso, preguntar por etapa técnica, beneficios, parking, etc..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm leading-relaxed"></textarea>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                                            <button id="btn-save-interview-details" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                                <i class="fa-solid fa-floppy-disk"></i> Guardar Ficha y Notas de Entrevista
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </details>
+
                             <!-- Guía de Estudio Generada (colapsable) -->
                             <details id="interview-study-pack-box" class="hidden bg-white dark:bg-slate-900 border-2 border-indigo-500/35 border-l-8 border-l-indigo-600 rounded-3xl overflow-hidden shadow-sm" open>
                                 <summary class="cursor-pointer p-4 sm:p-5 bg-indigo-500/[0.07] flex items-center justify-between gap-2 text-sm font-extrabold text-slate-900 dark:text-white">

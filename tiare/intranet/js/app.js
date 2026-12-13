@@ -23,7 +23,8 @@ import {
     buildProfileFromFreeTextWithAI,
     chatWithCareerCoachAI,
     generateInterviewStudyPackAI,
-    runInterviewSimulatorTurnAI
+    runInterviewSimulatorTurnAI,
+    researchCompanyForInterviewAI
 } from './ats-engine.js';
 import { reviewCVGrammar, applyGrammarIssue, applyAllGrammarIssues, addIgnoredGrammarWord } from './grammar-assistant.js';
 import {
@@ -826,6 +827,12 @@ function bindWorkspaceUI() {
     // Diagnóstico Rápido en Acceso e IA + Prompt de Error para IA Externa
     document.getElementById('btn-run-diagnostics')?.addEventListener('click', handleRunSystemDiagnostics);
     document.getElementById('btn-copy-error-ai-prompt')?.addEventListener('click', handleCopyErrorAiPrompt);
+
+    // Ficha de Entrevista, Datos Revelados de Empresa e Investigación IA Opcional
+    document.getElementById('int-company-name-input')?.addEventListener('input', updateCompanyResearchBtnState);
+    document.getElementById('btn-research-company-ai')?.addEventListener('click', handleResearchCompanyAI);
+    document.getElementById('btn-save-interview-details')?.addEventListener('click', handleSaveInterviewDetails);
+    document.getElementById('btn-open-int-location')?.addEventListener('click', handleOpenInterviewLocation);
 
     // Modal close
     document.getElementById('btn-close-modal')?.addEventListener('click', closeOfferModal);
@@ -2121,7 +2128,154 @@ function renderActiveInterviewStage() {
         packBox.classList.add('hidden');
     }
 
+    hydrateInterviewDetailsCard(app);
     renderInterviewSimMessages();
+}
+
+function isAnonymousCompanyName(raw = '') {
+    const clean = String(raw || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!clean || clean.length < 2) return true;
+    return /^(anonim|confidencial|empresa\s+anonim|empresa\s+confidencial|sin\s+especificar|no\s+especificad|reservad|privad|n\/a|emp-\d+|empresa\s+ejemplo)/i.test(clean);
+}
+
+function updateCompanyResearchBtnState() {
+    const val = (document.getElementById('int-company-name-input')?.value || '').trim();
+    const isAnon = isAnonymousCompanyName(val);
+    const btn = document.getElementById('btn-research-company-ai');
+    const badge = document.getElementById('int-company-anon-badge');
+    if (btn) btn.disabled = isAnon;
+    if (badge) badge.classList.toggle('hidden', !isAnon);
+}
+
+function hydrateInterviewDetailsCard(app) {
+    const compInput = document.getElementById('int-company-name-input');
+    if (compInput) compInput.value = app.company || '';
+    updateCompanyResearchBtnState();
+
+    const briefBox = document.getElementById('int-company-briefing-box');
+    if (briefBox) {
+        if (app.companyBriefing) {
+            briefBox.innerHTML = formatCoachMessageHtml(app.companyBriefing);
+            briefBox.classList.remove('hidden');
+        } else {
+            briefBox.innerHTML = '';
+            briefBox.classList.add('hidden');
+        }
+    }
+
+    const n = app.interviewNotes || {};
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    set('int-note-modality', n.modality || 'Online (Videollamada)');
+    set('int-note-datetime', n.datetime || '');
+    set('int-note-dresscode', n.dresscode || 'No indicado');
+    set('int-note-location-link', n.locationLink || '');
+    set('int-note-contact', n.contact || '');
+    set('int-note-salary', n.salary || '');
+    set('int-note-schedule', n.schedule || '');
+    set('int-note-free', n.freeNotes || '');
+}
+
+async function handleResearchCompanyAI() {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+
+    const companyName = (document.getElementById('int-company-name-input')?.value || '').trim();
+    if (isAnonymousCompanyName(companyName)) {
+        showToast('Ingresa el nombre real de la empresa primero (no puede ser anónima) para investigarla con IA.', 'warning');
+        return;
+    }
+    if (!state.aiSettings?.apiKey) {
+        showToast('Configura tu API Key en "Acceso e IA" para investigar la empresa con IA.', 'warning');
+        switchTab('settings');
+        return;
+    }
+
+    const btn = document.getElementById('btn-research-company-ai');
+    const box = document.getElementById('int-company-briefing-box');
+    const orig = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Investigando empresa...';
+    }
+    try {
+        const tempApp = { ...app, company: companyName };
+        const res = await researchCompanyForInterviewAI(tempApp, state.profile, state.aiSettings);
+        app.company = companyName;
+        app.companyBriefing = res.content;
+        if (!app.isLocalDemo) {
+            await storageService.updateApplicationFields(app.id, {
+                company: companyName,
+                companyBriefing: res.content
+            });
+        }
+        if (box) {
+            box.innerHTML = formatCoachMessageHtml(res.content);
+            box.classList.remove('hidden');
+        }
+        document.getElementById('interview-active-company').textContent = `${app.company || ''}${app.notes ? ` · 📝 ${app.notes}` : ''}`;
+        renderHistory();
+        showToast(`✅ Briefing de "${companyName}" generado y guardado en tu ficha de entrevista.`, 'success');
+    } catch (err) {
+        showToast(`Error investigando empresa: ${err.message}`, 'error');
+    } finally {
+        if (btn) {
+            btn.innerHTML = orig;
+            updateCompanyResearchBtnState();
+        }
+    }
+}
+
+async function handleSaveInterviewDetails() {
+    const app = (state.applications || []).find(a => a.id === state.activeInterviewAppId);
+    if (!app) return;
+
+    const get = (id) => (document.getElementById(id)?.value || '').trim();
+    const newCompany = get('int-company-name-input') || app.company || '';
+    const interviewNotes = {
+        modality: get('int-note-modality') || 'Online (Videollamada)',
+        datetime: get('int-note-datetime'),
+        dresscode: get('int-note-dresscode') || 'No indicado',
+        locationLink: get('int-note-location-link'),
+        contact: get('int-note-contact'),
+        salary: get('int-note-salary'),
+        schedule: get('int-note-schedule'),
+        freeNotes: get('int-note-free'),
+        updatedAt: new Date().toISOString()
+    };
+
+    try {
+        app.company = newCompany;
+        app.interviewNotes = interviewNotes;
+        if (!app.isLocalDemo) {
+            await storageService.updateApplicationFields(app.id, {
+                company: newCompany,
+                interviewNotes
+            });
+        }
+        // Sincronizar también el selector de modalidad del simulador
+        const modSel = document.getElementById('interview-modality-select');
+        if (modSel) {
+            modSel.value = /presencial/i.test(interviewNotes.modality) ? 'presencial' : 'online';
+        }
+        renderHistory();
+        renderInterviewTab();
+        showToast('✅ Ficha de entrevista y datos de la empresa guardados correctamente.', 'success');
+    } catch (err) {
+        showToast(`Error guardando ficha de entrevista: ${err.message}`, 'error');
+    }
+}
+
+function handleOpenInterviewLocation() {
+    const val = (document.getElementById('int-note-location-link')?.value || '').trim();
+    if (!val) {
+        showToast('Ingresa primero un link de reunión o una dirección presencial.', 'warning');
+        return;
+    }
+    if (/^https?:\/\//i.test(val)) {
+        window.open(val, '_blank', 'noopener,noreferrer');
+    } else {
+        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(val)}`, '_blank', 'noopener,noreferrer');
+    }
 }
 
 function getInterviewOptions() {
@@ -3839,6 +3993,22 @@ function renderIntranetFooter() {
     applyIntranetAccentBrand(state.profile?.design?.accent || 'blue');
 }
 
+let intranetRainbowRafId = null;
+function syncIntranetRainbowClock(enable) {
+    if (intranetRainbowRafId) {
+        cancelAnimationFrame(intranetRainbowRafId);
+        intranetRainbowRafId = null;
+    }
+    if (!enable) return;
+    const startMs = performance.now();
+    const tick = (now) => {
+        const hue = (220 + ((now - startMs) / 1000) * 22) % 360;
+        document.documentElement.style.setProperty('--rb-hue', hue.toFixed(1));
+        intranetRainbowRafId = requestAnimationFrame(tick);
+    };
+    intranetRainbowRafId = requestAnimationFrame(tick);
+}
+
 function applyIntranetAccentBrand(accent = 'blue') {
     const pal = DESIGN_PALETTES[accent] || DESIGN_PALETTES.blue;
     const isRainbow = Boolean(pal.isRainbow);
@@ -3853,6 +4023,8 @@ function applyIntranetAccentBrand(accent = 'blue') {
             el.style.background = '';
         }
     });
+    const needsClock = isRainbow || state.designDraft?.accent === 'rainbow' || state.profile?.design?.accent === 'rainbow';
+    syncIntranetRainbowClock(needsClock);
 }
 
 // ==================== PESTAÑA DISEÑO & PREVISUALIZADOR EN VIVO ====================
@@ -4007,31 +4179,29 @@ function renderDesignLivePreview() {
     const isRainbow = Boolean(pal.isRainbow);
     [logo, btnPrimary, contact].forEach(el => el?.classList.remove('rainbow-live-sweep'));
     card?.classList.remove('rainbow-live-border');
+    nameEl?.classList.remove('rainbow-live-text');
+
+    syncIntranetRainbowClock(isRainbow || state.profile?.design?.accent === 'rainbow');
 
     if (logo) {
-        logo.style.background = pal.primary;
+        logo.style.background = isRainbow ? '' : pal.grad;
         logo.classList.toggle('rainbow-live-sweep', isRainbow);
         logo.textContent = initials;
     }
     if (brand) {
-        brand.textContent = `${shortName}${suffix}`;
+        brand.textContent = 'Mi Portafolio';
         brand.style.color = isDark ? '#FFFFFF' : '#0F172A';
     }
     if (body) body.style.padding = padMap[d.density] || padMap.balanced;
     if (nameEl) {
         nameEl.textContent = p.fullName || 'Tu Nombre Profesional';
-        if (isRainbow) {
-            nameEl.style.background = pal.grad;
-            nameEl.style.backgroundSize = '340% 340%';
-            nameEl.style.webkitBackgroundClip = 'text';
-            nameEl.style.webkitTextFillColor = 'transparent';
-            nameEl.style.animation = 'rainbowSweep 8s ease infinite';
-        } else {
-            nameEl.style.background = '';
-            nameEl.style.backgroundSize = '';
-            nameEl.style.webkitBackgroundClip = '';
-            nameEl.style.webkitTextFillColor = '';
-            nameEl.style.animation = '';
+        nameEl.style.background = '';
+        nameEl.style.backgroundSize = '';
+        nameEl.style.webkitBackgroundClip = '';
+        nameEl.style.webkitTextFillColor = '';
+        nameEl.style.animation = '';
+        nameEl.classList.toggle('rainbow-live-text', isRainbow);
+        if (!isRainbow) {
             nameEl.style.color = isDark ? '#FFFFFF' : '#0F172A';
         }
     }
