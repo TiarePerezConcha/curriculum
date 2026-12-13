@@ -860,95 +860,275 @@ html.dark .exp-carousel-track::-webkit-scrollbar-thumb:hover {
 
 /* ============================================================================
    DISEÑO PERSONALIZABLE DESDE INTRANET (SOLO SE ACTIVA SI EL USUARIO CAMBIA
-   LOS VALORES POR DEFECTO — EL DISEÑO BASE AZUL DE TIARE QUEDA INTACTO)
+   LOS VALORES POR DEFECTO — EL DISEÑO BASE AZUL DE TIARE QUEDA 100% INTACTO)
    ============================================================================ */
-body[data-font="inter"] { font-family: 'Inter', sans-serif !important; }
-body[data-font="inter"] h1, body[data-font="inter"] h2, body[data-font="inter"] h3, body[data-font="inter"] .font-heading { font-family: 'Inter', sans-serif !important; }
+body[data-font="inter"],
+body[data-font="inter"] h1, body[data-font="inter"] h2, body[data-font="inter"] h3,
+body[data-font="inter"] h4, body[data-font="inter"] h5, body[data-font="inter"] h6,
+body[data-font="inter"] .font-heading { font-family: 'Inter', sans-serif !important; }
 
-body[data-font="poppins"] { font-family: 'Poppins', sans-serif !important; }
-body[data-font="poppins"] h1, body[data-font="poppins"] h2, body[data-font="poppins"] h3, body[data-font="poppins"] .font-heading { font-family: 'Poppins', sans-serif !important; }
+body[data-font="poppins"],
+body[data-font="poppins"] h1, body[data-font="poppins"] h2, body[data-font="poppins"] h3,
+body[data-font="poppins"] h4, body[data-font="poppins"] h5, body[data-font="poppins"] h6,
+body[data-font="poppins"] .font-heading { font-family: 'Poppins', sans-serif !important; }
 
-body[data-font="dmsans"] { font-family: 'DM Sans', sans-serif !important; }
-body[data-font="dmsans"] h1, body[data-font="dmsans"] h2, body[data-font="dmsans"] h3, body[data-font="dmsans"] .font-heading { font-family: 'DM Sans', sans-serif !important; }
+body[data-font="dmsans"],
+body[data-font="dmsans"] h1, body[data-font="dmsans"] h2, body[data-font="dmsans"] h3,
+body[data-font="dmsans"] h4, body[data-font="dmsans"] h5, body[data-font="dmsans"] h6,
+body[data-font="dmsans"] .font-heading { font-family: 'DM Sans', sans-serif !important; }
 
 /* Bordes de tarjetas */
-body[data-radius="sharp"] .portfolio-card { border-radius: 0.75rem !important; }
-body[data-radius="pill"] .portfolio-card { border-radius: 2rem !important; }
+body[data-radius="sharp"] .portfolio-card,
+body[data-radius="sharp"] .hero-photo-card { border-radius: 0.75rem !important; }
+body[data-radius="pill"] .portfolio-card { border-radius: 2.25rem !important; }
 
 /* Espaciado / Densidad */
-body[data-density="compact"] section:not(#sobre-mi) { padding-top: 2rem !important; padding-bottom: 2rem !important; }
-body[data-density="spacious"] section:not(#sobre-mi) { padding-top: 4.5rem !important; padding-bottom: 4.5rem !important; }
+body[data-density="compact"] section:not(#sobre-mi) { padding-top: 1.75rem !important; padding-bottom: 1.75rem !important; }
+body[data-density="spacious"] section:not(#sobre-mi) { padding-top: 4.75rem !important; padding-bottom: 4.75rem !important; }
 
-/* Paletas de color principal (opcionales para quien personaliza) */
+/* 10 Paletas de Color Principal (enlazadas a TODO el portfolio en modo claro y oscuro) */
 body[data-accent="emerald"] {
     --theme-primary: #059669;
     --theme-primary-hover: #047857;
     --theme-secondary: #0D9488;
+    --theme-light: #34D399;
+    --theme-soft: rgba(5, 150, 105, 0.14);
     --theme-border-light: #A7F3D0;
+    --theme-border-dark: rgba(52, 211, 153, 0.35);
     --theme-border-hover: #10B981;
+    --theme-glow: rgba(16, 185, 129, 0.35);
 }
 body[data-accent="violet"] {
     --theme-primary: #7C3AED;
     --theme-primary-hover: #6D28D9;
     --theme-secondary: #9333EA;
+    --theme-light: #C084FC;
+    --theme-soft: rgba(124, 58, 237, 0.14);
     --theme-border-light: #DDD6FE;
+    --theme-border-dark: rgba(192, 132, 252, 0.35);
     --theme-border-hover: #8B5CF6;
+    --theme-glow: rgba(139, 92, 246, 0.35);
 }
 body[data-accent="rose"] {
     --theme-primary: #E11D48;
     --theme-primary-hover: #BE123C;
     --theme-secondary: #EC4899;
+    --theme-light: #FB7185;
+    --theme-soft: rgba(225, 29, 72, 0.14);
     --theme-border-light: #FECDD3;
+    --theme-border-dark: rgba(251, 113, 133, 0.35);
     --theme-border-hover: #F43F5E;
+    --theme-glow: rgba(244, 63, 94, 0.35);
 }
 body[data-accent="amber"] {
     --theme-primary: #D97706;
     --theme-primary-hover: #B45309;
     --theme-secondary: #EA580C;
+    --theme-light: #FBBF24;
+    --theme-soft: rgba(217, 119, 6, 0.15);
     --theme-border-light: #FDE68A;
+    --theme-border-dark: rgba(251, 191, 36, 0.35);
     --theme-border-hover: #F59E0B;
+    --theme-glow: rgba(245, 158, 11, 0.35);
+}
+body[data-accent="cyan"] {
+    --theme-primary: #0891B2;
+    --theme-primary-hover: #0E7490;
+    --theme-secondary: #0284C7;
+    --theme-light: #22D3EE;
+    --theme-soft: rgba(8, 145, 178, 0.14);
+    --theme-border-light: #A5F3FC;
+    --theme-border-dark: rgba(34, 211, 238, 0.35);
+    --theme-border-hover: #06B6D4;
+    --theme-glow: rgba(6, 182, 212, 0.35);
+}
+body[data-accent="indigo"] {
+    --theme-primary: #4338CA;
+    --theme-primary-hover: #3730A3;
+    --theme-secondary: #6366F1;
+    --theme-light: #818CF8;
+    --theme-soft: rgba(67, 56, 202, 0.14);
+    --theme-border-light: #C7D2FE;
+    --theme-border-dark: rgba(129, 140, 248, 0.35);
+    --theme-border-hover: #6366F1;
+    --theme-glow: rgba(99, 102, 241, 0.38);
+}
+body[data-accent="teal"] {
+    --theme-primary: #0F766E;
+    --theme-primary-hover: #115E59;
+    --theme-secondary: #0D9488;
+    --theme-light: #2DD4BF;
+    --theme-soft: rgba(15, 118, 110, 0.14);
+    --theme-border-light: #99F6E4;
+    --theme-border-dark: rgba(45, 212, 191, 0.35);
+    --theme-border-hover: #14B8A6;
+    --theme-glow: rgba(20, 184, 166, 0.35);
+}
+body[data-accent="red"] {
+    --theme-primary: #DC2626;
+    --theme-primary-hover: #B91C1C;
+    --theme-secondary: #E11D48;
+    --theme-light: #F87171;
+    --theme-soft: rgba(220, 38, 38, 0.14);
+    --theme-border-light: #FECACA;
+    --theme-border-dark: rgba(248, 113, 113, 0.35);
+    --theme-border-hover: #EF4444;
+    --theme-glow: rgba(239, 68, 68, 0.35);
 }
 body[data-accent="slate"] {
     --theme-primary: #334155;
     --theme-primary-hover: #1E293B;
     --theme-secondary: #475569;
+    --theme-light: #94A3B8;
+    --theme-soft: rgba(51, 65, 85, 0.15);
     --theme-border-light: #CBD5E1;
+    --theme-border-dark: rgba(148, 163, 184, 0.35);
     --theme-border-hover: #64748B;
+    --theme-glow: rgba(100, 116, 139, 0.35);
 }
 
-body[data-accent]:not([data-accent="blue"]) .bg-blue-600 {
-    background-color: var(--theme-primary) !important;
+/* Aplicación integral de cualquier paleta seleccionada (excepto blue por defecto y rainbow que tiene animación propia) */
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) [data-bind="initials"],
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) nav [data-bind="cv-download"],
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-btn-primary,
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #contact-direct-form button[type="submit"],
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .bg-blue-600 {
+    background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary)) !important;
+    box-shadow: 0 8px 22px -6px var(--theme-glow) !important;
 }
-body[data-accent]:not([data-accent="blue"]) .hover\:bg-blue-500:hover,
-body[data-accent]:not([data-accent="blue"]) .hover\:bg-blue-700:hover {
-    background-color: var(--theme-primary-hover) !important;
+
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #hero-name {
+    background-image: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary), var(--theme-light)) !important;
 }
-body[data-accent]:not([data-accent="blue"]) .text-blue-600 {
-    color: var(--theme-primary) !important;
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #hero-name {
+    background-image: linear-gradient(90deg, var(--theme-light), var(--theme-secondary), #ffffff) !important;
 }
-body[data-accent]:not([data-accent="blue"]) #contacto {
-    background-color: var(--theme-primary) !important;
+
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-shape-purple,
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-shape-blue {
+    background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary)) !important;
+    opacity: 0.25 !important;
 }
-body[data-accent]:not([data-accent="blue"]) #contacto-bg-overlay {
-    background: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary)) !important;
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-bg-blob-1,
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-bg-blob-2 {
+    background: radial-gradient(circle, var(--theme-glow), transparent 70%) !important;
 }
-html:not(.dark) body[data-accent]:not([data-accent="blue"]) .portfolio-card {
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-photo-card {
+    border-color: var(--theme-light) !important;
+    box-shadow: 0 0 38px var(--theme-glow) !important;
+}
+html:not(.dark) body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .hero-photo-card {
     border-color: var(--theme-border-light) !important;
 }
-html:not(.dark) body[data-accent]:not([data-accent="blue"]) .portfolio-card:hover {
-    border-color: var(--theme-border-hover) !important;
+
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .text-blue-600,
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) nav a:hover,
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) footer a:hover {
+    color: var(--theme-primary) !important;
+}
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .dark\:text-blue-400,
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) nav a:hover,
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) footer a:hover {
+    color: var(--theme-light) !important;
 }
 
-/* Estilo alternativo de sección Contacto */
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #education-card-wrap .bg-blue-600\/10,
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #education-timeline .bg-blue-100 {
+    background-color: var(--theme-soft) !important;
+    color: var(--theme-primary) !important;
+}
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #education-timeline .dark\:bg-blue-900\/40 {
+    background-color: var(--theme-soft) !important;
+    color: var(--theme-light) !important;
+}
+
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #contacto {
+    background-color: var(--theme-primary) !important;
+}
+body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) #contacto-bg-overlay {
+    background: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary)) !important;
+}
+
+html:not(.dark) body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .portfolio-card {
+    border-color: var(--theme-border-light) !important;
+}
+html:not(.dark) body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .portfolio-card:hover {
+    border-color: var(--theme-border-hover) !important;
+    box-shadow: 0 16px 36px -4px var(--theme-glow) !important;
+}
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .portfolio-card {
+    border-color: var(--theme-border-dark) !important;
+}
+html.dark body[data-accent]:not([data-accent="blue"]):not([data-accent="rainbow"]) .portfolio-card:hover {
+    border-color: var(--theme-light) !important;
+    box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.55), 0 0 18px var(--theme-glow) !important;
+}
+
+/* ============================================================================
+   MODO ARCOÍRIS DINÁMICO (ARRASTRE SUAVE POR TODOS LOS COLORES DE LA PALETA)
+   ============================================================================ */
+@keyframes rainbowSweep {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes rainbowBorderCycle {
+    0%   { border-color: #2563EB; box-shadow: 0 8px 26px -8px rgba(37, 99, 235, 0.25); }
+    16%  { border-color: #0891B2; box-shadow: 0 8px 26px -8px rgba(8, 145, 178, 0.25); }
+    32%  { border-color: #059669; box-shadow: 0 8px 26px -8px rgba(5, 150, 105, 0.25); }
+    48%  { border-color: #D97706; box-shadow: 0 8px 26px -8px rgba(217, 119, 6, 0.25); }
+    64%  { border-color: #DC2626; box-shadow: 0 8px 26px -8px rgba(220, 38, 38, 0.25); }
+    80%  { border-color: #E11D48; box-shadow: 0 8px 26px -8px rgba(225, 29, 72, 0.25); }
+    92%  { border-color: #7C3AED; box-shadow: 0 8px 26px -8px rgba(124, 58, 237, 0.25); }
+    100% { border-color: #2563EB; box-shadow: 0 8px 26px -8px rgba(37, 99, 235, 0.25); }
+}
+
+body[data-accent="rainbow"] [data-bind="initials"],
+body[data-accent="rainbow"] nav [data-bind="cv-download"],
+body[data-accent="rainbow"] .hero-btn-primary,
+body[data-accent="rainbow"] #contact-direct-form button[type="submit"],
+body[data-accent="rainbow"] #contacto,
+body[data-accent="rainbow"] #contacto-bg-overlay,
+body[data-accent="rainbow"] .bg-blue-600 {
+    background: linear-gradient(120deg, #2563EB, #0891B2, #059669, #0F766E, #D97706, #DC2626, #E11D48, #7C3AED, #4338CA, #2563EB) !important;
+    background-size: 380% 380% !important;
+    animation: rainbowSweep 11s ease infinite !important;
+}
+
+body[data-accent="rainbow"] #hero-name {
+    background-image: linear-gradient(120deg, #2563EB, #06B6D4, #10B981, #F59E0B, #EF4444, #EC4899, #8B5CF6, #2563EB) !important;
+    background-size: 360% 360% !important;
+    animation: rainbowSweep 9s ease infinite !important;
+}
+
+body[data-accent="rainbow"] .hero-shape-purple,
+body[data-accent="rainbow"] .hero-shape-blue {
+    background: linear-gradient(120deg, #2563EB, #06B6D4, #10B981, #F59E0B, #EC4899, #8B5CF6) !important;
+    background-size: 320% 320% !important;
+    animation: rainbowSweep 10s ease infinite !important;
+    opacity: 0.3 !important;
+}
+
+body[data-accent="rainbow"] .hero-photo-card,
+body[data-accent="rainbow"] .portfolio-card {
+    animation: rainbowBorderCycle 12s linear infinite !important;
+}
+
+/* Estilo alternativo de sección Contacto (SIEMPRE tiene prioridad sobre cualquier color principal) */
 body[data-contact-style="dark"] #contacto {
-    background-color: #0F172A !important;
+    background: #0F172A !important;
+    animation: none !important;
 }
 body[data-contact-style="dark"] #contacto-bg-overlay {
     background: linear-gradient(135deg, #0F172A, #1E293B) !important;
+    animation: none !important;
 }
 body[data-contact-style="minimal"] #contacto {
-    background-color: #1E293B !important;
+    background: #1E293B !important;
+    animation: none !important;
 }
 body[data-contact-style="minimal"] #contacto-bg-overlay {
     background: linear-gradient(135deg, #1E293B, #334155) !important;
+    animation: none !important;
 }

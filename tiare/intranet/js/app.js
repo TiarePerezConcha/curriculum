@@ -322,7 +322,7 @@ async function loadAllData() {
             cvPdfFileName: publicMedia?.cvPdfFileName || ''
         };
         state.aiSettings = aiSettings;
-        state.applications = applications;
+        state.applications = withLocalDemoApplicationIfEmpty(applications);
         state.authorizedEmails = authorizedEmails;
         state.profileBackups = profileBackups;
         setProfileUnsavedDraft(false);
@@ -339,9 +339,7 @@ async function loadAllData() {
 
         if (isProfileEmpty(state.profile)) {
             switchTab('profile');
-            const aiSec = document.getElementById('sec-ai-upload');
-            if (aiSec) aiSec.open = true;
-            showToast('Perfil vacío detectado: sube tu CV o usa el Asistente IA para generar tu portfolio.', 'info');
+            showToast('Perfil vacío detectado: abre cualquier bloque o usa el Asistente IA / JSON para generar tu portfolio.', 'info');
         }
         updateProfileDbStatus();
     } catch (err) {
@@ -1825,6 +1823,10 @@ function renderHistory() {
                                 <span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold border ${scoreColor}">
                                     <i class="fa-solid fa-gauge-high mr-1"></i>ATS ${app.atsScore || 0}%
                                 </span>
+                                ${app.isLocalDemo
+                                    ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/40"><i class="fa-solid fa-flask mr-1"></i>Ejemplo local (no en BD · eliminable)</span>'
+                                    : ''
+                                }
                                 ${hasStoredPdf
                                     ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-database mr-1"></i>PDF en BD (${app.pdfSizeKb || '?'} KB)</span>`
                                     : (app.cvSnapshot ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"><i class="fa-solid fa-file-lines mr-1"></i>CV guardado</span>' : '')
@@ -1911,9 +1913,11 @@ function renderHistory() {
     container.querySelectorAll('[data-status-id]').forEach(sel => {
         sel.addEventListener('change', async () => {
             const id = sel.getAttribute('data-status-id');
+            const item = state.applications.find(a => a.id === id);
             try {
-                await storageService.updateApplicationFields(id, { status: sel.value });
-                const item = state.applications.find(a => a.id === id);
+                if (!item?.isLocalDemo) {
+                    await storageService.updateApplicationFields(id, { status: sel.value });
+                }
                 if (item) item.status = sel.value;
                 renderHistory();
                 renderInterviewTab();
@@ -1949,6 +1953,14 @@ function renderHistory() {
                 handleDownloadStoredPdf(app);
             } else if (action === 'delete') {
                 if (!confirm(`¿Eliminar la postulación a "${app.jobTitle}" en ${app.company}?`)) return;
+                if (app.isLocalDemo) {
+                    localStorage.setItem('tiare_intranet_demo_offer_dismissed', '1');
+                    state.applications = state.applications.filter(a => !a.isLocalDemo);
+                    renderHistory();
+                    renderInterviewTab();
+                    showToast('Oferta de ejemplo local eliminada.', 'info');
+                    return;
+                }
                 await storageService.deleteApplication(id);
                 state.applications = await storageService.listApplications();
                 renderHistory();
@@ -3562,14 +3574,40 @@ async function handleTestContactForm() {
     }
 }
 
+function createLocalDemoApplication() {
+    return {
+        id: '__local_demo_offer__',
+        isLocalDemo: true,
+        jobTitle: 'Cargo Ejemplo — Oferta de Demostración',
+        company: 'Empresa Ejemplo S.A.',
+        companyFolio: 'EJEMPLO-01',
+        offerUrl: 'https://ejemplo-oferta.local/postulacion-demo',
+        status: 'Simular entrevista',
+        atsScore: 86,
+        trackLabel: 'Ejemplo interactivo',
+        createdAt: new Date().toISOString(),
+        notes: 'Nota ejemplo: Modalidad híbrida · Esta ficha vive solo en tu navegador (NO en la BD) para que veas cómo funcionan Historial y Entrevista y Entrenamiento. Puedes eliminarla cuando quieras.',
+        matchedKeywords: ['Gestión de Proyectos', 'Comunicación', 'Análisis de Datos', 'Trabajo en Equipo'],
+        offerText: `OFERTA LABORAL DE EJEMPLO (SOLO LOCAL — NO GUARDADA EN BASE DE DATOS)\n\nEmpresa: Empresa Ejemplo S.A.\nCargo: Cargo Ejemplo — Analista / Especialista\nModalidad: Híbrida / Flexible\n\nDescripción de ejemplo:\nBuscamos a un/a profesional con foco en resultados, comunicación clara, resolución de problemas y trabajo colaborativo para liderar proyectos y mejoras continuas.\n\nRequisitos de ejemplo:\n• Experiencia o proyectos demostrables en el área.\n• Capacidad de análisis, documentación y coordinación con equipos.\n• Proactividad y ganas de aprender nuevas herramientas.\n\nEsta oferta existe solo en local para nuevos usuarios que clonen el repositorio; puedes cambiarle el estado, probarla en "Entrevista y Entrenamiento" o eliminarla con el botón Eliminar.`
+    };
+}
+
+function withLocalDemoApplicationIfEmpty(apps) {
+    const list = Array.isArray(apps) ? apps : [];
+    if (list.length > 0) return list;
+    if (localStorage.getItem('tiare_intranet_demo_offer_dismissed') === '1') return list;
+    return [createLocalDemoApplication()];
+}
+
 function handleExportFullBackup() {
     try {
+        const realApplications = (state.applications || []).filter(a => !a.isLocalDemo);
         const bundle = {
             schemaVersion: 'full-backup-v1',
             exportedAt: new Date().toISOString(),
             profile: state.profile,
             publicMedia: state.publicMedia || {},
-            applications: state.applications || [],
+            applications: realApplications,
             aiSettings: {
                 provider: state.aiSettings?.provider || 'gemini',
                 model: state.aiSettings?.model || 'gemini-3.5-flash-lite',
@@ -3617,6 +3655,7 @@ async function handleImportFullBackup(file) {
         }
         if (Array.isArray(data.applications) && data.applications.length) {
             for (const item of data.applications) {
+                if (item?.isLocalDemo) continue;
                 try {
                     await storageService.createApplication(item);
                 } catch {}
@@ -3626,13 +3665,13 @@ async function handleImportFullBackup(file) {
         if (data.aiSettings && typeof data.aiSettings === 'object') {
             state.aiSettings = { ...(state.aiSettings || {}), ...data.aiSettings };
             await storageService.saveAISettings(state.aiSettings);
-            hydrateAISettings();
+            hydrateAISettingsForm();
         }
 
         localStorage.setItem('tiare_intranet_last_json_backup', new Date().toISOString());
         hydrateProfileForm();
         renderHistory();
-        renderInterviewOffersList();
+        renderInterviewTab();
         updateGlobalConnectionAlerts();
         showToast(`✅ Respaldo completo restaurado correctamente (${countApps} postulaciones + perfil + diseño + configuración).`, 'success');
     } catch (err) {
@@ -3770,12 +3809,17 @@ function renderIntranetFooter() {
 // ==================== PESTAÑA DISEÑO & PREVISUALIZADOR EN VIVO ====================
 
 const DESIGN_PALETTES = {
-    blue:    { primary: '#2563EB', grad: 'linear-gradient(90deg,#1d4ed8,#4338ca)', border: '#C7D2FE', pillBg: 'rgba(37,99,235,0.12)' },
-    emerald: { primary: '#059669', grad: 'linear-gradient(90deg,#059669,#0d9488)', border: '#A7F3D0', pillBg: 'rgba(5,150,105,0.12)' },
-    violet:  { primary: '#7C3AED', grad: 'linear-gradient(90deg,#7c3aed,#9333ea)', border: '#DDD6FE', pillBg: 'rgba(124,58,237,0.12)' },
-    rose:    { primary: '#E11D48', grad: 'linear-gradient(90deg,#e11d48,#ec4899)', border: '#FECDD3', pillBg: 'rgba(225,29,72,0.12)' },
-    amber:   { primary: '#D97706', grad: 'linear-gradient(90deg,#d97706,#ea580c)', border: '#FDE68A', pillBg: 'rgba(217,119,6,0.12)' },
-    slate:   { primary: '#334155', grad: 'linear-gradient(90deg,#334155,#475569)', border: '#CBD5E1', pillBg: 'rgba(51,65,85,0.12)' }
+    blue:    { primary: '#2563EB', grad: 'linear-gradient(90deg,#1d4ed8,#4338ca)', border: '#C7D2FE', darkBorder: 'rgba(96,165,250,0.4)', pillBg: 'rgba(37,99,235,0.12)' },
+    emerald: { primary: '#059669', grad: 'linear-gradient(90deg,#059669,#0d9488)', border: '#A7F3D0', darkBorder: 'rgba(52,211,153,0.4)', pillBg: 'rgba(5,150,105,0.12)' },
+    violet:  { primary: '#7C3AED', grad: 'linear-gradient(90deg,#7c3aed,#9333ea)', border: '#DDD6FE', darkBorder: 'rgba(192,132,252,0.4)', pillBg: 'rgba(124,58,237,0.12)' },
+    rose:    { primary: '#E11D48', grad: 'linear-gradient(90deg,#e11d48,#ec4899)', border: '#FECDD3', darkBorder: 'rgba(251,113,133,0.4)', pillBg: 'rgba(225,29,72,0.12)' },
+    amber:   { primary: '#D97706', grad: 'linear-gradient(90deg,#d97706,#ea580c)', border: '#FDE68A', darkBorder: 'rgba(251,191,36,0.4)', pillBg: 'rgba(217,119,6,0.12)' },
+    cyan:    { primary: '#0891B2', grad: 'linear-gradient(90deg,#0891b2,#0284c7)', border: '#A5F3FC', darkBorder: 'rgba(34,211,238,0.4)', pillBg: 'rgba(8,145,178,0.12)' },
+    indigo:  { primary: '#4338CA', grad: 'linear-gradient(90deg,#4338ca,#6366f1)', border: '#C7D2FE', darkBorder: 'rgba(129,140,248,0.4)', pillBg: 'rgba(67,56,202,0.12)' },
+    teal:    { primary: '#0F766E', grad: 'linear-gradient(90deg,#0f766e,#0d9488)', border: '#99F6E4', darkBorder: 'rgba(45,212,191,0.4)', pillBg: 'rgba(15,118,110,0.12)' },
+    red:     { primary: '#DC2626', grad: 'linear-gradient(90deg,#dc2626,#e11d48)', border: '#FECACA', darkBorder: 'rgba(248,113,113,0.4)', pillBg: 'rgba(220,38,38,0.12)' },
+    slate:   { primary: '#334155', grad: 'linear-gradient(90deg,#334155,#475569)', border: '#CBD5E1', darkBorder: 'rgba(148,163,184,0.4)', pillBg: 'rgba(51,65,85,0.12)' },
+    rainbow: { primary: '#7C3AED', grad: 'linear-gradient(120deg,#2563EB,#0891B2,#059669,#D97706,#DC2626,#E11D48,#7C3AED,#2563EB)', border: '#C084FC', darkBorder: '#C084FC', pillBg: 'rgba(124,58,237,0.14)', isRainbow: true }
 };
 
 function getDefaultDesign() {
@@ -3885,8 +3929,13 @@ function renderDesignLivePreview() {
         nav.style.borderColor = isDark ? '#1E293B' : '#E2E8F0';
     }
     if (navLinks) navLinks.style.color = isDark ? '#FFFFFF' : '#0F172A';
+    const isRainbow = Boolean(pal.isRainbow);
+    [logo, btnPrimary, contact].forEach(el => el?.classList.remove('rainbow-live-sweep'));
+    card?.classList.remove('rainbow-live-border');
+
     if (logo) {
         logo.style.background = pal.primary;
+        logo.classList.toggle('rainbow-live-sweep', isRainbow);
         logo.textContent = initials;
     }
     if (brand) {
@@ -3894,9 +3943,28 @@ function renderDesignLivePreview() {
         brand.style.color = isDark ? '#FFFFFF' : '#0F172A';
     }
     if (body) body.style.padding = padMap[d.density] || padMap.balanced;
-    if (nameEl) nameEl.textContent = p.fullName || 'Tu Nombre Profesional';
+    if (nameEl) {
+        nameEl.textContent = p.fullName || 'Tu Nombre Profesional';
+        if (isRainbow) {
+            nameEl.style.background = pal.grad;
+            nameEl.style.backgroundSize = '340% 340%';
+            nameEl.style.webkitBackgroundClip = 'text';
+            nameEl.style.webkitTextFillColor = 'transparent';
+            nameEl.style.animation = 'rainbowSweep 8s ease infinite';
+        } else {
+            nameEl.style.background = '';
+            nameEl.style.backgroundSize = '';
+            nameEl.style.webkitBackgroundClip = '';
+            nameEl.style.webkitTextFillColor = '';
+            nameEl.style.animation = '';
+            nameEl.style.color = isDark ? '#FFFFFF' : '#0F172A';
+        }
+    }
     if (roleEl) roleEl.textContent = p.headline || 'Especialista / Profesional en tu área · Ciudad, País';
-    if (btnPrimary) btnPrimary.style.background = pal.primary;
+    if (btnPrimary) {
+        btnPrimary.style.background = pal.grad;
+        btnPrimary.classList.toggle('rainbow-live-sweep', isRainbow);
+    }
     if (btnSec) {
         btnSec.style.borderColor = isDark ? '#334155' : '#CBD5E1';
         btnSec.style.color = isDark ? '#E2E8F0' : '#0F172A';
@@ -3904,16 +3972,22 @@ function renderDesignLivePreview() {
     if (card) {
         card.style.borderRadius = radiusMap[d.radius] || radiusMap.rounded;
         card.style.backgroundColor = isDark ? '#1E293B' : '#FFFFFF';
-        card.style.borderColor = isDark ? '#334155' : pal.border;
+        card.style.borderColor = isDark ? pal.darkBorder : pal.border;
+        card.classList.toggle('rainbow-live-border', isRainbow);
     }
     if (pill) {
         pill.style.background = pal.pillBg;
         pill.style.color = isDark ? '#FFFFFF' : pal.primary;
     }
     if (contact) {
-        if (d.contactStyle === 'dark') contact.style.background = 'linear-gradient(135deg,#0F172A,#1E293B)';
-        else if (d.contactStyle === 'minimal') contact.style.background = 'linear-gradient(135deg,#1E293B,#334155)';
-        else contact.style.background = pal.grad;
+        if (d.contactStyle === 'dark') {
+            contact.style.background = 'linear-gradient(135deg,#0F172A,#1E293B)';
+        } else if (d.contactStyle === 'minimal') {
+            contact.style.background = 'linear-gradient(135deg,#1E293B,#334155)';
+        } else {
+            contact.style.background = pal.grad;
+            contact.classList.toggle('rainbow-live-sweep', isRainbow);
+        }
     }
     if (footer) {
         footer.style.backgroundColor = isDark ? 'rgba(11,17,32,0.92)' : 'rgba(255,255,255,0.92)';

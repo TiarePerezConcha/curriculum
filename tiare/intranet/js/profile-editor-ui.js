@@ -187,7 +187,7 @@ export function renderVisualProfileEditor(profile, onMutate, forcedOpenMap = nul
         </details>
 
         <!-- 2. EXPERIENCIAS LABORALES (BLUE) -->
-        <details id="sec-experiences" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-blue-500/35 border-l-8 border-l-blue-600 rounded-3xl shadow-sm overflow-hidden" ${isOpen('sec-experiences', true) ? 'open' : ''}>
+        <details id="sec-experiences" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-blue-500/35 border-l-8 border-l-blue-600 rounded-3xl shadow-sm overflow-hidden" ${isOpen('sec-experiences', false) ? 'open' : ''}>
             <summary class="cursor-pointer p-4 sm:p-5 bg-blue-500/[0.07] dark:bg-blue-500/[0.09] flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <div class="flex items-center gap-2 flex-wrap">

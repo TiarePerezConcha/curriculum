@@ -291,6 +291,17 @@
 
             <!-- ==================== TAB 1: GENERADOR CV ATS ==================== -->
             <section id="tab-generator" class="tab-panel space-y-6">
+                <!-- Guía explicativa del módulo Generador CV ATS -->
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-blue-500/10 via-cyan-500/10 to-sky-500/10 border border-blue-400/35 space-y-1.5">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-mono font-extrabold uppercase tracking-wider">Motor ATS + PDF Harvard</span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-blue-600 dark:text-blue-400"></i> Generador de CV ATS a Medida
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <strong>Cómo funciona en 3 pasos:</strong> 1) Pega el texto de una oferta laboral y presiona <strong>Analizar Oferta</strong> (si la empresa es anónima se asigna un folio automático como <code>EMP-01</code>). 2) Decide exactamente qué experiencias, proyectos y habilidades incluir según el análisis. 3) Genera tu CV ATS en PDF vectorial, revisa ortografía/IA si quieres y guárdalo en tu <strong>Historial</strong>.
+                    </p>
+                </div>
+
                 <!-- Banner de Modo Edición (solo visible cuando se edita una postulación del Historial) -->
                 <div id="editing-mode-banner" class="hidden px-5 py-3.5 rounded-2xl bg-amber-500/15 border-2 border-amber-400/50 text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5 text-sm font-bold">
@@ -719,6 +730,17 @@
 
             <!-- ==================== TAB 2: HISTORIAL DE POSTULACIONES ==================== -->
             <section id="tab-history" class="tab-panel hidden space-y-6">
+                <!-- Guía explicativa del módulo Historial -->
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-cyan-500/10 border border-emerald-400/35 space-y-1.5">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-mono font-extrabold uppercase tracking-wider">Seguimiento &amp; Versiones de CV</span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-emerald-600 dark:text-emerald-400"></i> Historial de Postulaciones y CVs Guardados
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <strong>Cómo usarlo:</strong> cada vez que guardas una oferta desde el Generador queda almacenada aquí junto con su <strong>PDF exacto</strong>. Puedes buscar por empresa, cargo, tecnología o notas (incluso con errores de tilde o mayúsculas), filtrar por mes/fecha/estado, <strong>editar o crear nuevas versiones (v2, v3)</strong> del mismo CV, y si cambias el estado a <strong>Entrevista</strong>, <strong>Prueba técnica</strong> o <strong>⭐ Simular entrevista</strong>, la oferta aparece automáticamente en la pestaña <em>Entrevista y Entrenamiento</em>.
+                    </p>
+                </div>
+
                 <!-- KPI Cards -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <div class="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex items-center justify-between">
@@ -955,6 +977,34 @@
 
             <!-- ==================== TAB 3: MIS DATOS Y PORTFOLIO (MENÚ LATERAL + ASISTENTE IA + TEST + EDITOR VISUAL) ==================== -->
             <section id="tab-profile" class="tab-panel hidden space-y-6">
+
+                <!-- Guía explicativa del módulo Mis Datos y Portfolio (visible para cualquier usuario nuevo) -->
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-indigo-500/10 via-sky-500/10 to-blue-500/10 border border-indigo-400/35 space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-mono font-extrabold uppercase tracking-wider">Editor Maestro + Portfolio Web</span>
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                        <i class="fa-solid fa-pen-ruler text-indigo-600 dark:text-indigo-400"></i> Cómo llenar y actualizar tus Datos y Portfolio
+                    </h2>
+                    <div class="grid md:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <div class="p-3 rounded-2xl bg-white/75 dark:bg-slate-900/60 border border-indigo-200/70 dark:border-slate-700">
+                            <p class="font-extrabold text-slate-900 dark:text-white mb-0.5"><i class="fa-solid fa-hand-pointer text-sky-500 mr-1"></i> 1. Manual o con archivo CV</p>
+                            <p>Abre cualquier bloque desplegable (inician cerrados para mayor orden) y edita manualmente, o sube tu CV actual en PDF/DOCX/TXT para llenarlo automático <em>(revisa los campos, ya que según el formato del PDF podría leer con pequeños errores)</em>.</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-white/75 dark:bg-slate-900/60 border border-indigo-200/70 dark:border-slate-700">
+                            <p class="font-extrabold text-slate-900 dark:text-white mb-0.5"><i class="fa-solid fa-sparkles text-fuchsia-500 mr-1"></i> 2. Preguntas + Mini Test</p>
+                            <p>Si no recuerdas logros o habilidades, abre el bloque de <strong>Preguntas y Mini Test</strong>: funciona gratis sin IA o en modo conversación con tu IA para descubrir fortalezas nuevas.</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-white/75 dark:bg-slate-900/60 border border-indigo-200/70 dark:border-slate-700">
+                            <p class="font-extrabold text-slate-900 dark:text-white mb-0.5"><i class="fa-solid fa-code text-purple-500 mr-1"></i> 3. Con IA externa (Modo JSON)</p>
+                            <p>Abre <strong>Modo Avanzado: JSON completo</strong>, copia el prompt con el <strong>botón morado</strong>, pásalo a ChatGPT/Gemini con tu información, luego carga el archivo en <strong>Cargar archivo JSON</strong> y aplica con el <strong>botón verde</strong>.</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-white/75 dark:bg-slate-900/60 border border-indigo-200/70 dark:border-slate-700">
+                            <p class="font-extrabold text-slate-900 dark:text-white mb-0.5"><i class="fa-solid fa-clock-rotate-left text-amber-500 mr-1"></i> 4. Publicar y Respaldos (Rollback)</p>
+                            <p>Cada vez que presionas <strong>Guardar y Publicar</strong> se guarda un respaldo automático (<strong>Rollback</strong>) en BD. Si borras o guardas algo por error, abre <em>Respaldos BD (Rollback)</em> en el menú izquierdo para recuperar una versión anterior y usa <em>Previsualizar Portfolio</em> antes de publicar.</p>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Botón local solo visible si existe tiare-seed.local.js en tu PC (ignorado por Git) -->
                 <div id="local-seed-banner" class="hidden p-5 rounded-3xl bg-gradient-to-r from-amber-500/15 via-blue-500/10 to-indigo-500/15 border-2 border-amber-400/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -1293,8 +1343,8 @@
                             </div>
                         </details>
 
-                        <!-- 3. DATOS PERSONALES, FOTO, CV PDF Y RESUMEN (COLAPSABLE CON COLOR PROPIO SKY/BLUE) -->
-                        <details id="sec-personal-info" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-sky-500/35 border-l-8 border-l-sky-500 rounded-3xl shadow-sm overflow-hidden" open>
+                        <!-- 3. DATOS PERSONALES, FOTO, CV PDF Y RESUMEN (COLAPSABLE CON COLOR PROPIO SKY/BLUE — CERRADO POR DEFECTO) -->
+                        <details id="sec-personal-info" class="profile-collapsible bg-white dark:bg-slate-900 border-2 border-sky-500/35 border-l-8 border-l-sky-500 rounded-3xl shadow-sm overflow-hidden">
                             <summary class="cursor-pointer p-5 bg-sky-500/[0.06] dark:bg-sky-500/[0.08] flex flex-wrap items-center justify-between gap-3">
                                 <div class="space-y-0.5">
                                     <span class="text-[11px] font-mono font-extrabold uppercase text-sky-600 dark:text-sky-400">Cabecera &amp; Identidad</span>
@@ -1497,6 +1547,17 @@
 
             <!-- ==================== TAB 4: ACCESO, CORREOS AUTORIZADOS E IA ==================== -->
             <section id="tab-settings" class="tab-panel hidden space-y-6">
+                <!-- Guía explicativa del módulo Acceso e IA -->
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-500/12 via-orange-500/10 to-yellow-500/10 border border-amber-400/40 space-y-1.5">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-mono font-extrabold uppercase tracking-wider">Configuración Central &amp; Seguridad</span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-amber-600 dark:text-amber-400"></i> Centro de Acceso, IA, Contacto y Base de Datos
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <strong>Qué se configura aquí:</strong> 1) <strong>Correos Autorizados</strong> para controlar quién puede entrar a tu Intranet privada. 2) <strong>Tu propia IA</strong> (Google Gemini, OpenAI, DeepSeek u otro proveedor compatible) para refinar CVs, entrenar entrevistas y usar el Coach. 3) <strong>Formulario "Enviar mensaje directo"</strong> para recibir correos reales desde tu Portfolio. 4) <strong>Tu propia Base de Datos</strong> (Firebase recomendado, Supabase o Respaldo Completo en JSON si prefieres modo local).
+                    </p>
+                </div>
+
                 <div class="grid lg:grid-cols-2 gap-6">
 
                     <!-- PANEL CORREOS AUTORIZADOS -->
@@ -1804,15 +1865,25 @@
 
             <!-- ==================== TAB 6: DISEÑO Y PERSONALIZACIÓN VISUAL ==================== -->
             <section id="tab-design" class="tab-panel hidden space-y-6">
+                <!-- Guía explicativa del módulo Diseño -->
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-pink-500/10 via-fuchsia-500/10 to-violet-500/10 border border-pink-400/35 space-y-1.5">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-pink-600 text-white text-[10px] font-mono font-extrabold uppercase tracking-wider">Personalización Visual sin Código</span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                        <i class="fa-solid fa-palette text-pink-600 dark:text-pink-400"></i> Cómo personalizar la apariencia de tu Portfolio
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        Elige cualquiera de las <strong>10 paletas de color</strong> o el efecto animado <strong>🌈 Arcoíris Dinámico</strong> (que recorre suavemente todos los colores por los botones, nombre destacado, marco de foto, bordes y sección de contacto), ajusta tipografía, bordes y espaciado, prueba <strong>Claro / Oscuro</strong> en el previsualizador de la derecha y presiona <strong>Guardar y Aplicar Diseño</strong>. El color seleccionado se aplica de forma integral en todo tu Portfolio público.
+                    </p>
+                </div>
+
                 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-6">
                     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
                         <div class="space-y-1">
-                            <span class="inline-flex items-center px-3 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold">Personalización sin código</span>
-                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
-                                <i class="fa-solid fa-palette text-indigo-500"></i> Diseño y Apariencia del Portfolio
-                            </h2>
-                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                                Cambia el color principal, tipografía, bordes y estilo de contacto sin tocar CSS. Mira el resultado al instante en el previsualizador y guarda cuando te guste.
+                            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-swatchbook text-indigo-500"></i> Selector de Estilo y Vista Previa en Vivo
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Todo lo que cambies aquí se refleja en tu Portfolio público en modo claro y oscuro al presionar Guardar.
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
@@ -1831,35 +1902,55 @@
                     <div class="grid xl:grid-cols-12 gap-6 items-start">
                         <!-- IZQUIERDA: CONTROLES DE DISEÑO -->
                         <div class="xl:col-span-5 space-y-5">
-                            <!-- Paleta de Color Principal -->
+                            <!-- Paleta de Color Principal (10 colores + Arcoíris animado) -->
                             <div class="space-y-2.5">
                                 <label class="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-droplet text-blue-500"></i> 1. Color Principal del Portfolio
+                                    <i class="fa-solid fa-droplet text-blue-500"></i> 1. Color Principal del Portfolio (10 tonos + Arcoíris)
                                 </label>
-                                <div id="design-accent-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                                    <button type="button" data-design-accent="blue" class="design-accent-btn p-3 rounded-2xl border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 text-left transition-all">
-                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Azul Clásico</strong></span>
-                                        <span class="block text-[10px] text-slate-500 mt-1">Por defecto original</span>
+                                <div id="design-accent-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    <button type="button" data-design-accent="blue" class="design-accent-btn p-2.5 rounded-2xl border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Azul Clásico</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Original por defecto</span>
                                     </button>
-                                    <button type="button" data-design-accent="emerald" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-left transition-all">
-                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Esmeralda</strong></span>
-                                        <span class="block text-[10px] text-slate-500 mt-1">Fresco / Salud / Eco</span>
+                                    <button type="button" data-design-accent="emerald" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Esmeralda</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Fresco / Salud</span>
                                     </button>
-                                    <button type="button" data-design-accent="violet" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-violet-500 text-left transition-all">
-                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-violet-600 to-purple-600 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Violeta</strong></span>
-                                        <span class="block text-[10px] text-slate-500 mt-1">Creativo / Tech UX</span>
+                                    <button type="button" data-design-accent="violet" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-violet-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-violet-600 to-purple-600 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Violeta</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Creativo / Tech UX</span>
                                     </button>
-                                    <button type="button" data-design-accent="rose" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-rose-500 text-left transition-all">
-                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-rose-600 to-pink-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Coral / Rosa</strong></span>
-                                        <span class="block text-[10px] text-slate-500 mt-1">Diseño / Marketing</span>
+                                    <button type="button" data-design-accent="rose" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-rose-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-rose-600 to-pink-500 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Coral / Rosa</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Diseño / Marketing</span>
                                     </button>
-                                    <button type="button" data-design-accent="amber" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-amber-500 text-left transition-all">
-                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-orange-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Ámbar</strong></span>
-                                        <span class="block text-[10px] text-slate-500 mt-1">Energético / Editorial</span>
+                                    <button type="button" data-design-accent="amber" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-amber-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-orange-500 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Ámbar</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Energético / Editorial</span>
                                     </button>
-                                    <button type="button" data-design-accent="slate" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-500 text-left transition-all">
-                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-slate-700 to-slate-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Grafito</strong></span>
-                                        <span class="block text-[10px] text-slate-500 mt-1">Ejecutivo / Legal</span>
+                                    <button type="button" data-design-accent="cyan" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-cyan-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-cyan-600 to-sky-400 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Turquesa</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Moderno / Cloud</span>
+                                    </button>
+                                    <button type="button" data-design-accent="indigo" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-700 to-indigo-400 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Índigo</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Corporativo / SaaS</span>
+                                    </button>
+                                    <button type="button" data-design-accent="teal" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-teal-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-teal-700 to-teal-400 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Petróleo</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Elegante / Ciencia</span>
+                                    </button>
+                                    <button type="button" data-design-accent="red" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-red-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-red-600 to-rose-500 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Carmesí</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Audaz / Liderazgo</span>
+                                    </button>
+                                    <button type="button" data-design-accent="slate" class="design-accent-btn p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-slate-700 to-slate-500 shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">Grafito</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Ejecutivo / Legal</span>
+                                    </button>
+                                    <button type="button" data-design-accent="rainbow" class="design-accent-btn sm:col-span-2 p-2.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-fuchsia-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full rainbow-live-sweep shadow-sm flex-shrink-0"></span><strong class="text-xs text-slate-900 dark:text-white">🌈 Arcoíris Dinámico</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-0.5">Efecto de arrastre animado pasando por todos los colores</span>
                                     </button>
                                 </div>
                             </div>

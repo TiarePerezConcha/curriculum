@@ -331,3 +331,31 @@ html.dark .ats-paper-wrapper {
         font-size: 9.6pt !important;
     }
 }
+
+/* Animación Arcoíris para el previsualizador en vivo de la pestaña Diseño */
+@keyframes rainbowSweep {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes rainbowBorderCycle {
+    0%   { border-color: #2563EB; }
+    16%  { border-color: #0891B2; }
+    32%  { border-color: #059669; }
+    48%  { border-color: #D97706; }
+    64%  { border-color: #DC2626; }
+    80%  { border-color: #E11D48; }
+    92%  { border-color: #7C3AED; }
+    100% { border-color: #2563EB; }
+}
+
+.rainbow-live-sweep {
+    background: linear-gradient(120deg, #2563EB, #0891B2, #059669, #0F766E, #D97706, #DC2626, #E11D48, #7C3AED, #4338CA, #2563EB) !important;
+    background-size: 380% 380% !important;
+    animation: rainbowSweep 9s ease infinite !important;
+}
+
+.rainbow-live-border {
+    animation: rainbowBorderCycle 10s linear infinite !important;
+}

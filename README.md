@@ -9,7 +9,27 @@ Aplicación web **100% estática y gratuita ($0)** lista para **GitHub Pages**, 
 
 ---
 
+## 🔐 Importante: La Intranet NO es visible para el público (Cómo entrar para configurar)
+
+En el **Portfolio Público** no existe ningún botón ni enlace visible hacia la Intranet, y además está bloqueada para buscadores (`robots.txt` + `noindex, nofollow`) y protegida con **Google Auth + Firestore Security Rules**.
+
+Para **entrar y configurar tu portfolio, diseño, historial de postulaciones, IA y correo de contacto**, debes escribir directamente la ruta `/intranet/` en tu navegador:
+
+- **En tu GitHub Pages / sitio publicado:**
+  - `https://TU-USUARIO.github.io/TU-REPOSITORIO/intranet/` *(o `/tiare/intranet/`)*
+- **En tu computador local (ejemplo con servidor local en puerto 8088):**
+  - `http://localhost:8088/tiare/intranet/`
+- **Si abres el Portfolio vacío por primera vez** (sin haber cargado datos aún), verás un botón directo **"Abrir Intranet y Rellenar con IA"**; una vez que publiques tus datos, ese botón desaparece y el acceso queda únicamente escribiendo `/intranet/` manualmente.
+
+> **Al entrar por primera vez:** verás un **Checklist interactivo de Primeros Pasos (1-2-3-4-5)**, guías explicativas de colores en cada pestaña y una **Oferta de Ejemplo local (eliminable y no guardada en BD)** para que puedas probar de inmediato cómo funcionan el *Historial* y *Entrevista y Entrenamiento*.
+
+---
+
 ## ✨ Funcionalidades Principales
+
+### 0. Personalización Visual sin Código (Pestaña `Diseño`)
+- **10 paletas de color principal** (*Azul Clásico por defecto, Esmeralda, Violeta, Coral/Rosa, Ámbar, Turquesa, Índigo, Petróleo, Carmesí, Grafito*) + modo animado **🌈 Arcoíris Dinámico** (efecto de arrastre continuo por todos los colores).
+- Selector de **tipografía**, **bordes de tarjetas**, **tema inicial (Claro/Oscuro/Sistema)**, **estilo de sección Contacto** y **espaciado**, con **previsualizador en vivo** y botón para restaurar el diseño original en 1 clic.
 
 ### 1. Generador de CV ATS en 3 Pasos Honestos
 - **Paso 1 — Análisis de Oferta**: pega texto + URL + empresa + cargo + notas. Detecta palabras clave técnicas/gestión y recomienda con justificación (**"Por qué"**) qué **Habilidades Técnicas**, **Experiencias** y **Proyectos** incluir — **todas sin marcar por defecto** para que tú decidas.
