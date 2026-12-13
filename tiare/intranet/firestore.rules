@@ -30,8 +30,18 @@ service cloud.firestore {
       allow write: if isPrimaryAdmin();
     }
 
-    // Historial privado de postulaciones laborales (cabecera liviana)
+    // Catálogo maestro de estados de postulación (FK: applications.statusId)
+    match /application_statuses/{statusId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Historial privado de postulaciones laborales (cabecera 3NF ultra-liviana)
     match /applications/{appId} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    // Contenido de oferta laboral y análisis ATS (1:1 con applications/{appId}: offerUrl, offerText, keywords)
+    match /application_offers/{appId} {
       allow read, write: if isAuthorizedUser();
     }
 

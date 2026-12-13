@@ -2364,12 +2364,14 @@
                                         </div>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-900 text-emerald-300 space-y-1 leading-relaxed text-[11px]">
-                                        <p class="text-slate-400 font-bold">// Esquema normalizado completo (11 colecciones con relaciones FK):</p>
+                                        <p class="text-slate-400 font-bold">// Esquema normalizado 3NF completo (13 colecciones con relaciones FK):</p>
                                         <p>• <span class="text-cyan-300">public_portfolio/{main,media}</span> + <span class="text-cyan-200">public_attachments/{attId}</span> → Web pública + foto/CV + diplomas</p>
                                         <p>• <span class="text-blue-300">profile/master</span> → Cabecera liviana (personal, diseño, stats, idiomas)</p>
                                         <p>• <span class="text-sky-300">profile_sections/{5 docs}</span> → experiences, projects, skills, education, certifications</p>
                                         <p>• <span class="text-amber-300">profile_backups/{bkId}</span> → (1:N) Cada Rollback es 1 doc nuevo (UI muestra últimos 5)</p>
-                                        <p>• <span class="text-purple-300">applications/{appId}</span> → Cabecera liviana de postulación (folio, estado, score ATS)</p>
+                                        <p>• <span class="text-fuchsia-300">application_statuses/{statusId}</span> → Catálogo maestro de 8 estados (FK: statusId)</p>
+                                        <p>• <span class="text-purple-300">applications/{appId}</span> → Cabecera 3NF mínima (empresa, folio, cargo, statusId, score ATS)</p>
+                                        <p>• <span class="text-violet-300">application_offers/{appId}</span> → (1:1) URL, texto largo de la oferta, enfoque y keywords ATS</p>
                                         <p>• <span class="text-indigo-300">application_documents/{appId}</span> → (1:1) PDF Base64, snapshot limpio, carta y mensajes</p>
                                         <p>• <span class="text-teal-300">application_interviews/{appId}</span> → (1:1) Ficha de entrevista, investigación IA y post-entrevista</p>
                                         <p>• <span class="text-amber-200">application_study_notes/{noteId}</span> → (1:N) Apuntes de estudio y simulaciones por oferta</p>

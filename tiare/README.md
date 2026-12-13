@@ -63,7 +63,7 @@ El contenido original de esta plantilla, del Portfolio y de la Intranet está re
 
 ---
 
-## 🧱 Arquitectura de Base de Datos Normalizada (11 Colecciones)
+## 🧱 Arquitectura de Base de Datos Normalizada 3NF (13 Colecciones)
 
 Toda la persistencia vive encapsulada en un único adaptador: [`intranet/js/storage-service.js`](intranet/js/storage-service.js).
 Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/PostgreSQL** en [`docs/DIAGRAMA_BD.md`](docs/DIAGRAMA_BD.md).
@@ -76,7 +76,9 @@ Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/Postgre
 | `profile/master` | Solo usuarios autorizados | Cabecera liviana del perfil (datos personales, diseño, stats, idiomas) |
 | `profile_sections/{sectionId}` | Solo usuarios autorizados | 5 bloques externalizados (`experiences`, `projects`, `skills`, `education`, `certifications`) |
 | `profile_backups/{backupId}` | Solo usuarios autorizados | 1 documento nuevo por cada Rollback (nunca sobrescribe; UI muestra máx. últimos 5) |
-| `applications/{appId}` | Solo usuarios autorizados | Cabecera liviana de postulaciones, folios `EMP-XX`, estado y score ATS |
+| `application_statuses/{statusId}` | Solo usuarios autorizados | Catálogo maestro de 8 estados (`postulada`, `entrevista`, etc. — FK `statusId`) |
+| `applications/{appId}` | Solo usuarios autorizados | Cabecera 3NF mínima: empresa, folio `EMP-XX`, cargo, `statusId`, score ATS |
+| `application_offers/{appId}` | Solo usuarios autorizados | (1:1) URL, texto largo de la oferta, enfoque y keywords ATS |
 | `application_documents/{appId}` | Solo usuarios autorizados | (1:1) PDF ATS Base64, snapshot limpio, carta de presentación y mensajes |
 | `application_interviews/{appId}` | Solo usuarios autorizados | (1:1) Ficha de entrevista, investigación de empresa IA y post-entrevista |
 | `application_study_notes/{noteId}` | Solo usuarios autorizados | (1:N `applicationId`) Apuntes de estudio y fragmentos del simulador IA |

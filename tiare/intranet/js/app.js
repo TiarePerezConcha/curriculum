@@ -4458,7 +4458,9 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.token.email_verified == true && (isPrimaryAdmin() || request.auth.token.email.lower() == emailDoc);
       allow write: if isPrimaryAdmin();
     }
+    match /application_statuses/{statusId} { allow read, write: if isAuthorizedUser(); }
     match /applications/{appId} { allow read, write: if isAuthorizedUser(); }
+    match /application_offers/{appId} { allow read, write: if isAuthorizedUser(); }
     match /application_documents/{appId} { allow read, write: if isAuthorizedUser(); }
     match /application_interviews/{appId} { allow read, write: if isAuthorizedUser(); }
     match /application_study_notes/{noteId} { allow read, write: if isAuthorizedUser(); }

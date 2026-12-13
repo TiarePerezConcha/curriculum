@@ -7,6 +7,8 @@ import { DEFAULT_PROFILE_DATA, PROFILE_SCHEMA_VERSION } from './profile-data.js'
 
 const LOCAL_KEYS = {
     APPLICATIONS: 'tiare_intranet_applications_v1',
+    APP_STATUSES: 'tiare_intranet_app_statuses_v1',
+    APP_OFFERS: 'tiare_intranet_app_offers_v1',
     APP_DOCUMENTS: 'tiare_intranet_app_documents_v1',
     APP_INTERVIEWS: 'tiare_intranet_app_interviews_v1',
     APP_STUDY_NOTES: 'tiare_intranet_app_study_notes_v1',
@@ -18,6 +20,31 @@ const LOCAL_KEYS = {
     AUTH_EMAILS: 'tiare_intranet_authorized_emails_v1',
     PUBLIC_MEDIA: 'tiare_intranet_public_media_v1'
 };
+
+export const APPLICATION_STATUS_CATALOG = [
+    { id: 'postulada',          label: 'Postulada',          color: 'blue',    isInterviewEligible: false, sortOrder: 1 },
+    { id: 'borrador',           label: 'Borrador',           color: 'slate',   isInterviewEligible: false, sortOrder: 2 },
+    { id: 'en_revision',        label: 'En revisión',        color: 'amber',   isInterviewEligible: false, sortOrder: 3 },
+    { id: 'simular_entrevista', label: 'Simular entrevista', color: 'fuchsia', isInterviewEligible: true,  sortOrder: 4 },
+    { id: 'entrevista',         label: 'Entrevista',         color: 'purple',  isInterviewEligible: true,  sortOrder: 5 },
+    { id: 'prueba_tecnica',     label: 'Prueba técnica',     color: 'indigo',  isInterviewEligible: true,  sortOrder: 6 },
+    { id: 'oferta',             label: 'Oferta',             color: 'emerald', isInterviewEligible: false, sortOrder: 7 },
+    { id: 'descartada',         label: 'Descartada',         color: 'rose',    isInterviewEligible: false, sortOrder: 8 }
+];
+
+function statusLabelToId(labelOrId = 'Postulada') {
+    const raw = String(labelOrId || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const found = APPLICATION_STATUS_CATALOG.find(s =>
+        s.id === raw ||
+        s.label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === raw
+    );
+    return found ? found.id : 'postulada';
+}
+
+function statusIdToLabel(statusId, fallbackLabel = 'Postulada') {
+    const found = APPLICATION_STATUS_CATALOG.find(s => s.id === statusId);
+    return found ? found.label : (fallbackLabel || 'Postulada');
+}
 
 /**
  * Limpia campos pesados/binarios innecesarios de un cvSnapshot antes de guardarlo
@@ -302,7 +329,7 @@ class IntranetStorageService {
         localStorage.setItem(LOCAL_KEYS.AUTH_EMAILS, JSON.stringify(current));
     }
 
-    // ==================== HISTORIAL DE POSTULACIONES (ESQUEMA NORMALIZADO) ====================
+    // ==================== HISTORIAL DE POSTULACIONES (ESQUEMA 3NF NORMALIZADO) ====================
 
     _isPermissionDenied(err) {
         const code = String(err?.code || '').toLowerCase();
@@ -310,12 +337,37 @@ class IntranetStorageService {
         return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
     }
 
+    async ensureApplicationStatusesSeeded() {
+        if (this.mode === 'firebase' && this.db) {
+            try {
+                const snap = await this.fbStore.getDocs(this.fbStore.collection(this.db, 'application_statuses'));
+                if (snap.size < APPLICATION_STATUS_CATALOG.length) {
+                    const now = new Date().toISOString();
+                    await Promise.all(
+                        APPLICATION_STATUS_CATALOG.map(st =>
+                            this.fbStore.setDoc(
+                                this.fbStore.doc(this.db, 'application_statuses', st.id),
+                                { ...st, updatedAt: now },
+                                { merge: true }
+                            )
+                        )
+                    );
+                    return true;
+                }
+            } catch (err) {
+                if (this._isPermissionDenied(err)) this.needsRulesUpdate = true;
+            }
+            return false;
+        }
+        const map = {};
+        APPLICATION_STATUS_CATALOG.forEach(s => { map[s.id] = s; });
+        writeLocalMap(LOCAL_KEYS.APP_STATUSES, map);
+        return false;
+    }
+
     _extractHeaderFlags(appData = {}) {
-        const notesObj = appData.interviewNotes && typeof appData.interviewNotes === 'object' ? appData.interviewNotes : null;
-        const hasInterviewNotes = Boolean(notesObj && Object.values(notesObj).some(v => typeof v === 'string' && v.trim()));
         return {
             hasPdf: Boolean(appData.hasPdf || appData.pdfBase64),
-            pdfFileName: appData.pdfFileName || '',
             pdfSizeKb: Number(appData.pdfSizeKb || 0),
             hasCoverLetter: Boolean(appData.hasCoverLetter || (appData.coverLetter && String(appData.coverLetter).trim())),
             hasOutreachMessages: Boolean(
@@ -323,12 +375,6 @@ class IntranetStorageService {
                 (appData.linkedinMessage && String(appData.linkedinMessage).trim()) ||
                 (appData.emailMessage && String(appData.emailMessage).trim())
             ),
-            hasInterviewDetails: Boolean(appData.hasInterviewDetails || hasInterviewNotes || appData.companyBriefing),
-            interviewDateTime: notesObj ? (notesObj.datetime || '') : (appData.interviewDateTime || ''),
-            interviewModality: notesObj ? (notesObj.modality || '') : (appData.interviewModality || ''),
-            interviewLocationLink: notesObj ? (notesObj.locationLink || '') : (appData.interviewLocationLink || ''),
-            interviewSalary: notesObj ? (notesObj.salary || '') : (appData.interviewSalary || ''),
-            interviewSchedule: notesObj ? (notesObj.schedule || '') : (appData.interviewSchedule || ''),
             studyNotesCount: Array.isArray(appData.studyNotes)
                 ? appData.studyNotes.length
                 : Number(appData.studyNotesCount || 0)
@@ -337,32 +383,42 @@ class IntranetStorageService {
 
     _splitApplicationPayload(appData = {}, id, now) {
         const flags = this._extractHeaderFlags(appData);
+        const statusId = statusLabelToId(appData.statusId || appData.status || 'Postulada');
+
+        // Cabecera 3NF ultra-liviana (sin textos largos de oferta, sin blobs, sin duplicar entrevista)
         const header = {
             id,
+            company: appData.company || '',
+            companyFolio: appData.companyFolio || '',
+            isAnonymousCompany: Boolean(appData.isAnonymousCompany),
+            jobTitle: appData.jobTitle || '',
+            statusId,
+            notes: appData.notes || '',
+            atsScore: Number(appData.atsScore || 0),
             parentApplicationId: appData.parentApplicationId || null,
             rootOfferId: appData.rootOfferId || id,
             versionNumber: Number(appData.versionNumber || 1),
             isEditedVariant: Boolean(appData.isEditedVariant),
             parentReferenceLabel: appData.parentReferenceLabel || '',
-            company: appData.company || '',
-            companyFolio: appData.companyFolio || '',
-            isAnonymousCompany: Boolean(appData.isAnonymousCompany),
-            jobTitle: appData.jobTitle || '',
-            offerUrl: appData.offerUrl || appData.jobUrl || '',
-            offerText: appData.offerText || appData.jobText || '',
-            status: appData.status || 'Postulada',
-            notes: appData.notes || '',
-            atsScore: Number(appData.atsScore || 0),
-            trackLabel: appData.trackLabel || appData.focusLabel || '',
-            matchedKeywords: Array.isArray(appData.matchedKeywords) ? appData.matchedKeywords : [],
-            missingKeywords: Array.isArray(appData.missingKeywords) ? appData.missingKeywords : [],
-            refinedByAI: Boolean(appData.refinedByAI ?? appData.isAiRefined),
             ...flags,
-            schemaVersion: 2,
+            schemaVersion: 3,
             createdAt: appData.createdAt || now,
             updatedAt: now
         };
 
+        // 1:1 Contenido de oferta laboral y análisis ATS (`application_offers/{appId}`)
+        const offerPart = {
+            applicationId: id,
+            offerUrl: appData.offerUrl || appData.jobUrl || '',
+            offerText: appData.offerText || appData.jobText || '',
+            trackLabel: appData.trackLabel || appData.focusLabel || '',
+            matchedKeywords: Array.isArray(appData.matchedKeywords) ? appData.matchedKeywords : [],
+            missingKeywords: Array.isArray(appData.missingKeywords) ? appData.missingKeywords : [],
+            refinedByAI: Boolean(appData.refinedByAI ?? appData.isAiRefined),
+            updatedAt: now
+        };
+
+        // 1:1 Documentos pesados y textos generados (`application_documents/{appId}`)
         const docPart = {
             applicationId: id,
             pdfBase64: appData.pdfBase64 || null,
@@ -376,6 +432,7 @@ class IntranetStorageService {
             updatedAt: now
         };
 
+        // 1:1 Ficha de entrevista, briefing IA y post-entrevista (`application_interviews/{appId}`)
         const hasInterviewPart =
             appData.interviewNotes !== undefined ||
             appData.companyBriefing !== undefined ||
@@ -391,7 +448,38 @@ class IntranetStorageService {
             }
             : null;
 
-        return { header, docPart, interviewPart };
+        return { header, offerPart, docPart, interviewPart };
+    }
+
+    _legacyFieldsToDelete() {
+        if (!this.fbStore || typeof this.fbStore.deleteField !== 'function') return {};
+        const df = this.fbStore.deleteField();
+        return {
+            status: df,
+            offerUrl: df,
+            offerText: df,
+            trackLabel: df,
+            matchedKeywords: df,
+            missingKeywords: df,
+            refinedByAI: df,
+            cvSnapshot: df,
+            pdfBase64: df,
+            pdfFileName: df,
+            selectionState: df,
+            coverLetter: df,
+            linkedinMessage: df,
+            emailMessage: df,
+            interviewNotes: df,
+            companyBriefing: df,
+            postInterviewChecklist: df,
+            studyNotes: df,
+            hasInterviewDetails: df,
+            interviewDateTime: df,
+            interviewModality: df,
+            interviewLocationLink: df,
+            interviewSalary: df,
+            interviewSchedule: df
+        };
     }
 
     async listApplications() {
@@ -400,39 +488,100 @@ class IntranetStorageService {
                 this.fbStore.collection(this.db, 'applications'),
                 this.fbStore.orderBy('createdAt', 'desc')
             );
-            const snap = await this.fbStore.getDocs(q);
+            const [appsSnap, statusesSnap, offersSnap, intsSnap] = await Promise.all([
+                this.fbStore.getDocs(q),
+                this.fbStore.getDocs(this.fbStore.collection(this.db, 'application_statuses')).catch(() => null),
+                this.fbStore.getDocs(this.fbStore.collection(this.db, 'application_offers')).catch(() => null),
+                this.fbStore.getDocs(this.fbStore.collection(this.db, 'application_interviews')).catch(() => null)
+            ]);
+
+            const statusMap = {};
+            APPLICATION_STATUS_CATALOG.forEach(s => { statusMap[s.id] = s; });
+            if (statusesSnap) {
+                statusesSnap.forEach(d => { statusMap[d.id] = { id: d.id, ...d.data() }; });
+            }
+            const offersMap = {};
+            if (offersSnap) {
+                offersSnap.forEach(d => { offersMap[d.id] = d.data(); });
+            }
+            const intsMap = {};
+            if (intsSnap) {
+                intsSnap.forEach(d => { intsMap[d.id] = d.data(); });
+            }
+
             const items = [];
-            snap.forEach(d => {
+            appsSnap.forEach(d => {
                 const raw = { id: d.id, ...d.data() };
-                const flags = this._extractHeaderFlags(raw);
-                items.push({ ...raw, ...flags });
+                const offer = offersMap[d.id] || {};
+                const intr = intsMap[d.id] || {};
+                const stId = raw.statusId || statusLabelToId(raw.status);
+                const statusLabel = statusMap[stId]?.label || statusIdToLabel(stId, raw.status);
+                const merged = {
+                    ...raw,
+                    statusId: stId,
+                    status: statusLabel,
+                    offerUrl: offer.offerUrl !== undefined ? offer.offerUrl : (raw.offerUrl || ''),
+                    offerText: offer.offerText !== undefined ? offer.offerText : (raw.offerText || ''),
+                    trackLabel: offer.trackLabel !== undefined ? offer.trackLabel : (raw.trackLabel || ''),
+                    matchedKeywords: Array.isArray(offer.matchedKeywords) ? offer.matchedKeywords : (raw.matchedKeywords || []),
+                    missingKeywords: Array.isArray(offer.missingKeywords) ? offer.missingKeywords : (raw.missingKeywords || []),
+                    refinedByAI: offer.refinedByAI !== undefined ? offer.refinedByAI : Boolean(raw.refinedByAI),
+                    interviewNotes: intr.interviewNotes !== undefined ? intr.interviewNotes : (raw.interviewNotes || null),
+                    companyBriefing: intr.companyBriefing !== undefined ? intr.companyBriefing : (raw.companyBriefing || ''),
+                    postInterviewChecklist: intr.postInterviewChecklist !== undefined ? intr.postInterviewChecklist : (raw.postInterviewChecklist || null)
+                };
+                items.push({ ...merged, ...this._extractHeaderFlags(merged) });
             });
             return items;
         }
 
         const raw = localStorage.getItem(LOCAL_KEYS.APPLICATIONS);
         const items = raw ? JSON.parse(raw) : [];
+        const offersMap = readLocalMap(LOCAL_KEYS.APP_OFFERS);
+        const intsMap = readLocalMap(LOCAL_KEYS.APP_INTERVIEWS);
         return items
-            .map(item => ({ ...item, ...this._extractHeaderFlags(item) }))
+            .map(item => {
+                const offer = offersMap[item.id] || {};
+                const intr = intsMap[item.id] || {};
+                const stId = item.statusId || statusLabelToId(item.status);
+                const merged = {
+                    ...item,
+                    statusId: stId,
+                    status: statusIdToLabel(stId, item.status),
+                    offerUrl: offer.offerUrl !== undefined ? offer.offerUrl : (item.offerUrl || ''),
+                    offerText: offer.offerText !== undefined ? offer.offerText : (item.offerText || ''),
+                    trackLabel: offer.trackLabel !== undefined ? offer.trackLabel : (item.trackLabel || ''),
+                    matchedKeywords: Array.isArray(offer.matchedKeywords) ? offer.matchedKeywords : (item.matchedKeywords || []),
+                    missingKeywords: Array.isArray(offer.missingKeywords) ? offer.missingKeywords : (item.missingKeywords || []),
+                    refinedByAI: offer.refinedByAI !== undefined ? offer.refinedByAI : Boolean(item.refinedByAI),
+                    interviewNotes: intr.interviewNotes !== undefined ? intr.interviewNotes : (item.interviewNotes || null),
+                    companyBriefing: intr.companyBriefing !== undefined ? intr.companyBriefing : (item.companyBriefing || ''),
+                    postInterviewChecklist: intr.postInterviewChecklist !== undefined ? intr.postInterviewChecklist : (item.postInterviewChecklist || null)
+                };
+                return { ...merged, ...this._extractHeaderFlags(merged) };
+            })
             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     }
 
     /**
-     * Hidrata los datos externos normalizados (1:1 documentos, 1:1 entrevista, 1:N apuntes)
-     * manteniendo 100% compatibilidad con registros antiguos que aún los tengan embebidos.
+     * Hidrata los datos externos normalizados (1:1 oferta, 1:1 documentos, 1:1 entrevista, 1:N apuntes)
+     * manteniendo 100% compatibilidad con registros antiguos.
      */
     async loadApplicationDetails(appId, baseApp = null) {
         if (!appId) return baseApp || null;
+        let offerData = null;
         let docData = null;
         let interviewData = null;
         let notesList = null;
 
         if (this.mode === 'firebase' && this.db) {
             try {
-                const [docSnap, intSnap] = await Promise.all([
+                const [offerSnap, docSnap, intSnap] = await Promise.all([
+                    this.fbStore.getDoc(this.fbStore.doc(this.db, 'application_offers', appId)),
                     this.fbStore.getDoc(this.fbStore.doc(this.db, 'application_documents', appId)),
                     this.fbStore.getDoc(this.fbStore.doc(this.db, 'application_interviews', appId))
                 ]);
+                if (offerSnap.exists()) offerData = offerSnap.data();
                 if (docSnap.exists()) docData = docSnap.data();
                 if (intSnap.exists()) interviewData = intSnap.data();
                 notesList = await this.listStudyNotes(appId);
@@ -445,14 +594,24 @@ class IntranetStorageService {
                 }
             }
         } else {
+            const offersMap = readLocalMap(LOCAL_KEYS.APP_OFFERS);
             const docsMap = readLocalMap(LOCAL_KEYS.APP_DOCUMENTS);
             const intsMap = readLocalMap(LOCAL_KEYS.APP_INTERVIEWS);
+            offerData = offersMap[appId] || null;
             docData = docsMap[appId] || null;
             interviewData = intsMap[appId] || null;
             notesList = await this.listStudyNotes(appId);
         }
 
         const merged = { ...(baseApp || { id: appId }) };
+        if (offerData) {
+            if (offerData.offerUrl !== undefined) merged.offerUrl = offerData.offerUrl;
+            if (offerData.offerText !== undefined) merged.offerText = offerData.offerText;
+            if (offerData.trackLabel !== undefined) merged.trackLabel = offerData.trackLabel;
+            if (Array.isArray(offerData.matchedKeywords)) merged.matchedKeywords = offerData.matchedKeywords;
+            if (Array.isArray(offerData.missingKeywords)) merged.missingKeywords = offerData.missingKeywords;
+            if (offerData.refinedByAI !== undefined) merged.refinedByAI = offerData.refinedByAI;
+        }
         if (docData) {
             if (docData.pdfBase64 !== undefined) merged.pdfBase64 = docData.pdfBase64;
             if (docData.pdfFileName) merged.pdfFileName = docData.pdfFileName;
@@ -473,43 +632,37 @@ class IntranetStorageService {
         } else if (!Array.isArray(merged.studyNotes)) {
             merged.studyNotes = [];
         }
+        const stId = merged.statusId || statusLabelToId(merged.status);
+        merged.statusId = stId;
+        merged.status = statusIdToLabel(stId, merged.status);
         return { ...merged, ...this._extractHeaderFlags(merged), _hydrated: true };
     }
 
     async saveApplication(appData) {
         const now = new Date().toISOString();
         const id = appData.id || `app_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const { header, docPart, interviewPart } = this._splitApplicationPayload(appData, id, now);
+        const { header, offerPart, docPart, interviewPart } = this._splitApplicationPayload(appData, id, now);
+        const statusLabel = statusIdToLabel(header.statusId, appData.status);
 
         if (this.mode === 'firebase' && this.db) {
             try {
-                await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_documents', id), docPart, { merge: true });
-                if (interviewPart) {
-                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_interviews', id), interviewPart, { merge: true });
-                }
-                // Eliminar campos pesados heredados de la cabecera liviana si existían
-                const cleanHeader = { ...header };
-                if (typeof this.fbStore.deleteField === 'function') {
-                    const df = this.fbStore.deleteField();
-                    cleanHeader.cvSnapshot = df;
-                    cleanHeader.pdfBase64 = df;
-                    cleanHeader.selectionState = df;
-                    cleanHeader.coverLetter = df;
-                    cleanHeader.linkedinMessage = df;
-                    cleanHeader.emailMessage = df;
-                    cleanHeader.interviewNotes = df;
-                    cleanHeader.companyBriefing = df;
-                    cleanHeader.postInterviewChecklist = df;
-                    cleanHeader.studyNotes = df;
-                }
+                await Promise.all([
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_offers', id), offerPart, { merge: true }),
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_documents', id), docPart, { merge: true }),
+                    interviewPart
+                        ? this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_interviews', id), interviewPart, { merge: true })
+                        : Promise.resolve()
+                ]);
+                const cleanHeader = { ...this._legacyFieldsToDelete(), ...header };
                 await this.fbStore.setDoc(this.fbStore.doc(this.db, 'applications', id), cleanHeader, { merge: true });
-                return { ...header, ...docPart, ...(interviewPart || {}), id, _hydrated: true };
+                return { ...header, status: statusLabel, ...offerPart, ...docPart, ...(interviewPart || {}), id, _hydrated: true };
             } catch (err) {
                 if (this._isPermissionDenied(err)) {
                     this.needsRulesUpdate = true;
-                    // Fallback seguro mientras el usuario actualiza firestore.rules
                     const fallbackPayload = {
                         ...header,
+                        status: statusLabel,
+                        ...offerPart,
                         pdfBase64: docPart.pdfBase64,
                         cvSnapshot: docPart.cvSnapshot,
                         selectionState: docPart.selectionState,
@@ -524,14 +677,15 @@ class IntranetStorageService {
             }
         }
 
-        const list = await this.listApplications();
+        const list = (localStorage.getItem(LOCAL_KEYS.APPLICATIONS) ? JSON.parse(localStorage.getItem(LOCAL_KEYS.APPLICATIONS)) : []);
         const idx = list.findIndex(item => item.id === id);
-        if (idx >= 0) {
-            list[idx] = header;
-        } else {
-            list.unshift(header);
-        }
+        if (idx >= 0) list[idx] = header;
+        else list.unshift(header);
         localStorage.setItem(LOCAL_KEYS.APPLICATIONS, JSON.stringify(list));
+
+        const offersMap = readLocalMap(LOCAL_KEYS.APP_OFFERS);
+        offersMap[id] = { ...(offersMap[id] || {}), ...offerPart };
+        writeLocalMap(LOCAL_KEYS.APP_OFFERS, offersMap);
 
         const docsMap = readLocalMap(LOCAL_KEYS.APP_DOCUMENTS);
         docsMap[id] = { ...(docsMap[id] || {}), ...docPart };
@@ -542,21 +696,27 @@ class IntranetStorageService {
             intsMap[id] = { ...(intsMap[id] || {}), ...interviewPart };
             writeLocalMap(LOCAL_KEYS.APP_INTERVIEWS, intsMap);
         }
-        return { ...header, ...docPart, ...(interviewPart || {}), id, _hydrated: true };
+        return { ...header, status: statusLabel, ...offerPart, ...docPart, ...(interviewPart || {}), id, _hydrated: true };
     }
 
     async updateApplicationFields(id, partialFields = {}) {
         const updatedAt = new Date().toISOString();
+        const offerKeys = ['offerUrl', 'offerText', 'trackLabel', 'matchedKeywords', 'missingKeywords', 'refinedByAI'];
         const docKeys = ['pdfBase64', 'pdfFileName', 'pdfSizeKb', 'cvSnapshot', 'selectionState', 'coverLetter', 'linkedinMessage', 'emailMessage'];
         const intKeys = ['interviewNotes', 'companyBriefing', 'postInterviewChecklist'];
 
+        const offerUpdates = {};
         const docUpdates = {};
         const intUpdates = {};
         const headerUpdates = { updatedAt };
 
         Object.entries(partialFields).forEach(([k, v]) => {
-            if (k === 'studyNotes') return; // Los apuntes 1:N se gestionan con saveStudyNote / deleteStudyNote
-            if (docKeys.includes(k)) {
+            if (k === 'studyNotes') return;
+            if (k === 'status' || k === 'statusId') {
+                headerUpdates.statusId = statusLabelToId(v);
+            } else if (offerKeys.includes(k)) {
+                offerUpdates[k] = v;
+            } else if (docKeys.includes(k)) {
                 docUpdates[k] = k === 'cvSnapshot' ? stripHeavyFieldsFromSnapshot(v) : v;
             } else if (intKeys.includes(k)) {
                 intUpdates[k] = v;
@@ -565,9 +725,7 @@ class IntranetStorageService {
             }
         });
 
-        // Actualizar índices rápidos en cabecera para que Historial, Agenda y Comparador no descarguen blobs
         if ('pdfBase64' in docUpdates) headerUpdates.hasPdf = Boolean(docUpdates.pdfBase64);
-        if ('pdfFileName' in docUpdates) headerUpdates.pdfFileName = docUpdates.pdfFileName;
         if ('pdfSizeKb' in docUpdates) headerUpdates.pdfSizeKb = docUpdates.pdfSizeKb;
         if ('coverLetter' in docUpdates) headerUpdates.hasCoverLetter = Boolean(String(docUpdates.coverLetter || '').trim());
         if ('linkedinMessage' in docUpdates || 'emailMessage' in docUpdates) {
@@ -575,23 +733,18 @@ class IntranetStorageService {
                 String(docUpdates.linkedinMessage || '').trim() || String(docUpdates.emailMessage || '').trim()
             );
         }
-        if ('interviewNotes' in intUpdates) {
-            const n = intUpdates.interviewNotes;
-            const hasAny = Boolean(n && typeof n === 'object' && Object.values(n).some(v => typeof v === 'string' && v.trim()));
-            headerUpdates.hasInterviewDetails = hasAny;
-            headerUpdates.interviewDateTime = n?.datetime || '';
-            headerUpdates.interviewModality = n?.modality || '';
-            headerUpdates.interviewLocationLink = n?.locationLink || '';
-            headerUpdates.interviewSalary = n?.salary || '';
-            headerUpdates.interviewSchedule = n?.schedule || '';
-        }
-        if ('companyBriefing' in intUpdates && intUpdates.companyBriefing) {
-            headerUpdates.hasInterviewDetails = true;
-        }
 
         if (this.mode === 'firebase' && this.db) {
             const df = typeof this.fbStore.deleteField === 'function' ? this.fbStore.deleteField() : null;
             try {
+                if (Object.keys(offerUpdates).length > 0) {
+                    await this.fbStore.setDoc(
+                        this.fbStore.doc(this.db, 'application_offers', id),
+                        { applicationId: id, ...offerUpdates, updatedAt },
+                        { merge: true }
+                    );
+                    if (df) Object.keys(offerUpdates).forEach(k => { headerUpdates[k] = df; });
+                }
                 if (Object.keys(docUpdates).length > 0) {
                     await this.fbStore.setDoc(
                         this.fbStore.doc(this.db, 'application_documents', id),
@@ -600,7 +753,7 @@ class IntranetStorageService {
                     );
                     if (df) {
                         Object.keys(docUpdates).forEach(k => {
-                            if (k !== 'pdfFileName' && k !== 'pdfSizeKb') headerUpdates[k] = df;
+                            if (k !== 'pdfSizeKb') headerUpdates[k] = df;
                         });
                     }
                 }
@@ -610,10 +763,9 @@ class IntranetStorageService {
                         { applicationId: id, ...intUpdates, updatedAt },
                         { merge: true }
                     );
-                    if (df) {
-                        Object.keys(intUpdates).forEach(k => { headerUpdates[k] = df; });
-                    }
+                    if (df) Object.keys(intUpdates).forEach(k => { headerUpdates[k] = df; });
                 }
+                if (df && 'statusId' in headerUpdates) headerUpdates.status = df;
                 await this.fbStore.setDoc(
                     this.fbStore.doc(this.db, 'applications', id),
                     headerUpdates,
@@ -634,6 +786,11 @@ class IntranetStorageService {
             }
         }
 
+        if (Object.keys(offerUpdates).length > 0) {
+            const offersMap = readLocalMap(LOCAL_KEYS.APP_OFFERS);
+            offersMap[id] = { ...(offersMap[id] || {}), applicationId: id, ...offerUpdates, updatedAt };
+            writeLocalMap(LOCAL_KEYS.APP_OFFERS, offersMap);
+        }
         if (Object.keys(docUpdates).length > 0) {
             const docsMap = readLocalMap(LOCAL_KEYS.APP_DOCUMENTS);
             docsMap[id] = { ...(docsMap[id] || {}), applicationId: id, ...docUpdates, updatedAt };
@@ -644,7 +801,7 @@ class IntranetStorageService {
             intsMap[id] = { ...(intsMap[id] || {}), applicationId: id, ...intUpdates, updatedAt };
             writeLocalMap(LOCAL_KEYS.APP_INTERVIEWS, intsMap);
         }
-        const list = await this.listApplications();
+        const list = (localStorage.getItem(LOCAL_KEYS.APPLICATIONS) ? JSON.parse(localStorage.getItem(LOCAL_KEYS.APPLICATIONS)) : []);
         const idx = list.findIndex(item => item.id === id);
         if (idx >= 0) {
             list[idx] = { ...list[idx], ...headerUpdates };
@@ -767,10 +924,11 @@ class IntranetStorageService {
 
     async deleteApplication(id) {
         if (this.mode === 'firebase' && this.db) {
-            // Borrado en cascada de las colecciones relacionadas
+            // Borrado en cascada de todas las colecciones relacionadas (3NF)
             try {
                 const notes = await this.listStudyNotes(id);
                 await Promise.all([
+                    this.fbStore.deleteDoc(this.fbStore.doc(this.db, 'application_offers', id)).catch(() => {}),
                     this.fbStore.deleteDoc(this.fbStore.doc(this.db, 'application_documents', id)).catch(() => {}),
                     this.fbStore.deleteDoc(this.fbStore.doc(this.db, 'application_interviews', id)).catch(() => {}),
                     ...notes.map(n => this.fbStore.deleteDoc(this.fbStore.doc(this.db, 'application_study_notes', n.id)).catch(() => {}))
@@ -780,8 +938,13 @@ class IntranetStorageService {
             return;
         }
 
-        const list = (await this.listApplications()).filter(item => item.id !== id);
+        const raw = localStorage.getItem(LOCAL_KEYS.APPLICATIONS);
+        const list = (raw ? JSON.parse(raw) : []).filter(item => item.id !== id);
         localStorage.setItem(LOCAL_KEYS.APPLICATIONS, JSON.stringify(list));
+
+        const offersMap = readLocalMap(LOCAL_KEYS.APP_OFFERS);
+        delete offersMap[id];
+        writeLocalMap(LOCAL_KEYS.APP_OFFERS, offersMap);
 
         const docsMap = readLocalMap(LOCAL_KEYS.APP_DOCUMENTS);
         delete docsMap[id];
@@ -1246,30 +1409,44 @@ class IntranetStorageService {
                 }
             }
 
-            // 4. Migrar todos los registros antiguos en `applications/*` → `application_documents`, `application_interviews`, `application_study_notes`
+            // 4. Sembrar catálogo maestro `application_statuses/*` (8 estados estándar)
+            const seededStatuses = await this.ensureApplicationStatusesSeeded();
+            if (seededStatuses) {
+                details.push('catálogo application_statuses/* (8 estados)');
+            }
+
+            // 5. Migrar todos los registros antiguos en `applications/*` → 3NF (`application_offers`, `application_documents`, `application_interviews`, `application_study_notes`)
             const appsSnap = await this.fbStore.getDocs(this.fbStore.collection(this.db, 'applications'));
             let migratedApps = 0;
             for (const d of appsSnap.docs) {
                 const raw = { id: d.id, ...d.data() };
                 const hasBloated =
+                    raw.status !== undefined ||
+                    raw.offerText !== undefined ||
+                    raw.offerUrl !== undefined ||
+                    raw.matchedKeywords !== undefined ||
                     raw.cvSnapshot !== undefined ||
                     raw.pdfBase64 !== undefined ||
                     raw.coverLetter !== undefined ||
                     raw.linkedinMessage !== undefined ||
                     raw.emailMessage !== undefined ||
                     raw.interviewNotes !== undefined ||
+                    raw.interviewDateTime !== undefined ||
                     raw.companyBriefing !== undefined ||
                     raw.postInterviewChecklist !== undefined ||
                     Array.isArray(raw.studyNotes) ||
-                    raw.schemaVersion !== 2;
+                    raw.schemaVersion !== 3;
 
                 if (!hasBloated) continue;
 
-                const { header, docPart, interviewPart } = this._splitApplicationPayload(raw, d.id, raw.updatedAt || now);
-                await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_documents', d.id), docPart, { merge: true });
-                if (interviewPart) {
-                    await this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_interviews', d.id), interviewPart, { merge: true });
-                }
+                const { header, offerPart, docPart, interviewPart } = this._splitApplicationPayload(raw, d.id, raw.updatedAt || now);
+                await Promise.all([
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_offers', d.id), offerPart, { merge: true }),
+                    this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_documents', d.id), docPart, { merge: true }),
+                    interviewPart
+                        ? this.fbStore.setDoc(this.fbStore.doc(this.db, 'application_interviews', d.id), interviewPart, { merge: true })
+                        : Promise.resolve()
+                ]);
                 if (Array.isArray(raw.studyNotes) && raw.studyNotes.length) {
                     for (let i = 0; i < raw.studyNotes.length; i++) {
                         const n = raw.studyNotes[i];
@@ -1286,24 +1463,12 @@ class IntranetStorageService {
                     }
                     header.studyNotesCount = raw.studyNotes.length;
                 }
-                const cleanHeader = { ...header };
-                if (df) {
-                    cleanHeader.cvSnapshot = df;
-                    cleanHeader.pdfBase64 = df;
-                    cleanHeader.selectionState = df;
-                    cleanHeader.coverLetter = df;
-                    cleanHeader.linkedinMessage = df;
-                    cleanHeader.emailMessage = df;
-                    cleanHeader.interviewNotes = df;
-                    cleanHeader.companyBriefing = df;
-                    cleanHeader.postInterviewChecklist = df;
-                    cleanHeader.studyNotes = df;
-                }
+                const cleanHeader = { ...this._legacyFieldsToDelete(), ...header };
                 await this.fbStore.setDoc(this.fbStore.doc(this.db, 'applications', d.id), cleanHeader, { merge: true });
                 migratedApps++;
             }
             if (migratedApps > 0) {
-                details.push(`${migratedApps} postulación(es) → application_documents / application_interviews / application_study_notes`);
+                details.push(`${migratedApps} postulación(es) → 3NF (application_offers / documents / interviews / study_notes)`);
             }
         } catch (err) {
             if (this._isPermissionDenied(err)) {
