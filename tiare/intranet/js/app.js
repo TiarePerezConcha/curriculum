@@ -726,6 +726,82 @@ function bindWorkspaceUI() {
     document.getElementById('form-ai-settings')?.addEventListener('submit', handleSaveAISettings);
     document.getElementById('btn-test-ai')?.addEventListener('click', handleTestAIConnection);
 
+    // Prueba de correo de contacto, respaldo completo JSON y ayuda con IA externa
+    document.getElementById('btn-test-contact-form')?.addEventListener('click', handleTestContactForm);
+    document.getElementById('btn-export-full-backup')?.addEventListener('click', handleExportFullBackup);
+    document.getElementById('btn-import-full-backup')?.addEventListener('click', () => {
+        document.getElementById('import-full-backup-file')?.click();
+    });
+    document.getElementById('import-full-backup-file')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) handleImportFullBackup(file);
+        e.target.value = '';
+    });
+    document.getElementById('btn-copy-db-ai-help-prompt')?.addEventListener('click', () => handleCopyExternalAiHelpPrompt('database'));
+
+    // Checklist interactivo de Primeros Pasos (1-5) y Modal Guía de Publicación
+    document.getElementById('chk-step-1')?.addEventListener('click', () => {
+        switchTab('settings');
+        document.getElementById('db-config-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    document.getElementById('chk-step-2')?.addEventListener('click', () => {
+        switchTab('settings');
+        document.getElementById('settings-web3forms-key')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    document.getElementById('chk-step-3')?.addEventListener('click', () => {
+        switchTab('settings');
+        document.getElementById('ai-apikey')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    document.getElementById('chk-step-4')?.addEventListener('click', () => switchTab('profile'));
+    document.getElementById('chk-step-5')?.addEventListener('click', openPublishGuideModal);
+    document.getElementById('btn-open-publish-guide')?.addEventListener('click', openPublishGuideModal);
+    document.getElementById('btn-toggle-checklist-collapse')?.addEventListener('click', () => {
+        localStorage.setItem('tiare_intranet_checklist_hidden', '1');
+        refreshOnboardingChecklist();
+    });
+    document.getElementById('btn-show-checklist-pill')?.addEventListener('click', () => {
+        localStorage.removeItem('tiare_intranet_checklist_hidden');
+        refreshOnboardingChecklist();
+    });
+    document.getElementById('btn-close-publish-modal')?.addEventListener('click', closePublishGuideModal);
+    document.getElementById('btn-close-publish-modal-footer')?.addEventListener('click', closePublishGuideModal);
+    document.getElementById('publish-guide-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'publish-guide-modal') closePublishGuideModal();
+    });
+    document.getElementById('btn-copy-publish-ai-prompt')?.addEventListener('click', () => handleCopyExternalAiHelpPrompt('publish'));
+    document.getElementById('chk-publish-done-checkbox')?.addEventListener('change', (e) => {
+        if (e.target.checked) localStorage.setItem('tiare_intranet_step5_published', '1');
+        else localStorage.removeItem('tiare_intranet_step5_published');
+        refreshOnboardingChecklist();
+        showToast(e.target.checked ? '✅ Paso 5 marcado como completado.' : 'Paso 5 marcado como pendiente.', 'info');
+    });
+
+    // Pestaña Diseño y Previsualizador en vivo
+    document.querySelectorAll('.design-accent-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.designDraft = { ...(state.designDraft || getDefaultDesign()), accent: btn.dataset.designAccent || 'blue' };
+            renderDesignControlsSelection();
+            renderDesignLivePreview();
+        });
+    });
+    ['design-font', 'design-radius', 'design-default-theme', 'design-contact-style', 'design-density'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', () => {
+            state.designDraft = collectDesignFromControls();
+            renderDesignLivePreview();
+        });
+    });
+    document.getElementById('design-preview-light-btn')?.addEventListener('click', () => {
+        state.designPreviewMode = 'light';
+        renderDesignLivePreview();
+    });
+    document.getElementById('design-preview-dark-btn')?.addEventListener('click', () => {
+        state.designPreviewMode = 'dark';
+        renderDesignLivePreview();
+    });
+    document.getElementById('btn-save-design')?.addEventListener('click', handleSaveDesign);
+    document.getElementById('btn-preview-design-full')?.addEventListener('click', handlePreviewDesignFull);
+    document.getElementById('btn-reset-design')?.addEventListener('click', handleResetDesign);
+
     // Modal close
     document.getElementById('btn-close-modal')?.addEventListener('click', closeOfferModal);
     document.getElementById('offer-detail-modal')?.addEventListener('click', (e) => {
@@ -2265,8 +2341,10 @@ function syncJsonEditorFromState() {
 function updateGlobalConnectionAlerts() {
     const isConnectedDb = state.user?.mode === 'firebase';
     document.getElementById('global-no-db-alert')?.classList.toggle('hidden', isConnectedDb);
+    document.getElementById('local-no-db-backup-alert')?.classList.toggle('hidden', isConnectedDb);
     const hasAI = Boolean(state.aiSettings?.apiKey && state.aiSettings.apiKey.trim());
     document.getElementById('global-no-ai-alert')?.classList.toggle('hidden', hasAI || state.aiAlertDismissed);
+    refreshOnboardingChecklist();
 }
 
 function openDataUrlInNewTabApp(dataUrl) {
@@ -2604,6 +2682,9 @@ function hydrateProfileForm() {
     renderExtraSocialsEditor();
     renderPublicMediaStatus();
     hydrateContactFormSettings();
+    hydrateDesignControls();
+    renderIntranetFooter();
+    refreshOnboardingChecklist();
 
     jsonManuallyEdited = false;
     syncJsonEditorFromState();
@@ -3395,6 +3476,7 @@ async function handleSaveContactFormSettings() {
         state.profile = await storageService.saveProfile(state.profile, { createBackup: false });
         await storageService.publishPublicPortfolio(state.profile);
         hydrateContactFormSettings();
+        refreshOnboardingChecklist();
         if (web3 || formspree) {
             showToast('✅ Formulario "Enviar mensaje directo" guardado y activado en tu Portfolio Público.', 'success');
         } else {
@@ -3403,6 +3485,481 @@ async function handleSaveContactFormSettings() {
     } catch (err) {
         showToast(`Error guardando configuración de contacto: ${err.message}`, 'error');
     }
+}
+
+async function handleTestContactForm() {
+    const web3 = (document.getElementById('settings-web3forms-key')?.value || '').trim();
+    const formspree = (document.getElementById('settings-formspree-url')?.value || '').trim();
+    const resultBox = document.getElementById('contact-form-test-result');
+    const btn = document.getElementById('btn-test-contact-form');
+
+    if (!web3 && !formspree) {
+        if (resultBox) {
+            resultBox.className = 'p-3 rounded-xl text-xs font-bold bg-amber-500/15 border border-amber-500/40 text-amber-900 dark:text-amber-200';
+            resultBox.textContent = '⚠️ Primero pega tu clave de Web3Forms o tu URL de Formspree arriba antes de enviar la prueba.';
+            resultBox.classList.remove('hidden');
+        }
+        showToast('Ingresa tu clave de Web3Forms o URL de Formspree primero.', 'warning');
+        return;
+    }
+
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando correo de prueba...';
+    }
+    if (resultBox) resultBox.classList.add('hidden');
+
+    const senderEmail = state.profile?.personal?.email || state.user?.email || 'prueba@portfolio.local';
+    const ownerName = state.profile?.personal?.fullName || 'Tu Portfolio';
+
+    try {
+        let res;
+        if (web3) {
+            const fd = new FormData();
+            fd.append('access_key', web3);
+            fd.append('subject', `Prueba exitosa — Formulario de Contacto (${ownerName})`);
+            fd.append('name', 'Prueba desde Intranet CV');
+            fd.append('email', senderEmail);
+            fd.append('message', `¡Hola! Este es un correo de prueba automático enviado desde tu Intranet (${new Date().toLocaleString('es-CL')}). Tu formulario "Enviar mensaje directo" está funcionando correctamente.`);
+            res = await fetch('https://api.web3forms.com/submit', { method: 'POST', body: fd });
+        } else {
+            res = await fetch(formspree, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({
+                    name: 'Prueba desde Intranet CV',
+                    email: senderEmail,
+                    message: `¡Hola! Correo de prueba automático desde tu Intranet (${new Date().toLocaleString('es-CL')}).`
+                })
+            });
+        }
+
+        const data = await res.json().catch(() => ({}));
+        const ok = res.ok && (web3 ? data.success !== false : true);
+        if (!ok) {
+            throw new Error(data.message || data.error || `HTTP ${res.status}`);
+        }
+
+        if (resultBox) {
+            resultBox.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-900 dark:text-emerald-200';
+            resultBox.textContent = '✅ ¡Correo de prueba enviado! Revisa tu bandeja de entrada (o Spam) en unos 10 segundos para confirmar que llegó.';
+            resultBox.classList.remove('hidden');
+        }
+        showToast('✅ Correo de prueba enviado. Revisa tu bandeja de entrada.', 'success');
+    } catch (err) {
+        if (resultBox) {
+            resultBox.className = 'p-3 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/40 text-rose-900 dark:text-rose-200';
+            resultBox.textContent = `❌ No se pudo enviar la prueba: ${err.message}. Verifica que tu clave o URL no tenga espacios ni errores.`;
+            resultBox.classList.remove('hidden');
+        }
+        showToast(`Error al enviar correo de prueba: ${err.message}`, 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+}
+
+function handleExportFullBackup() {
+    try {
+        const bundle = {
+            schemaVersion: 'full-backup-v1',
+            exportedAt: new Date().toISOString(),
+            profile: state.profile,
+            publicMedia: state.publicMedia || {},
+            applications: state.applications || [],
+            aiSettings: {
+                provider: state.aiSettings?.provider || 'gemini',
+                model: state.aiSettings?.model || 'gemini-3.5-flash-lite',
+                customBaseUrl: state.aiSettings?.customBaseUrl || '',
+                apiKey: state.aiSettings?.apiKey || ''
+            }
+        };
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `respaldo-completo-intranet-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        localStorage.setItem('tiare_intranet_last_json_backup', new Date().toISOString());
+        refreshOnboardingChecklist();
+        showToast('✅ Respaldo completo (.json) descargado (Perfil + Historial + Diseño + Configuración). Guárdalo en un lugar privado.', 'success');
+    } catch (err) {
+        showToast(`Error exportando respaldo: ${err.message}`, 'error');
+    }
+}
+
+async function handleImportFullBackup(file) {
+    try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || typeof data !== 'object' || (!data.profile && !Array.isArray(data.applications))) {
+            throw new Error('El archivo no corresponde a un Respaldo Completo válido.');
+        }
+
+        const countApps = Array.isArray(data.applications) ? data.applications.length : 0;
+        if (!confirm(`¿Restaurar este respaldo completo?\n\n• Perfil y Diseño: ${data.profile?.personal?.fullName || 'Sí'}\n• Postulaciones en Historial: ${countApps}\n• Configuración de IA y Contacto: ${data.aiSettings ? 'Sí' : 'No'}\n\nEsto actualizará los datos actuales.`)) {
+            return;
+        }
+
+        if (data.profile) {
+            state.profile = await storageService.saveProfile(data.profile, { createBackup: true, backupReason: 'Respaldo previo a importar JSON completo' });
+            await storageService.publishPublicPortfolio(state.profile);
+        }
+        if (data.publicMedia && typeof data.publicMedia === 'object') {
+            state.publicMedia = data.publicMedia;
+            await storageService.savePublicMedia(state.publicMedia);
+        }
+        if (Array.isArray(data.applications) && data.applications.length) {
+            for (const item of data.applications) {
+                try {
+                    await storageService.createApplication(item);
+                } catch {}
+            }
+            state.applications = await storageService.listApplications();
+        }
+        if (data.aiSettings && typeof data.aiSettings === 'object') {
+            state.aiSettings = { ...(state.aiSettings || {}), ...data.aiSettings };
+            await storageService.saveAISettings(state.aiSettings);
+            hydrateAISettings();
+        }
+
+        localStorage.setItem('tiare_intranet_last_json_backup', new Date().toISOString());
+        hydrateProfileForm();
+        renderHistory();
+        renderInterviewOffersList();
+        updateGlobalConnectionAlerts();
+        showToast(`✅ Respaldo completo restaurado correctamente (${countApps} postulaciones + perfil + diseño + configuración).`, 'success');
+    } catch (err) {
+        showToast(`Error importando respaldo: ${err.message}`, 'error');
+    }
+}
+
+async function handleCopyExternalAiHelpPrompt(context = 'publish') {
+    const prompt = context === 'database'
+        ? `Hola, estoy usando una plantilla web estática de Portfolio + Intranet Privada de CV ATS (HTML + JavaScript puro). No soy programador/a y necesito ayuda paso a paso con palabras simples.\n\nTengo 3 opciones de Base de Datos y quiero que me guíes paso a paso según la que yo elija:\n1. Firebase (Gratis Plan Spark): activar Google Authentication + Cloud Firestore + pegar firestore.rules + pegar las 6 claves en firebase-config.js.\n2. Supabase (Gratis SQL): crear las tablas y adaptar storage-service.js.\n3. Modo Local (Sin BD): usar solo el navegador + exportar respaldo completo (.json).\n\nPregúntame primero cuál opción prefiero o qué duda puntual tengo, y guíame clic por clic.`
+        : `Hola, tengo una página web estática (HTML, CSS y JS) de mi Portfolio Profesional + Intranet privada de CV ATS en una carpeta de mi computador. No sé programar y quiero subirla a internet.\n\nPor favor guíame paso a paso con palabras súper simples según dónde prefiera publicarla:\n- Opción A: GitHub Pages gratis (sin usar terminal, solo desde el navegador con Fork o subiendo archivos, o con dominio propio).\n- Opción B: Netlify Drop / Vercel / Cloudflare Pages gratis (arrastrando mi carpeta).\n- Opción C: WordPress o mi propio Hosting / cPanel.\n\nPregúntame primero qué opción quiero usar (y si ya tengo dominio propio o quiero uno gratis) y explícame paso a paso sin tecnicismos.`;
+
+    try {
+        await navigator.clipboard.writeText(prompt);
+        showToast('✅ Texto de ayuda copiado. Pégalo en ChatGPT, Gemini o Claude y te guiará paso a paso.', 'success');
+    } catch {
+        showToast('No se pudo copiar automáticamente al portapapeles.', 'warning');
+    }
+}
+
+function openPublishGuideModal() {
+    const modal = document.getElementById('publish-guide-modal');
+    const cb = document.getElementById('chk-publish-done-checkbox');
+    if (cb) cb.checked = localStorage.getItem('tiare_intranet_step5_published') === '1';
+    modal?.classList.remove('hidden');
+}
+
+function closePublishGuideModal() {
+    document.getElementById('publish-guide-modal')?.classList.add('hidden');
+}
+
+function refreshOnboardingChecklist() {
+    const host = (window.location.hostname || '').toLowerCase();
+    const isDeployed = Boolean(host && host !== 'localhost' && host !== '127.0.0.1');
+    const hasFirebase = state.user?.mode === 'firebase';
+    const hasJsonBackup = Boolean(localStorage.getItem('tiare_intranet_last_json_backup'));
+
+    const steps = [
+        {
+            id: 'chk-step-1',
+            num: '1',
+            done: hasFirebase || hasJsonBackup,
+            sub: hasFirebase ? 'Conectado a Firebase ✔' : (hasJsonBackup ? 'Modo local + Respaldo JSON ✔' : 'Conecta Firebase o exporta JSON')
+        },
+        {
+            id: 'chk-step-2',
+            num: '2',
+            done: Boolean((state.profile?.personal?.web3formsKey || '').trim() || (state.profile?.personal?.contactFormEndpoint || '').trim()),
+            sub: Boolean((state.profile?.personal?.web3formsKey || '').trim() || (state.profile?.personal?.contactFormEndpoint || '').trim()) ? 'Formulario conectado ✔' : 'Recibe mensajes del portfolio'
+        },
+        {
+            id: 'chk-step-3',
+            num: '3',
+            done: Boolean((state.aiSettings?.apiKey || '').trim()),
+            sub: Boolean((state.aiSettings?.apiKey || '').trim()) ? `IA activa (${state.aiSettings?.provider || 'IA'}) ✔` : 'Gemini, OpenAI o DeepSeek'
+        },
+        {
+            id: 'chk-step-4',
+            num: '4',
+            done: Boolean((state.profile?.personal?.fullName || '').trim()),
+            sub: Boolean((state.profile?.personal?.fullName || '').trim()) ? 'Datos cargados ✔' : 'Llena tu perfil y diseño'
+        },
+        {
+            id: 'chk-step-5',
+            num: '5',
+            done: isDeployed || localStorage.getItem('tiare_intranet_step5_published') === '1',
+            sub: isDeployed ? `Publicado en ${host} ✔` : (localStorage.getItem('tiare_intranet_step5_published') === '1' ? 'Paso completado ✔' : 'GitHub Pages, Netlify, WP o dominio')
+        }
+    ];
+
+    let doneCount = 0;
+    steps.forEach(s => {
+        if (s.done) doneCount++;
+        const el = document.getElementById(s.id);
+        if (!el) return;
+        const icon = el.querySelector('.chk-icon');
+        const sub = el.querySelector('.chk-sub');
+        if (sub) sub.textContent = s.sub;
+        if (s.done) {
+            el.className = 'text-left p-3 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/[0.08] hover:border-emerald-500 transition-all flex items-start gap-2.5';
+            if (icon) {
+                icon.className = 'chk-icon w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5';
+                icon.innerHTML = '<i class="fa-solid fa-check"></i>';
+            }
+        } else {
+            el.className = 'text-left p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition-all flex items-start gap-2.5';
+            if (icon) {
+                icon.className = 'chk-icon w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5';
+                icon.textContent = s.num;
+            }
+        }
+    });
+
+    const pct = Math.round((doneCount / steps.length) * 100);
+    const badge = document.getElementById('checklist-progress-badge');
+    const bar = document.getElementById('checklist-progress-bar');
+    const hdrProg = document.getElementById('header-checklist-progress');
+    if (badge) badge.textContent = `${doneCount}/${steps.length} completados`;
+    if (bar) bar.style.width = `${pct}%`;
+    if (hdrProg) hdrProg.textContent = `${doneCount}/${steps.length}`;
+
+    const hiddenByUser = localStorage.getItem('tiare_intranet_checklist_hidden') === '1';
+    const wrap = document.getElementById('onboarding-checklist-bar');
+    const pill = document.getElementById('btn-show-checklist-pill');
+    if (wrap) wrap.classList.toggle('hidden', hiddenByUser);
+    if (pill) {
+        pill.classList.toggle('hidden', !hiddenByUser);
+        pill.classList.toggle('inline-flex', hiddenByUser);
+    }
+}
+
+function renderIntranetFooter() {
+    const p = state.profile?.personal || {};
+    const fullName = (p.fullName || '').trim();
+    const shortName = (p.shortName || fullName.split(/\s+/).slice(0, 2).join(' ') || 'Tu Portfolio').trim();
+    const initials = (p.brandIcon || p.initials || shortName.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'CV');
+    const suffix = p.brandSuffix !== undefined ? p.brandSuffix : '.dev';
+
+    const initEl = document.getElementById('intra-footer-initials');
+    const brandEl = document.getElementById('intra-footer-brand');
+    const tagEl = document.getElementById('intra-footer-tagline');
+    const copyEl = document.getElementById('intra-footer-copyright');
+    const creditEl = document.getElementById('intra-footer-credit');
+
+    if (initEl) initEl.textContent = initials;
+    if (brandEl) brandEl.textContent = `${shortName}${suffix}`;
+    if (tagEl) tagEl.textContent = p.footerTagline ? `| ${p.footerTagline}` : '| Intranet Privada CV ATS';
+    if (copyEl) copyEl.textContent = `© ${new Date().getFullYear()} ${fullName || shortName}. Todos los derechos reservados.`;
+
+    const hostNow = (window.location.hostname || '').toLowerCase();
+    const isTiareOwnSite = hostNow === 'tiareperezconcha.github.io' || /tiare\s+p[eé]rez/i.test(fullName);
+    if (creditEl) creditEl.classList.toggle('hidden', isTiareOwnSite);
+}
+
+// ==================== PESTAÑA DISEÑO & PREVISUALIZADOR EN VIVO ====================
+
+const DESIGN_PALETTES = {
+    blue:    { primary: '#2563EB', grad: 'linear-gradient(90deg,#1d4ed8,#4338ca)', border: '#C7D2FE', pillBg: 'rgba(37,99,235,0.12)' },
+    emerald: { primary: '#059669', grad: 'linear-gradient(90deg,#059669,#0d9488)', border: '#A7F3D0', pillBg: 'rgba(5,150,105,0.12)' },
+    violet:  { primary: '#7C3AED', grad: 'linear-gradient(90deg,#7c3aed,#9333ea)', border: '#DDD6FE', pillBg: 'rgba(124,58,237,0.12)' },
+    rose:    { primary: '#E11D48', grad: 'linear-gradient(90deg,#e11d48,#ec4899)', border: '#FECDD3', pillBg: 'rgba(225,29,72,0.12)' },
+    amber:   { primary: '#D97706', grad: 'linear-gradient(90deg,#d97706,#ea580c)', border: '#FDE68A', pillBg: 'rgba(217,119,6,0.12)' },
+    slate:   { primary: '#334155', grad: 'linear-gradient(90deg,#334155,#475569)', border: '#CBD5E1', pillBg: 'rgba(51,65,85,0.12)' }
+};
+
+function getDefaultDesign() {
+    return {
+        accent: 'blue',
+        font: 'jakarta',
+        radius: 'rounded',
+        defaultTheme: 'dark',
+        contactStyle: 'gradient',
+        density: 'balanced'
+    };
+}
+
+function hydrateDesignControls() {
+    state.designDraft = { ...getDefaultDesign(), ...(state.profile?.design || {}) };
+    state.designPreviewMode = state.designPreviewMode || 'light';
+
+    const setSel = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    setSel('design-font', state.designDraft.font);
+    setSel('design-radius', state.designDraft.radius);
+    setSel('design-default-theme', state.designDraft.defaultTheme);
+    setSel('design-contact-style', state.designDraft.contactStyle);
+    setSel('design-density', state.designDraft.density);
+
+    renderDesignControlsSelection();
+    renderDesignLivePreview();
+}
+
+function collectDesignFromControls() {
+    const base = state.designDraft || getDefaultDesign();
+    return {
+        accent: base.accent || 'blue',
+        font: document.getElementById('design-font')?.value || 'jakarta',
+        radius: document.getElementById('design-radius')?.value || 'rounded',
+        defaultTheme: document.getElementById('design-default-theme')?.value || 'dark',
+        contactStyle: document.getElementById('design-contact-style')?.value || 'gradient',
+        density: document.getElementById('design-density')?.value || 'balanced'
+    };
+}
+
+function renderDesignControlsSelection() {
+    const active = state.designDraft?.accent || 'blue';
+    document.querySelectorAll('.design-accent-btn').forEach(btn => {
+        const isSelected = btn.dataset.designAccent === active;
+        btn.classList.toggle('border-blue-600', isSelected);
+        btn.classList.toggle('ring-2', isSelected);
+        btn.classList.toggle('ring-blue-500/30', isSelected);
+        btn.classList.toggle('bg-blue-50/70', isSelected);
+        btn.classList.toggle('dark:bg-blue-950/30', isSelected);
+        btn.classList.toggle('border-slate-200', !isSelected);
+        btn.classList.toggle('dark:border-slate-700', !isSelected);
+    });
+}
+
+function renderDesignLivePreview() {
+    const d = state.designDraft || getDefaultDesign();
+    const pal = DESIGN_PALETTES[d.accent] || DESIGN_PALETTES.blue;
+    const isDark = state.designPreviewMode === 'dark';
+
+    const wrap = document.getElementById('design-live-preview');
+    const nav = document.getElementById('dp-nav');
+    const navLinks = document.getElementById('dp-nav-links');
+    const logo = document.getElementById('dp-logo');
+    const brand = document.getElementById('dp-brand');
+    const body = document.getElementById('dp-body');
+    const nameEl = document.getElementById('dp-name');
+    const roleEl = document.getElementById('dp-role');
+    const btnPrimary = document.getElementById('dp-btn-primary');
+    const btnSec = document.getElementById('dp-btn-secondary');
+    const card = document.getElementById('dp-card');
+    const pill = document.getElementById('dp-pill');
+    const contact = document.getElementById('dp-contact');
+    const footer = document.getElementById('dp-footer');
+    const footerBrand = document.getElementById('dp-footer-brand');
+
+    const lightBtn = document.getElementById('design-preview-light-btn');
+    const darkBtn = document.getElementById('design-preview-dark-btn');
+    if (lightBtn && darkBtn) {
+        lightBtn.className = !isDark ? 'px-3 py-1 rounded-lg bg-white text-slate-900 shadow-sm' : 'px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+        darkBtn.className = isDark ? 'px-3 py-1 rounded-lg bg-slate-900 text-white shadow-sm' : 'px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+    }
+
+    const fontMap = {
+        jakarta: "'Plus Jakarta Sans', sans-serif",
+        inter: "'Inter', sans-serif",
+        poppins: "'Poppins', sans-serif",
+        dmsans: "'DM Sans', sans-serif"
+    };
+    const radiusMap = { sharp: '0.6rem', rounded: '1.25rem', pill: '2rem' };
+    const padMap = { compact: '1.1rem', balanced: '1.5rem', spacious: '2.1rem' };
+
+    const p = state.profile?.personal || {};
+    const shortName = (p.shortName || (p.fullName || '').split(/\s+/).slice(0, 2).join(' ') || 'Tu Nombre').trim();
+    const initials = (p.brandIcon || p.initials || 'TP');
+    const suffix = p.brandSuffix !== undefined ? p.brandSuffix : '.dev';
+
+    if (wrap) {
+        wrap.style.fontFamily = fontMap[d.font] || fontMap.jakarta;
+        wrap.style.backgroundColor = isDark ? '#0B1120' : '#F8FAFD';
+        wrap.style.color = isDark ? '#E2E8F0' : '#0F172A';
+    }
+    if (nav) {
+        nav.style.backgroundColor = isDark ? 'rgba(11,17,32,0.92)' : 'rgba(255,255,255,0.92)';
+        nav.style.borderColor = isDark ? '#1E293B' : '#E2E8F0';
+    }
+    if (navLinks) navLinks.style.color = isDark ? '#FFFFFF' : '#0F172A';
+    if (logo) {
+        logo.style.background = pal.primary;
+        logo.textContent = initials;
+    }
+    if (brand) {
+        brand.textContent = `${shortName}${suffix}`;
+        brand.style.color = isDark ? '#FFFFFF' : '#0F172A';
+    }
+    if (body) body.style.padding = padMap[d.density] || padMap.balanced;
+    if (nameEl) nameEl.textContent = p.fullName || 'Tu Nombre Profesional';
+    if (roleEl) roleEl.textContent = p.headline || 'Especialista / Profesional en tu área · Ciudad, País';
+    if (btnPrimary) btnPrimary.style.background = pal.primary;
+    if (btnSec) {
+        btnSec.style.borderColor = isDark ? '#334155' : '#CBD5E1';
+        btnSec.style.color = isDark ? '#E2E8F0' : '#0F172A';
+    }
+    if (card) {
+        card.style.borderRadius = radiusMap[d.radius] || radiusMap.rounded;
+        card.style.backgroundColor = isDark ? '#1E293B' : '#FFFFFF';
+        card.style.borderColor = isDark ? '#334155' : pal.border;
+    }
+    if (pill) {
+        pill.style.background = pal.pillBg;
+        pill.style.color = isDark ? '#FFFFFF' : pal.primary;
+    }
+    if (contact) {
+        if (d.contactStyle === 'dark') contact.style.background = 'linear-gradient(135deg,#0F172A,#1E293B)';
+        else if (d.contactStyle === 'minimal') contact.style.background = 'linear-gradient(135deg,#1E293B,#334155)';
+        else contact.style.background = pal.grad;
+    }
+    if (footer) {
+        footer.style.backgroundColor = isDark ? 'rgba(11,17,32,0.92)' : 'rgba(255,255,255,0.92)';
+        footer.style.borderColor = isDark ? '#1E293B' : '#E2E8F0';
+        footer.style.color = isDark ? '#94A3B8' : '#475569';
+    }
+    if (footerBrand) {
+        footerBrand.textContent = `${shortName}${suffix}`;
+        footerBrand.style.color = isDark ? '#FFFFFF' : '#0F172A';
+    }
+}
+
+async function handleSaveDesign() {
+    try {
+        state.designDraft = collectDesignFromControls();
+        state.profile.design = { ...state.designDraft };
+        state.profile = await storageService.saveProfile(state.profile, { createBackup: false });
+        await storageService.publishPublicPortfolio(state.profile);
+        refreshOnboardingChecklist();
+        if (state.user?.mode !== 'firebase') {
+            showToast('⚠️ Diseño guardado en modo local. Recuerda exportar tu Respaldo Completo (.json) o conectar Firebase.', 'warning');
+        } else {
+            showToast('✅ Diseño guardado y aplicado en tu Portfolio Público.', 'success');
+        }
+    } catch (err) {
+        showToast(`Error guardando diseño: ${err.message}`, 'error');
+    }
+}
+
+function handlePreviewDesignFull() {
+    try {
+        const draftProfile = { ...collectProfileFromForm(), design: collectDesignFromControls() };
+        localStorage.setItem('tiare_intranet_draft_preview_v1', JSON.stringify(draftProfile));
+        localStorage.setItem('tiare_intranet_draft_preview_media_v1', JSON.stringify(state.publicMedia || {}));
+        window.open('../index.html?preview=1', '_blank', 'noopener');
+        showToast('👁️ Abriendo vista previa real de tu Portfolio con este diseño (sin modificar la BD aún).', 'info');
+    } catch (err) {
+        showToast(`Error abriendo previsualización: ${err.message}`, 'error');
+    }
+}
+
+function handleResetDesign() {
+    state.designDraft = getDefaultDesign();
+    state.profile.design = { ...state.designDraft };
+    hydrateDesignControls();
+    showToast('Diseño restaurado al original (Azul Clásico + Plus Jakarta Sans). Presiona "Guardar y Aplicar Diseño" para confirmar.', 'info');
 }
 
 // ==================== AUTHORIZED EMAILS & AI SETTINGS ====================

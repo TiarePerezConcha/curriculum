@@ -455,6 +455,7 @@ class IntranetStorageService {
             education: Array.isArray(profile.education) ? profile.education : [],
             certifications: Array.isArray(profile.certifications) ? profile.certifications : [],
             languages: Array.isArray(profile.languages) ? profile.languages : [],
+            design: profile.design && typeof profile.design === 'object' ? { ...profile.design } : null,
             publishedAt: new Date().toISOString()
         };
 

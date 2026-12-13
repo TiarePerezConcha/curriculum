@@ -27,6 +27,7 @@
         };
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Poppins:wght@400;600;700;800&family=DM+Sans:wght@400;600;700;800&display=swap">
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
@@ -145,6 +146,9 @@
                     <button data-tab="profile" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-pen-ruler"></i> Mis Datos y Portfolio
                     </button>
+                    <button data-tab="design" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
+                        <i class="fa-solid fa-palette"></i> Diseño
+                    </button>
                     <button data-tab="settings" class="intra-tab-btn px-3.5 py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-600 dark:text-slate-300 transition-all flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-sliders"></i> Acceso e IA
                     </button>
@@ -152,6 +156,9 @@
 
                 <!-- Right Controls -->
                 <div class="flex items-center gap-2">
+                    <button id="btn-show-checklist-pill" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 transition-colors" title="Mostrar guía de primeros pasos">
+                        <i class="fa-solid fa-list-check"></i> <span id="header-checklist-progress">0/5</span>
+                    </button>
                     <a href="../index.html" target="_blank" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="Ver portfolio público">
                         <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i> Portfolio
                     </a>
@@ -178,6 +185,9 @@
                 <button data-tab="profile" class="intra-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <i class="fa-solid fa-pen-ruler"></i> Mis Datos
                 </button>
+                <button data-tab="design" class="intra-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-palette"></i> Diseño
+                </button>
                 <button data-tab="settings" class="intra-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <i class="fa-solid fa-sliders"></i> Acceso e IA
                 </button>
@@ -186,6 +196,72 @@
 
         <!-- MAIN WORKSPACE -->
         <main class="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-6 space-y-5">
+
+            <!-- CHECKLIST INTERACTIVO DE PRIMEROS PASOS (1-2-3-4-5) -->
+            <div id="onboarding-checklist-bar" class="bg-white dark:bg-slate-900 border-2 border-emerald-500/30 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base flex-shrink-0">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white font-heading">Primeros Pasos — Guía rápida de configuración</h2>
+                                <span id="checklist-progress-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-mono font-extrabold">0/5 completados</span>
+                            </div>
+                            <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Haz clic en cualquier paso para ir directo. Puedes ocultar esta barra cuando quieras.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-open-publish-guide" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center gap-1.5">
+                            <i class="fa-solid fa-globe"></i> Guía: Publicar mi Web
+                        </button>
+                        <button id="btn-toggle-checklist-collapse" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">
+                            Ocultar
+                        </button>
+                    </div>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div id="checklist-progress-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                    <button id="chk-step-1" type="button" class="text-left p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition-all flex items-start gap-2.5">
+                        <span class="chk-icon w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5">1</span>
+                        <span class="min-w-0">
+                            <strong class="block text-slate-900 dark:text-white leading-tight">Base de Datos o Respaldo</strong>
+                            <span class="chk-sub text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">Conecta Firebase o usa JSON local</span>
+                        </span>
+                    </button>
+                    <button id="chk-step-2" type="button" class="text-left p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition-all flex items-start gap-2.5">
+                        <span class="chk-icon w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5">2</span>
+                        <span class="min-w-0">
+                            <strong class="block text-slate-900 dark:text-white leading-tight">Correo de Contacto</strong>
+                            <span class="chk-sub text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">Recibe mensajes del portfolio</span>
+                        </span>
+                    </button>
+                    <button id="chk-step-3" type="button" class="text-left p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition-all flex items-start gap-2.5">
+                        <span class="chk-icon w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5">3</span>
+                        <span class="min-w-0">
+                            <strong class="block text-slate-900 dark:text-white leading-tight">Conectar tu IA</strong>
+                            <span class="chk-sub text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">Gemini, OpenAI o DeepSeek</span>
+                        </span>
+                    </button>
+                    <button id="chk-step-4" type="button" class="text-left p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition-all flex items-start gap-2.5">
+                        <span class="chk-icon w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5">4</span>
+                        <span class="min-w-0">
+                            <strong class="block text-slate-900 dark:text-white leading-tight">Datos y Diseño</strong>
+                            <span class="chk-sub text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">Llena tu perfil y publica</span>
+                        </span>
+                    </button>
+                    <button id="chk-step-5" type="button" class="text-left p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-indigo-400 transition-all flex items-start gap-2.5">
+                        <span class="chk-icon w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5">5</span>
+                        <span class="min-w-0">
+                            <strong class="block text-slate-900 dark:text-white leading-tight">Subir a Internet</strong>
+                            <span class="chk-sub text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">GitHub Pages, Netlify, WP o dominio</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
 
             <!-- ALERTAS GLOBALES SI NO HAY BASE DE DATOS O API KEY CONECTADA -->
             <div id="global-no-db-alert" class="hidden p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/45 text-rose-900 dark:text-rose-100 flex flex-wrap items-center justify-between gap-3">
@@ -1556,15 +1632,21 @@
                                 <label class="font-bold text-slate-700 dark:text-slate-300">Opción B (Alternativa): URL de Formspree u otro servicio</label>
                                 <input id="settings-formspree-url" type="url" placeholder="Ej: https://formspree.io/f/tu_id (opcional si ya pusiste Web3Forms)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs sm:text-sm">
                             </div>
-                            <button id="btn-save-contact-form-settings" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
-                                <i class="fa-solid fa-paper-plane"></i> Guardar y Activar Formulario de Contacto
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <button id="btn-save-contact-form-settings" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-floppy-disk"></i> Guardar y Activar Formulario
+                                </button>
+                                <button id="btn-test-contact-form" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-paper-plane"></i> Enviar correo de prueba
+                                </button>
+                            </div>
+                            <div id="contact-form-test-result" class="hidden p-3 rounded-xl text-xs font-bold"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- PANEL CONFIGURACIÓN Y CONEXIÓN DE BASE DE DATOS (FIREBASE RECOMENDADO + DIAGRAMA SUPABASE / LOCAL) -->
-                <div class="bg-white dark:bg-slate-900 border-2 border-amber-500/30 rounded-3xl p-6 space-y-6">
+                <!-- PANEL CONFIGURACIÓN Y CONEXIÓN DE BASE DE DATOS (FIREBASE RECOMENDADO + SUPABASE + MODO LOCAL + RESPALDO COMPLETO JSON) -->
+                <div id="db-config-panel" class="bg-white dark:bg-slate-900 border-2 border-amber-500/30 rounded-3xl p-6 space-y-6">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                         <div class="space-y-1">
                             <span class="text-[11px] font-mono font-extrabold uppercase text-amber-600 dark:text-amber-400">Base de Datos &amp; Despliegue Propio</span>
@@ -1572,7 +1654,40 @@
                                 <i class="fa-solid fa-database text-amber-500"></i> Conectar tu propia Base de Datos (Firebase Recomendado / Supabase / Local)
                             </h3>
                         </div>
-                        <span id="settings-firebase-status" class="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800"></span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="settings-firebase-status" class="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800"></span>
+                            <button id="btn-copy-db-ai-help-prompt" type="button" class="px-3 py-1.5 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 border border-purple-500/35 text-purple-700 dark:text-purple-300 text-xs font-extrabold flex items-center gap-1.5" title="Copia un texto listo para pegar en ChatGPT, Gemini o Claude y recibir ayuda paso a paso">
+                                <i class="fa-solid fa-comments"></i> ¿Dudas? Copiar texto para ChatGPT / Gemini
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ALERTA Y RESPALDO COMPLETO EN 1 CLIC PARA QUIENES NO USEN BD EN LA NUBE -->
+                    <div class="p-4 sm:p-5 rounded-2xl bg-indigo-500/[0.07] border-2 border-indigo-500/30 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="space-y-1">
+                                <p class="text-xs sm:text-sm font-extrabold text-indigo-950 dark:text-indigo-200 flex items-center gap-2">
+                                    <i class="fa-solid fa-box-archive text-indigo-600 dark:text-indigo-400"></i>
+                                    ¿No sabes usar Base de Datos? Usa el Modo Local + Respaldo Completo (.json) en 1 clic
+                                </p>
+                                <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                                    No necesitas saber programar ni crear una cuenta en Firebase para empezar. Puedes trabajar en <strong>Modo Local</strong> y descargar aquí un único archivo <code>.json</code> con <strong>TODO (Perfil + Historial de Postulaciones + Diseño + Configuración de Contacto)</strong> para guardarlo en tu computador o Google Drive y restaurarlo en cualquier otro PC.
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button id="btn-export-full-backup" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-export"></i> Exportar Respaldo Completo (.json)
+                                </button>
+                                <button id="btn-import-full-backup" type="button" class="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-indigo-400/50 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-import"></i> Importar Respaldo (.json)
+                                </button>
+                                <input id="import-full-backup-file" type="file" accept=".json,application/json" class="hidden">
+                            </div>
+                        </div>
+                        <div id="local-no-db-backup-alert" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-950 dark:text-amber-200 text-xs font-bold flex items-start gap-2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400 mt-0.5"></i>
+                            <span><strong>Recordatorio importante (Modo Local):</strong> como aún no tienes una Base de Datos en la nube conectada, tus datos viven solo en este navegador. Si limpias el caché o cambias de computador se perderán a menos que presiones <strong>"Exportar Respaldo Completo (.json)"</strong> después de editar.</span>
+                        </div>
                     </div>
 
                     <div class="grid xl:grid-cols-12 gap-6 items-start">
@@ -1686,7 +1801,314 @@
                     </div>
                 </div>
             </section>
+
+            <!-- ==================== TAB 6: DISEÑO Y PERSONALIZACIÓN VISUAL ==================== -->
+            <section id="tab-design" class="tab-panel hidden space-y-6">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+                        <div class="space-y-1">
+                            <span class="inline-flex items-center px-3 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold">Personalización sin código</span>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-palette text-indigo-500"></i> Diseño y Apariencia del Portfolio
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                                Cambia el color principal, tipografía, bordes y estilo de contacto sin tocar CSS. Mira el resultado al instante en el previsualizador y guarda cuando te guste.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="btn-reset-design" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-rotate-left"></i> Restaurar diseño por defecto
+                            </button>
+                            <button id="btn-preview-design-full" type="button" class="px-4 py-2.5 rounded-xl bg-cyan-600/15 hover:bg-cyan-600/25 border border-cyan-500/35 text-cyan-800 dark:text-cyan-300 text-xs font-extrabold flex items-center gap-1.5">
+                                <i class="fa-solid fa-eye"></i> Previsualizar Portfolio real
+                            </button>
+                            <button id="btn-save-design" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-600/25 flex items-center gap-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i> Guardar y Aplicar Diseño
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid xl:grid-cols-12 gap-6 items-start">
+                        <!-- IZQUIERDA: CONTROLES DE DISEÑO -->
+                        <div class="xl:col-span-5 space-y-5">
+                            <!-- Paleta de Color Principal -->
+                            <div class="space-y-2.5">
+                                <label class="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-droplet text-blue-500"></i> 1. Color Principal del Portfolio
+                                </label>
+                                <div id="design-accent-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                    <button type="button" data-design-accent="blue" class="design-accent-btn p-3 rounded-2xl border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Azul Clásico</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-1">Por defecto original</span>
+                                    </button>
+                                    <button type="button" data-design-accent="emerald" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Esmeralda</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-1">Fresco / Salud / Eco</span>
+                                    </button>
+                                    <button type="button" data-design-accent="violet" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-violet-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-violet-600 to-purple-600 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Violeta</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-1">Creativo / Tech UX</span>
+                                    </button>
+                                    <button type="button" data-design-accent="rose" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-rose-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-rose-600 to-pink-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Coral / Rosa</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-1">Diseño / Marketing</span>
+                                    </button>
+                                    <button type="button" data-design-accent="amber" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-amber-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-orange-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Ámbar</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-1">Energético / Editorial</span>
+                                    </button>
+                                    <button type="button" data-design-accent="slate" class="design-accent-btn p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-500 text-left transition-all">
+                                        <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-gradient-to-tr from-slate-700 to-slate-500 shadow-sm"></span><strong class="text-xs text-slate-900 dark:text-white">Grafito</strong></span>
+                                        <span class="block text-[10px] text-slate-500 mt-1">Ejecutivo / Legal</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Tipografía -->
+                            <div class="grid sm:grid-cols-2 gap-4 text-xs">
+                                <div class="space-y-1.5">
+                                    <label class="font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">2. Tipografía</label>
+                                    <select id="design-font" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm">
+                                        <option value="jakarta">Plus Jakarta Sans + Outfit (Por defecto)</option>
+                                        <option value="inter">Inter (Corporativa moderna)</option>
+                                        <option value="poppins">Poppins (Geométrica amigable)</option>
+                                        <option value="dmsans">DM Sans (Editorial limpia)</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label class="font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">3. Bordes de Tarjetas</label>
+                                    <select id="design-radius" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm">
+                                        <option value="rounded">Redondeado suave (Por defecto)</option>
+                                        <option value="sharp">Minimalista recto</option>
+                                        <option value="pill">Súper redondeado (Moderno)</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label class="font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">4. Tema inicial al visitar</label>
+                                    <select id="design-default-theme" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm">
+                                        <option value="dark">Modo Oscuro (Por defecto)</option>
+                                        <option value="light">Modo Claro</option>
+                                        <option value="system">Automático según el dispositivo</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label class="font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">5. Sección Contacto</label>
+                                    <select id="design-contact-style" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm">
+                                        <option value="gradient">Destacada con color principal (Por defecto)</option>
+                                        <option value="dark">Oscuro elegante (Pizarra nocturna)</option>
+                                        <option value="minimal">Grafito sobrio</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2 space-y-1.5">
+                                    <label class="font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">6. Espaciado entre secciones</label>
+                                    <select id="design-density" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm">
+                                        <option value="balanced">Equilibrado (Por defecto)</option>
+                                        <option value="compact">Compacto (más contenido visible sin scroll)</option>
+                                        <option value="spacious">Amplio (estilo revista / galería)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                <i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>
+                                Los cambios se guardan en tu perfil (Firestore o Local). Tu diseño original <strong>Azul Clásico + Plus Jakarta Sans</strong> siempre queda disponible con un clic en <em>Restaurar diseño por defecto</em>.
+                            </div>
+                        </div>
+
+                        <!-- DERECHA: PREVISUALIZADOR INTERACTIVO EN VIVO -->
+                        <div class="xl:col-span-7 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-desktop text-indigo-500"></i> Vista Previa en Vivo del Portfolio
+                                </p>
+                                <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                    <button id="design-preview-light-btn" type="button" class="px-3 py-1 rounded-lg bg-white text-slate-900 shadow-sm">
+                                        <i class="fa-solid fa-sun text-amber-500 mr-1"></i> Claro
+                                    </button>
+                                    <button id="design-preview-dark-btn" type="button" class="px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400">
+                                        <i class="fa-solid fa-moon text-indigo-400 mr-1"></i> Oscuro
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="design-live-preview" class="rounded-3xl border-2 border-slate-200 dark:border-slate-700 overflow-hidden shadow-xl transition-all bg-[#F8FAFD] text-slate-800">
+                                <!-- Mock Navbar -->
+                                <div id="dp-nav" class="px-5 py-3 flex items-center justify-between bg-white/90 border-b border-slate-200">
+                                    <div class="flex items-center gap-2">
+                                        <span id="dp-logo" class="w-7 h-7 rounded-lg text-white text-[11px] font-extrabold flex items-center justify-center" style="background:#2563EB">TP</span>
+                                        <span id="dp-brand" class="text-sm font-extrabold text-slate-900">Tu Nombre.dev</span>
+                                    </div>
+                                    <div class="hidden sm:flex items-center gap-3 text-[11px] font-bold text-slate-800" id="dp-nav-links">
+                                        <span>Inicio</span><span>Habilidades</span><span>Proyectos</span><span>Experiencia</span><span>Contacto</span>
+                                    </div>
+                                </div>
+
+                                <!-- Mock Hero -->
+                                <div id="dp-body" class="p-6 space-y-5">
+                                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                        <div class="space-y-2.5 max-w-md">
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 text-[10px] font-bold">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Disponible para oportunidades
+                                            </span>
+                                            <h3 id="dp-name" class="text-2xl font-extrabold leading-tight">Tu Nombre Profesional</h3>
+                                            <p id="dp-role" class="text-xs opacity-75">Especialista / Profesional en tu área · Ciudad, País</p>
+                                            <div class="flex flex-wrap gap-2 pt-1">
+                                                <span id="dp-btn-primary" class="px-3.5 py-1.5 rounded-xl text-white text-[11px] font-bold shadow-sm" style="background:#2563EB">Descargar CV</span>
+                                                <span id="dp-btn-secondary" class="px-3.5 py-1.5 rounded-xl border text-[11px] font-bold">Contactar</span>
+                                            </div>
+                                        </div>
+                                        <div id="dp-card" class="w-full sm:w-52 p-4 bg-white border border-indigo-200 rounded-2xl shadow-sm space-y-2">
+                                            <span id="dp-pill" class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold" style="background:rgba(37,99,235,0.12);color:#2563EB">Proyecto Destacado</span>
+                                            <p class="text-xs font-extrabold">Sistema Web / Caso de Éxito</p>
+                                            <p class="text-[10px] opacity-70 leading-relaxed">Así se verán tus tarjetas, bordes, fuente y acentos en tu portfolio público.</p>
+                                            <div class="flex flex-wrap gap-1 pt-1">
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[9px] font-bold">Skill 1</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[9px] font-bold">Skill 2</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Mock Contact Band -->
+                                <div id="dp-contact" class="px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2" style="background:linear-gradient(90deg,#1d4ed8,#4338ca)">
+                                    <div>
+                                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-white/15 border border-white/30 text-[10px] font-bold">Hablemos</span>
+                                        <p class="text-sm font-extrabold mt-1">¿Conversamos sobre una oportunidad?</p>
+                                    </div>
+                                    <span class="px-3 py-1.5 rounded-xl bg-white text-slate-900 text-[11px] font-extrabold shadow-sm">Enviar mensaje</span>
+                                </div>
+
+                                <!-- Mock Footer (same color as navbar!) -->
+                                <div id="dp-footer" class="px-5 py-3 flex items-center justify-between bg-white/90 border-t border-slate-200 text-[10px] text-slate-600">
+                                    <span id="dp-footer-brand" class="font-bold text-slate-900">Tu Nombre.dev</span>
+                                    <span>© 2026 Todos los derechos reservados.</span>
+                                    <span class="font-bold">Ir arriba ↑</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
+
+        <!-- FOOTER DE LA INTRANET (MISMO COLOR QUE EL MENÚ SUPERIOR EN MODO CLARO Y OSCURO) -->
+        <footer class="py-6 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-600 dark:text-slate-400 transition-colors mt-auto">
+            <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="flex items-center space-x-2">
+                    <span id="intra-footer-initials" class="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center text-white text-[10px] font-bold">CV</span>
+                    <span id="intra-footer-brand" class="font-bold text-slate-900 dark:text-white">Intranet CV ATS</span>
+                    <span id="intra-footer-tagline" class="text-slate-500 dark:text-slate-400"></span>
+                </div>
+                <div class="text-center space-y-0.5">
+                    <p id="intra-footer-copyright" class="font-medium text-slate-700 dark:text-slate-300"></p>
+                    <p id="intra-footer-credit" class="hidden text-[11px] text-slate-500 dark:text-slate-400">
+                        Plantilla base por <a href="https://tiareperezconcha.github.io/curriculum/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold">Tiare Pérez Concha</a>
+                    </p>
+                </div>
+                <div class="flex items-center gap-4 font-semibold">
+                    <a href="../index.html" target="_blank" class="text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                        <i class="fa-solid fa-globe mr-1"></i> Ver Portfolio
+                    </a>
+                    <a href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;" class="text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                        Ir arriba <i class="fa-solid fa-arrow-up text-xs"></i>
+                    </a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ==================== MODAL PASO 5: GUÍA DE PUBLICACIÓN EN INTERNET ==================== -->
+    <div id="publish-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 sm:p-6 bg-gradient-to-r from-indigo-50 via-blue-50 to-emerald-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="space-y-1">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">Paso 5 — Publicar en Internet</span>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading">Cómo subir tu Portfolio &amp; Intranet gratis (o con tu propio dominio)</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Elige la opción más cómoda para ti. No necesitas ser programador; y si te trabas, copia el texto de abajo y pégalo en ChatGPT o Gemini.</p>
+                </div>
+                <button id="btn-close-publish-modal" type="button" class="p-2 rounded-xl bg-white/80 dark:bg-slate-800 hover:bg-rose-500/15 text-slate-500 hover:text-rose-600 border border-slate-200 dark:border-slate-700">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <!-- Opción 1: GitHub Pages -->
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <h4 class="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-brands fa-github text-base"></i> Opción 1: GitHub Pages (100% Gratis — Recomendada)
+                        </h4>
+                        <ol class="list-decimal list-inside space-y-1 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <li>Crea una cuenta gratis en <a href="https://github.com/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 font-bold underline">github.com ↗</a> y haz clic en <strong>Fork</strong> sobre el repositorio (o crea un repo público y sube los archivos).</li>
+                            <li>Dentro de tu repositorio ve a <strong>Settings → Pages</strong>.</li>
+                            <li>En <em>Branch</em> selecciona <strong>main</strong> y carpeta <strong>/ (root)</strong> → clic en <strong>Save</strong>.</li>
+                            <li>En 2 minutos tu web quedará activa en <code class="font-mono">https://TU-USUARIO.github.io/TU-REPO/</code>.</li>
+                            <li><strong>¿Dominio propio?</strong> En la misma pantalla de <em>Pages → Custom domain</em> escribes <code>www.tunombre.cl</code> y apuntas tu DNS.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Opción 2: Netlify / Vercel / Cloudflare Pages -->
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <h4 class="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up text-emerald-500"></i> Opción 2: Netlify Drop / Vercel / Cloudflare Pages (Sin Git)
+                        </h4>
+                        <ol class="list-decimal list-inside space-y-1 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <li>Entra a <a href="https://app.netlify.com/drop" target="_blank" rel="noopener noreferrer" class="text-emerald-600 dark:text-emerald-400 font-bold underline">Netlify Drop ↗</a> (o Vercel / Cloudflare Pages).</li>
+                            <li><strong>Arrastra y suelta la carpeta</strong> del proyecto directamente en la ventana del navegador.</li>
+                            <li>En 15 segundos te entrega una URL HTTPS gratis (ej. <code>tu-cv.netlify.app</code>) y puedes conectar un dominio propio en 2 clics.</li>
+                            <li>Si usas Firebase, recuerda agregar esa URL en <em>Firebase → Authentication → Settings → Authorized domains</em>.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Opción 3: WordPress / Hosting tradicional (cPanel / Hostinger) -->
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <h4 class="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-brands fa-wordpress text-blue-500"></i> Opción 3: WordPress o Hosting propio (cPanel / Hostinger / GoDaddy)
+                        </h4>
+                        <ul class="list-disc list-inside space-y-1 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <li><strong>En Hosting / cPanel:</strong> entra al <em>Administrador de Archivos</em>, abre <code>public_html</code> (o una subcarpeta <code>public_html/cv/</code>) y sube el ZIP descomprimido. No requiere PHP ni MySQL.</li>
+                            <li><strong>Dentro de WordPress:</strong> súbelo en una subcarpeta de tu servidor (ej. <code>tudominio.com/portfolio/</code>) o insértalo en cualquier página usando un bloque HTML con <code>&lt;iframe src="TU-URL" width="100%" height="900"&gt;&lt;/iframe&gt;</code>.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Opción 4: ¿Solo local en tu PC sin subir a internet? -->
+                    <div class="p-4 rounded-2xl bg-amber-500/[0.08] border border-amber-500/30 space-y-2">
+                        <h4 class="font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                            <i class="fa-solid fa-laptop text-amber-500"></i> Opción 4: Uso privado solo en tu computador
+                        </h4>
+                        <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            Si solo quieres usar el <strong>Generador de CV ATS</strong>, el <strong>Historial de postulaciones</strong> y el <strong>Simulador de Entrevistas</strong> sin publicar nada en internet, puedes usarlo siempre en local y guardar tus copias con <strong>Exportar Respaldo Completo (.json)</strong> en <em>Acceso e IA</em>.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Bloque de ayuda con IA Externa -->
+                <div class="p-4 sm:p-5 rounded-2xl bg-purple-500/10 border-2 border-purple-500/30 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs sm:text-sm font-extrabold text-purple-900 dark:text-purple-200 flex items-center gap-2">
+                            <i class="fa-solid fa-robot text-purple-600 dark:text-purple-400"></i>
+                            ¿Tienes dudas o nunca has subido una página web? Pídele ayuda paso a paso a ChatGPT, Gemini o Claude
+                        </p>
+                        <button id="btn-copy-publish-ai-prompt" type="button" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-copy"></i> Copiar texto de ayuda para IA externa
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-700 dark:text-slate-300">
+                        Presiona el botón para copiar un mensaje ya redactado explicando exactamente cómo funciona este proyecto. Pégalo en <strong>ChatGPT, Gemini, Claude o Copilot</strong> y cuéntale dónde quieres subirlo (GitHub Pages, Netlify, WordPress, tu dominio, o cómo configurar Firebase) para que te guíe clic por clic.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        <input id="chk-publish-done-checkbox" type="checkbox" class="w-4 h-4 rounded accent-emerald-600">
+                        <span>Ya publiqué mi web (o decidí usarlo solo en local) — Marcar Paso 5 completado ✔</span>
+                    </label>
+                    <button id="btn-close-publish-modal-footer" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold">
+                        Cerrar guía
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ==================== MODAL DETALLE DE OFERTA (ANCHO Y DESTACADO) ==================== -->

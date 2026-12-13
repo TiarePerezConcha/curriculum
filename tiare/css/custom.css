@@ -1,6 +1,6 @@
 /* Custom Styles for Tiare Pérez Concha Portfolio - Modern SaaS & Developer Aesthetic */
 
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Outfit:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Outfit:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;700;800&display=swap');
 
 :root {
     /* Luminous warm porcelain canvas - Modern high-aesthetic palette */
@@ -89,7 +89,13 @@ html:not(.dark) .portfolio-card > div:first-child {
     border-bottom-color: #E0E7FF;
 }
 
-/* Dark Mode: Clean seamless continuity between sections without distracting divider lines or color mismatches */
+/* Light & Dark Mode: Clean seamless continuity between sections (except highlighted #contacto) */
+html:not(.dark) section:not(#contacto) {
+    border-top-color: transparent !important;
+    border-bottom-color: transparent !important;
+    background-color: var(--bg-page) !important;
+}
+
 html.dark section:not(#contacto) {
     border-top-color: transparent !important;
     border-bottom-color: transparent !important;
@@ -850,4 +856,99 @@ html.dark .exp-carousel-track::-webkit-scrollbar-thumb:hover {
         box-shadow: none !important;
         padding: 0 !important;
     }
+}
+
+/* ============================================================================
+   DISEÑO PERSONALIZABLE DESDE INTRANET (SOLO SE ACTIVA SI EL USUARIO CAMBIA
+   LOS VALORES POR DEFECTO — EL DISEÑO BASE AZUL DE TIARE QUEDA INTACTO)
+   ============================================================================ */
+body[data-font="inter"] { font-family: 'Inter', sans-serif !important; }
+body[data-font="inter"] h1, body[data-font="inter"] h2, body[data-font="inter"] h3, body[data-font="inter"] .font-heading { font-family: 'Inter', sans-serif !important; }
+
+body[data-font="poppins"] { font-family: 'Poppins', sans-serif !important; }
+body[data-font="poppins"] h1, body[data-font="poppins"] h2, body[data-font="poppins"] h3, body[data-font="poppins"] .font-heading { font-family: 'Poppins', sans-serif !important; }
+
+body[data-font="dmsans"] { font-family: 'DM Sans', sans-serif !important; }
+body[data-font="dmsans"] h1, body[data-font="dmsans"] h2, body[data-font="dmsans"] h3, body[data-font="dmsans"] .font-heading { font-family: 'DM Sans', sans-serif !important; }
+
+/* Bordes de tarjetas */
+body[data-radius="sharp"] .portfolio-card { border-radius: 0.75rem !important; }
+body[data-radius="pill"] .portfolio-card { border-radius: 2rem !important; }
+
+/* Espaciado / Densidad */
+body[data-density="compact"] section:not(#sobre-mi) { padding-top: 2rem !important; padding-bottom: 2rem !important; }
+body[data-density="spacious"] section:not(#sobre-mi) { padding-top: 4.5rem !important; padding-bottom: 4.5rem !important; }
+
+/* Paletas de color principal (opcionales para quien personaliza) */
+body[data-accent="emerald"] {
+    --theme-primary: #059669;
+    --theme-primary-hover: #047857;
+    --theme-secondary: #0D9488;
+    --theme-border-light: #A7F3D0;
+    --theme-border-hover: #10B981;
+}
+body[data-accent="violet"] {
+    --theme-primary: #7C3AED;
+    --theme-primary-hover: #6D28D9;
+    --theme-secondary: #9333EA;
+    --theme-border-light: #DDD6FE;
+    --theme-border-hover: #8B5CF6;
+}
+body[data-accent="rose"] {
+    --theme-primary: #E11D48;
+    --theme-primary-hover: #BE123C;
+    --theme-secondary: #EC4899;
+    --theme-border-light: #FECDD3;
+    --theme-border-hover: #F43F5E;
+}
+body[data-accent="amber"] {
+    --theme-primary: #D97706;
+    --theme-primary-hover: #B45309;
+    --theme-secondary: #EA580C;
+    --theme-border-light: #FDE68A;
+    --theme-border-hover: #F59E0B;
+}
+body[data-accent="slate"] {
+    --theme-primary: #334155;
+    --theme-primary-hover: #1E293B;
+    --theme-secondary: #475569;
+    --theme-border-light: #CBD5E1;
+    --theme-border-hover: #64748B;
+}
+
+body[data-accent]:not([data-accent="blue"]) .bg-blue-600 {
+    background-color: var(--theme-primary) !important;
+}
+body[data-accent]:not([data-accent="blue"]) .hover\:bg-blue-500:hover,
+body[data-accent]:not([data-accent="blue"]) .hover\:bg-blue-700:hover {
+    background-color: var(--theme-primary-hover) !important;
+}
+body[data-accent]:not([data-accent="blue"]) .text-blue-600 {
+    color: var(--theme-primary) !important;
+}
+body[data-accent]:not([data-accent="blue"]) #contacto {
+    background-color: var(--theme-primary) !important;
+}
+body[data-accent]:not([data-accent="blue"]) #contacto-bg-overlay {
+    background: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary)) !important;
+}
+html:not(.dark) body[data-accent]:not([data-accent="blue"]) .portfolio-card {
+    border-color: var(--theme-border-light) !important;
+}
+html:not(.dark) body[data-accent]:not([data-accent="blue"]) .portfolio-card:hover {
+    border-color: var(--theme-border-hover) !important;
+}
+
+/* Estilo alternativo de sección Contacto */
+body[data-contact-style="dark"] #contacto {
+    background-color: #0F172A !important;
+}
+body[data-contact-style="dark"] #contacto-bg-overlay {
+    background: linear-gradient(135deg, #0F172A, #1E293B) !important;
+}
+body[data-contact-style="minimal"] #contacto {
+    background-color: #1E293B !important;
+}
+body[data-contact-style="minimal"] #contacto-bg-overlay {
+    background: linear-gradient(135deg, #1E293B, #334155) !important;
 }

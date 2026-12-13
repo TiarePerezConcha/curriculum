@@ -651,7 +651,7 @@ function renderPortfolio(data) {
     const footerSocials = document.getElementById('footer-social-links');
     if (footerSocials) {
         footerSocials.innerHTML = socialLinks.map(s => `
-            <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+            <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5">
                 <i class="${escapeHtml(s.icon)} text-sm"></i> ${escapeHtml(s.label)}
             </a>
         `).join('');
@@ -662,6 +662,56 @@ function renderPortfolio(data) {
     const creditEl = document.getElementById('footer-template-credit');
     if (creditEl) {
         creditEl.classList.toggle('hidden', isTiareOwnSite);
+    }
+
+    applyPortfolioDesign(data.design);
+}
+
+function applyPortfolioDesign(design) {
+    const body = document.body;
+    if (!body) return;
+    const d = design && typeof design === 'object' ? design : {};
+
+    const accent = d.accent || 'blue';
+    const font = d.font || 'jakarta';
+    const radius = d.radius || 'rounded';
+    const density = d.density || 'balanced';
+    const contactStyle = d.contactStyle || 'gradient';
+
+    if (accent && accent !== 'blue') body.dataset.accent = accent;
+    else delete body.dataset.accent;
+
+    if (font && font !== 'jakarta') body.dataset.font = font;
+    else delete body.dataset.font;
+
+    if (radius && radius !== 'rounded') body.dataset.radius = radius;
+    else delete body.dataset.radius;
+
+    if (density && density !== 'balanced') body.dataset.density = density;
+    else delete body.dataset.density;
+
+    if (contactStyle && contactStyle !== 'gradient') body.dataset.contactStyle = contactStyle;
+    else delete body.dataset.contactStyle;
+
+    // Tema inicial por defecto solo si el visitante no eligió tema manual todavía (o si es vista previa de borrador)
+    const isDraftPreview = new URLSearchParams(window.location.search).get('preview') === '1';
+    if (d.defaultTheme && (isDraftPreview || !localStorage.getItem('theme'))) {
+        const html = document.documentElement;
+        if (d.defaultTheme === 'light') {
+            html.classList.remove('dark');
+        } else if (d.defaultTheme === 'dark') {
+            html.classList.add('dark');
+        } else if (d.defaultTheme === 'system') {
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            html.classList.toggle('dark', prefersDark);
+        }
+        const isDark = html.classList.contains('dark');
+        document.querySelectorAll('.theme-toggle-btn i').forEach(i => {
+            i.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-600';
+        });
+        document.querySelectorAll('.theme-toggle-btn .theme-label').forEach(l => {
+            l.textContent = isDark ? 'Modo Claro' : 'Modo Oscuro';
+        });
     }
 }
 
