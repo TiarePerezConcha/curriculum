@@ -409,12 +409,24 @@ function renderPortfolio(data) {
     const ctaRow = document.getElementById('hero-cta-row');
     const heroBioEl = document.getElementById('hero-bio');
     const resolvedPhoto = media.photoDataUrl || (p.photoUrl && p.photoUrl.trim()) || '';
+    const hideHeroPhotoAndCenter = () => {
+        photoCol.classList.add('hidden');
+        bioCol.className = 'lg:col-span-12 w-full flex flex-col items-center text-center space-y-6';
+        if (ctaRow) ctaRow.className = 'flex flex-wrap justify-center gap-4 pt-2';
+        if (heroBioEl) heroBioEl.className = 'text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed max-w-4xl mx-auto';
+        if (statsGrid) statsGrid.classList.add('w-full');
+    };
+
     if (resolvedPhoto) {
         photoCol.classList.remove('hidden');
         bioCol.className = 'lg:col-span-7 space-y-6';
         if (ctaRow) ctaRow.className = 'flex flex-wrap gap-4 pt-2';
         if (heroBioEl) heroBioEl.className = 'text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed';
         const img = document.getElementById('hero-photo-img');
+        img.onerror = () => {
+            // Si la URL falla (ej. 404), evita mostrar un recuadro roto y centra el Hero limpiamente
+            hideHeroPhotoAndCenter();
+        };
         img.src = resolvedPhoto;
         img.alt = fullName || shortName;
         const hwWrap = document.getElementById('hero-handwriting-wrap');
@@ -425,11 +437,7 @@ function renderPortfolio(data) {
             hwWrap.classList.add('hidden');
         }
     } else {
-        photoCol.classList.add('hidden');
-        bioCol.className = 'lg:col-span-12 w-full flex flex-col items-center text-center space-y-6';
-        if (ctaRow) ctaRow.className = 'flex flex-wrap justify-center gap-4 pt-2';
-        if (heroBioEl) heroBioEl.className = 'text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed max-w-4xl mx-auto';
-        if (statsGrid) statsGrid.classList.add('w-full');
+        hideHeroPhotoAndCenter();
     }
 
     // SECCIÓN TECNOLOGÍAS & HERRAMIENTAS (se omite si no hay datos)
