@@ -713,6 +713,135 @@ function applyPortfolioDesign(design) {
             l.textContent = isDark ? 'Modo Claro' : 'Modo Oscuro';
         });
     }
+
+    // Tamaños de textos estandarizados
+    applyPortfolioFontSizes(d.fontSizes);
+
+    // Selector Multi-idioma opcional (Google Traductor)
+    const multiLangEnabled = d.enableMultiLang !== false;
+    document.getElementById('lang-selector-wrap')?.classList.toggle('hidden', !multiLangEnabled);
+    document.getElementById('mobile-lang-selector-wrap')?.classList.toggle('hidden', !multiLangEnabled);
+    if (multiLangEnabled) {
+        initPortfolioGoogleTranslate();
+    }
+}
+
+const PORTFOLIO_FONT_SIZE_MAP = {
+    heroTitle:    { sm: 'clamp(2rem, 3.6vw, 2.75rem)', md: 'clamp(2.25rem, 4.5vw, 3.75rem)', lg: 'clamp(2.75rem, 5.2vw, 4.35rem)', xl: 'clamp(3.1rem, 6vw, 4.9rem)' },
+    heroRole:     { sm: '1.05rem', md: '1.35rem', lg: '1.6rem', xl: '1.85rem' },
+    sectionTitle: { sm: '1.65rem', md: '2.15rem', lg: '2.55rem', xl: '2.95rem' },
+    statValue:    { sm: '1.15rem', md: '1.45rem', lg: '1.75rem', xl: '2.05rem' },
+    statLabel:    { sm: '0.68rem', md: '0.75rem', lg: '0.84rem', xl: '0.92rem' },
+    techTitle:    { sm: '0.82rem', md: '0.92rem', lg: '1.04rem', xl: '1.16rem' },
+    techSub:      { sm: '0.62rem', md: '0.68rem', lg: '0.76rem', xl: '0.84rem' },
+    detailTitle:  { sm: '1rem',    md: '1.2rem',  lg: '1.42rem', xl: '1.65rem' },
+    detailBody:   { sm: '0.78rem', md: '0.9rem',  lg: '1rem',    xl: '1.1rem' }
+};
+
+function applyPortfolioFontSizes(fontSizes) {
+    const body = document.body;
+    if (!body) return;
+    if (!fontSizes || typeof fontSizes !== 'object') {
+        delete body.dataset.fsActive;
+        return;
+    }
+    const fs = {
+        heroTitle: fontSizes.heroTitle || 'md',
+        heroRole: fontSizes.heroRole || 'md',
+        sectionTitle: fontSizes.sectionTitle || 'md',
+        statCard: fontSizes.statCard || 'md',
+        techCard: fontSizes.techCard || 'md',
+        techDetail: fontSizes.techDetail || 'md'
+    };
+    const isAllDefault = Object.values(fs).every(v => v === 'md');
+    if (isAllDefault) {
+        delete body.dataset.fsActive;
+        return;
+    }
+    body.dataset.fsActive = '1';
+    body.style.setProperty('--fs-hero-title', PORTFOLIO_FONT_SIZE_MAP.heroTitle[fs.heroTitle] || PORTFOLIO_FONT_SIZE_MAP.heroTitle.md);
+    body.style.setProperty('--fs-hero-role', PORTFOLIO_FONT_SIZE_MAP.heroRole[fs.heroRole] || PORTFOLIO_FONT_SIZE_MAP.heroRole.md);
+    body.style.setProperty('--fs-section-title', PORTFOLIO_FONT_SIZE_MAP.sectionTitle[fs.sectionTitle] || PORTFOLIO_FONT_SIZE_MAP.sectionTitle.md);
+    body.style.setProperty('--fs-stat-value', PORTFOLIO_FONT_SIZE_MAP.statValue[fs.statCard] || PORTFOLIO_FONT_SIZE_MAP.statValue.md);
+    body.style.setProperty('--fs-stat-label', PORTFOLIO_FONT_SIZE_MAP.statLabel[fs.statCard] || PORTFOLIO_FONT_SIZE_MAP.statLabel.md);
+    body.style.setProperty('--fs-tech-title', PORTFOLIO_FONT_SIZE_MAP.techTitle[fs.techCard] || PORTFOLIO_FONT_SIZE_MAP.techTitle.md);
+    body.style.setProperty('--fs-tech-sub', PORTFOLIO_FONT_SIZE_MAP.techSub[fs.techCard] || PORTFOLIO_FONT_SIZE_MAP.techSub.md);
+    body.style.setProperty('--fs-tech-detail-title', PORTFOLIO_FONT_SIZE_MAP.detailTitle[fs.techDetail] || PORTFOLIO_FONT_SIZE_MAP.detailTitle.md);
+    body.style.setProperty('--fs-tech-detail-body', PORTFOLIO_FONT_SIZE_MAP.detailBody[fs.techDetail] || PORTFOLIO_FONT_SIZE_MAP.detailBody.md);
+}
+
+let googleTranslateBound = false;
+function initPortfolioGoogleTranslate() {
+    if (googleTranslateBound) return;
+    googleTranslateBound = true;
+
+    const desktopSel = document.getElementById('portfolio-lang-select');
+    const mobileSel = document.getElementById('portfolio-lang-select-mobile');
+
+    const getActiveCookieLang = () => {
+        const m = document.cookie.match(/googtrans=\/es\/([^;]+)/);
+        return m ? m[1] : 'es';
+    };
+    const current = getActiveCookieLang();
+    if (desktopSel) desktopSel.value = current;
+    if (mobileSel) mobileSel.value = current;
+
+    const loadScript = (cb) => {
+        if (window.google?.translate?.TranslateElement) {
+            cb();
+            return;
+        }
+        window.googleTranslateElementInit = () => {
+            try {
+                new window.google.translate.TranslateElement({
+                    pageLanguage: 'es',
+                    autoDisplay: false
+                }, 'google_translate_element');
+            } catch {}
+            setTimeout(cb, 350);
+        };
+        if (!document.getElementById('google-translate-script')) {
+            const s = document.createElement('script');
+            s.id = 'google-translate-script';
+            s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+            s.async = true;
+            document.head.appendChild(s);
+        }
+    };
+
+    const setLang = (lang) => {
+        if (desktopSel) desktopSel.value = lang;
+        if (mobileSel) mobileSel.value = lang;
+        const domain = window.location.hostname;
+        if (lang === 'es') {
+            document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+            if (domain && domain !== 'localhost') {
+                document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${domain};`;
+            }
+            window.location.reload();
+            return;
+        }
+        document.cookie = `googtrans=/es/${lang}; path=/;`;
+        if (domain && domain !== 'localhost') {
+            document.cookie = `googtrans=/es/${lang}; path=/; domain=.${domain};`;
+        }
+        loadScript(() => {
+            const combo = document.querySelector('.goog-te-combo');
+            if (combo) {
+                combo.value = lang;
+                combo.dispatchEvent(new Event('change'));
+            } else {
+                window.location.reload();
+            }
+        });
+    };
+
+    if (current !== 'es') {
+        loadScript(() => {});
+    }
+
+    desktopSel?.addEventListener('change', (e) => setLang(e.target.value));
+    mobileSel?.addEventListener('change', (e) => setLang(e.target.value));
 }
 
 function applyDynamicAreaLabels(data) {

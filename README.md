@@ -28,8 +28,11 @@ Para **entrar y configurar tu portfolio, diseño, historial de postulaciones, IA
 ## ✨ Funcionalidades Principales
 
 ### 0. Personalización Visual sin Código (Pestaña `Diseño`)
-- **10 paletas de color principal** (*Azul Clásico por defecto, Esmeralda, Violeta, Coral/Rosa, Ámbar, Turquesa, Índigo, Petróleo, Carmesí, Grafito*) + modo animado **🌈 Arcoíris Dinámico** (efecto de arrastre continuo por todos los colores).
-- Selector de **tipografía**, **bordes de tarjetas**, **tema inicial (Claro/Oscuro/Sistema)**, **estilo de sección Contacto** y **espaciado**, con **previsualizador en vivo** y botón para restaurar el diseño original en 1 clic.
+- **10 paletas de color principal** (*Azul Clásico por defecto, Esmeralda, Violeta, Coral/Rosa, Ámbar, Turquesa, Índigo, Petróleo, Carmesí, Grafito*) + modo animado **🌈 Arcoíris Dinámico** (efecto de arrastre continuo por todos los colores en Portfolio e Intranet).
+- **Tamaños de Textos estandarizados** (bloque independiente con previsualizador en vivo para Saludo Hero, Titular, Títulos de Sección, Tarjetas de Estadísticas, Tarjetas de Tecnologías y Detalle abierto).
+- Selector de **tipografía**, **bordes de tarjetas**, **tema inicial (Claro/Oscuro/Sistema)**, **estilo de sección Contacto**, **espaciado** y **Selector Multi-idioma opcional (Google Traductor)** con botón para restaurar el diseño original en 1 clic.
+
+> **⚠️ Aviso sobre Traducción Automática (Multi-idioma):** El contenido original de esta plantilla y portfolio está redactado en **Español**. El selector de idiomas opcional está enlazado con **Google Traductor** para permitir la lectura en otros idiomas (Inglés, Portugués, Francés, Alemán, Italiano, Japonés, Chino, etc.), por lo que **no se asegura que la traducción automática sea 100% exacta** en términos técnicos o matices profesionales.
 
 ### 1. Generador de CV ATS en 3 Pasos Honestos
 - **Paso 1 — Análisis de Oferta**: pega texto + URL + empresa + cargo + notas. Detecta palabras clave técnicas/gestión y recomienda con justificación (**"Por qué"**) qué **Habilidades Técnicas**, **Experiencias** y **Proyectos** incluir — **todas sin marcar por defecto** para que tú decidas.
@@ -90,7 +93,9 @@ Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/Postgre
 
 ## 🛠️ Guía Rápida para Clonar y Usar con Tus Propios Datos
 
-### Paso 1: Clonar o hacer Fork del repositorio
+### Paso 1: Crear tu propia copia (Sin terminal con "Use this template" o con `git clone`)
+- **Opción A — En 1 clic sin saber programar (Recomendada):** haz clic en el botón verde **`Use this template` → `Create a new repository`** en la parte superior de este repositorio en GitHub *(si administras tu propia copia, puedes activar esta casilla en GitHub → **Settings → General → Template repository** para que otros creen copias limpias en 1 clic sin terminal)*.
+- **Opción B — Con Git en terminal:**
 ```bash
 git clone https://github.com/TiarePerezConcha/curriculum.git
 cd curriculum

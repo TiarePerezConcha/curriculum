@@ -799,6 +799,33 @@ function bindWorkspaceUI() {
     document.getElementById('btn-save-design')?.addEventListener('click', handleSaveDesign);
     document.getElementById('btn-preview-design-full')?.addEventListener('click', handlePreviewDesignFull);
     document.getElementById('btn-reset-design')?.addEventListener('click', handleResetDesign);
+    document.getElementById('design-enable-multilang')?.addEventListener('change', () => {
+        state.designDraft = collectDesignFromControls();
+    });
+
+    // Bloque independiente Tamaños de Textos del Portfolio
+    document.querySelectorAll('.fs-control').forEach(sel => {
+        sel.addEventListener('change', () => {
+            state.fontSizesDraft = collectFontSizesFromControls();
+            renderFontSizesPreview();
+        });
+    });
+    document.getElementById('btn-save-font-sizes')?.addEventListener('click', handleSaveFontSizes);
+    document.getElementById('btn-reset-font-sizes')?.addEventListener('click', handleResetFontSizes);
+
+    // Complementos opcionales en Generador CV ATS (Carta de Presentación + Mensaje LinkedIn/Correo)
+    document.getElementById('opt-enable-cover-letter')?.addEventListener('change', toggleOptionalPostulationTools);
+    document.getElementById('opt-enable-outreach-msg')?.addEventListener('change', toggleOptionalPostulationTools);
+    document.getElementById('btn-generate-cover-letter')?.addEventListener('click', handleGenerateCoverLetter);
+    document.getElementById('btn-copy-cover-letter')?.addEventListener('click', () => copyTextareaValue('cover-letter-output', 'Carta de presentación copiada.'));
+    document.getElementById('btn-download-cover-letter')?.addEventListener('click', handleDownloadCoverLetterTxt);
+    document.getElementById('btn-generate-outreach')?.addEventListener('click', handleGenerateOutreachMessages);
+    document.getElementById('btn-copy-linkedin-msg')?.addEventListener('click', () => copyTextareaValue('outreach-linkedin-output', 'Mensaje de LinkedIn copiado.'));
+    document.getElementById('btn-copy-email-msg')?.addEventListener('click', () => copyTextareaValue('outreach-email-output', 'Correo de postulación copiado.'));
+
+    // Diagnóstico Rápido en Acceso e IA + Prompt de Error para IA Externa
+    document.getElementById('btn-run-diagnostics')?.addEventListener('click', handleRunSystemDiagnostics);
+    document.getElementById('btn-copy-error-ai-prompt')?.addEventListener('click', handleCopyErrorAiPrompt);
 
     // Modal close
     document.getElementById('btn-close-modal')?.addEventListener('click', closeOfferModal);
@@ -1742,6 +1769,8 @@ function renderHistory() {
     document.getElementById('kpi-active').textContent = activeCount;
     document.getElementById('kpi-avg-score').textContent = `${avgScore}%`;
     document.getElementById('kpi-offers').textContent = offersCount;
+
+    renderHistoryFunnelAndReminders(list);
 
     const search = (document.getElementById('history-search')?.value || '').trim();
     const statusFilter = document.getElementById('history-status-filter')?.value || 'ALL';
@@ -3791,12 +3820,14 @@ function renderIntranetFooter() {
     const suffix = p.brandSuffix !== undefined ? p.brandSuffix : '.dev';
 
     const initEl = document.getElementById('intra-footer-initials');
+    const hdrInitEl = document.getElementById('intra-header-initials');
     const brandEl = document.getElementById('intra-footer-brand');
     const tagEl = document.getElementById('intra-footer-tagline');
     const copyEl = document.getElementById('intra-footer-copyright');
     const creditEl = document.getElementById('intra-footer-credit');
 
     if (initEl) initEl.textContent = initials;
+    if (hdrInitEl) hdrInitEl.textContent = initials;
     if (brandEl) brandEl.textContent = `${shortName}${suffix}`;
     if (tagEl) tagEl.textContent = p.footerTagline ? `| ${p.footerTagline}` : '| Intranet Privada CV ATS';
     if (copyEl) copyEl.textContent = `© ${new Date().getFullYear()} ${fullName || shortName}. Todos los derechos reservados.`;
@@ -3804,6 +3835,24 @@ function renderIntranetFooter() {
     const hostNow = (window.location.hostname || '').toLowerCase();
     const isTiareOwnSite = hostNow === 'tiareperezconcha.github.io' || /tiare\s+p[eé]rez/i.test(fullName);
     if (creditEl) creditEl.classList.toggle('hidden', isTiareOwnSite);
+
+    applyIntranetAccentBrand(state.profile?.design?.accent || 'blue');
+}
+
+function applyIntranetAccentBrand(accent = 'blue') {
+    const pal = DESIGN_PALETTES[accent] || DESIGN_PALETTES.blue;
+    const isRainbow = Boolean(pal.isRainbow);
+    const hdr = document.getElementById('intra-header-initials');
+    const ftr = document.getElementById('intra-footer-initials');
+    [hdr, ftr].forEach(el => {
+        if (!el) return;
+        el.classList.toggle('rainbow-live-sweep', isRainbow);
+        if (!isRainbow) {
+            el.style.background = accent === 'blue' ? '' : pal.grad;
+        } else {
+            el.style.background = '';
+        }
+    });
 }
 
 // ==================== PESTAÑA DISEÑO & PREVISUALIZADOR EN VIVO ====================
@@ -3822,6 +3871,17 @@ const DESIGN_PALETTES = {
     rainbow: { primary: '#7C3AED', grad: 'linear-gradient(120deg,#2563EB,#0891B2,#059669,#D97706,#DC2626,#E11D48,#7C3AED,#2563EB)', border: '#C084FC', darkBorder: '#C084FC', pillBg: 'rgba(124,58,237,0.14)', isRainbow: true }
 };
 
+function getDefaultFontSizes() {
+    return {
+        heroTitle: 'md',
+        heroRole: 'md',
+        sectionTitle: 'md',
+        statCard: 'md',
+        techCard: 'md',
+        techDetail: 'md'
+    };
+}
+
 function getDefaultDesign() {
     return {
         accent: 'blue',
@@ -3829,12 +3889,20 @@ function getDefaultDesign() {
         radius: 'rounded',
         defaultTheme: 'dark',
         contactStyle: 'gradient',
-        density: 'balanced'
+        density: 'balanced',
+        enableMultiLang: true,
+        fontSizes: getDefaultFontSizes()
     };
 }
 
 function hydrateDesignControls() {
-    state.designDraft = { ...getDefaultDesign(), ...(state.profile?.design || {}) };
+    const saved = state.profile?.design || {};
+    state.designDraft = {
+        ...getDefaultDesign(),
+        ...saved,
+        fontSizes: { ...getDefaultFontSizes(), ...(saved.fontSizes || {}) }
+    };
+    state.fontSizesDraft = { ...state.designDraft.fontSizes };
     state.designPreviewMode = state.designPreviewMode || 'light';
 
     const setSel = (id, val) => {
@@ -3846,20 +3914,27 @@ function hydrateDesignControls() {
     setSel('design-default-theme', state.designDraft.defaultTheme);
     setSel('design-contact-style', state.designDraft.contactStyle);
     setSel('design-density', state.designDraft.density);
+    const mlCb = document.getElementById('design-enable-multilang');
+    if (mlCb) mlCb.checked = state.designDraft.enableMultiLang !== false;
 
     renderDesignControlsSelection();
     renderDesignLivePreview();
+    hydrateFontSizesControls();
+    applyIntranetAccentBrand(state.designDraft.accent);
 }
 
 function collectDesignFromControls() {
     const base = state.designDraft || getDefaultDesign();
+    const mlCb = document.getElementById('design-enable-multilang');
     return {
         accent: base.accent || 'blue',
         font: document.getElementById('design-font')?.value || 'jakarta',
         radius: document.getElementById('design-radius')?.value || 'rounded',
         defaultTheme: document.getElementById('design-default-theme')?.value || 'dark',
         contactStyle: document.getElementById('design-contact-style')?.value || 'gradient',
-        density: document.getElementById('design-density')?.value || 'balanced'
+        density: document.getElementById('design-density')?.value || 'balanced',
+        enableMultiLang: mlCb ? Boolean(mlCb.checked) : true,
+        fontSizes: { ...(state.fontSizesDraft || collectFontSizesFromControls()) }
     };
 }
 
@@ -4006,11 +4081,12 @@ async function handleSaveDesign() {
         state.profile.design = { ...state.designDraft };
         state.profile = await storageService.saveProfile(state.profile, { createBackup: false });
         await storageService.publishPublicPortfolio(state.profile);
+        applyIntranetAccentBrand(state.designDraft.accent);
         refreshOnboardingChecklist();
         if (state.user?.mode !== 'firebase') {
             showToast('⚠️ Diseño guardado en modo local. Recuerda exportar tu Respaldo Completo (.json) o conectar Firebase.', 'warning');
         } else {
-            showToast('✅ Diseño guardado y aplicado en tu Portfolio Público.', 'success');
+            showToast('✅ Diseño guardado y aplicado en tu Portfolio Público e Intranet.', 'success');
         }
     } catch (err) {
         showToast(`Error guardando diseño: ${err.message}`, 'error');
@@ -4030,10 +4106,369 @@ function handlePreviewDesignFull() {
 }
 
 function handleResetDesign() {
-    state.designDraft = getDefaultDesign();
+    const keepFontSizes = state.profile?.design?.fontSizes || getDefaultFontSizes();
+    state.designDraft = { ...getDefaultDesign(), fontSizes: keepFontSizes };
     state.profile.design = { ...state.designDraft };
     hydrateDesignControls();
     showToast('Diseño restaurado al original (Azul Clásico + Plus Jakarta Sans). Presiona "Guardar y Aplicar Diseño" para confirmar.', 'info');
+}
+
+// ==================== TAMAÑOS DE TEXTOS ESTANDARIZADOS ====================
+
+const PREVIEW_FS_SCALE = {
+    heroTitle:    { sm: '1.35rem', md: '1.7rem',  lg: '2.05rem', xl: '2.35rem' },
+    heroRole:     { sm: '0.82rem', md: '0.98rem', lg: '1.15rem', xl: '1.3rem' },
+    sectionTitle: { sm: '1.15rem', md: '1.45rem', lg: '1.75rem', xl: '2.05rem' },
+    statVal:      { sm: '1.05rem', md: '1.3rem',  lg: '1.55rem', xl: '1.8rem' },
+    statLbl:      { sm: '0.64rem', md: '0.72rem', lg: '0.82rem', xl: '0.9rem' },
+    techTitle:    { sm: '0.78rem', md: '0.9rem',  lg: '1.02rem', xl: '1.14rem' },
+    techSub:      { sm: '0.58rem', md: '0.65rem', lg: '0.74rem', xl: '0.82rem' },
+    detailTitle:  { sm: '0.95rem', md: '1.12rem', lg: '1.32rem', xl: '1.52rem' },
+    detailBody:   { sm: '0.72rem', md: '0.84rem', lg: '0.94rem', xl: '1.04rem' }
+};
+
+function hydrateFontSizesControls() {
+    const fs = { ...getDefaultFontSizes(), ...(state.profile?.design?.fontSizes || {}) };
+    state.fontSizesDraft = fs;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('fs-hero-title', fs.heroTitle);
+    set('fs-hero-role', fs.heroRole);
+    set('fs-section-title', fs.sectionTitle);
+    set('fs-stat-card', fs.statCard);
+    set('fs-tech-card', fs.techCard);
+    set('fs-tech-detail', fs.techDetail);
+    renderFontSizesPreview();
+}
+
+function collectFontSizesFromControls() {
+    const get = (id) => document.getElementById(id)?.value || 'md';
+    return {
+        heroTitle: get('fs-hero-title'),
+        heroRole: get('fs-hero-role'),
+        sectionTitle: get('fs-section-title'),
+        statCard: get('fs-stat-card'),
+        techCard: get('fs-tech-card'),
+        techDetail: get('fs-tech-detail')
+    };
+}
+
+function renderFontSizesPreview() {
+    const fs = state.fontSizesDraft || collectFontSizesFromControls();
+    const setFs = (id, size) => { const el = document.getElementById(id); if (el) el.style.fontSize = size; };
+    const p = state.profile?.personal || {};
+    const heroName = p.shortName || (p.fullName || '').split(/\s+/).slice(0, 2).join(' ') || 'Tu Nombre';
+    const ht = document.getElementById('fsp-hero-title');
+    if (ht) ht.innerHTML = `Hola, soy <span class="text-blue-600 dark:text-blue-400">${escapeHtml(heroName)}</span>`;
+    const hr = document.getElementById('fsp-hero-role');
+    if (hr && p.headline) hr.textContent = p.headline;
+
+    setFs('fsp-hero-title', PREVIEW_FS_SCALE.heroTitle[fs.heroTitle] || PREVIEW_FS_SCALE.heroTitle.md);
+    setFs('fsp-hero-role', PREVIEW_FS_SCALE.heroRole[fs.heroRole] || PREVIEW_FS_SCALE.heroRole.md);
+    setFs('fsp-section-title', PREVIEW_FS_SCALE.sectionTitle[fs.sectionTitle] || PREVIEW_FS_SCALE.sectionTitle.md);
+    setFs('fsp-stat-val', PREVIEW_FS_SCALE.statVal[fs.statCard] || PREVIEW_FS_SCALE.statVal.md);
+    setFs('fsp-stat-lbl', PREVIEW_FS_SCALE.statLbl[fs.statCard] || PREVIEW_FS_SCALE.statLbl.md);
+    setFs('fsp-tech-title', PREVIEW_FS_SCALE.techTitle[fs.techCard] || PREVIEW_FS_SCALE.techTitle.md);
+    setFs('fsp-tech-sub', PREVIEW_FS_SCALE.techSub[fs.techCard] || PREVIEW_FS_SCALE.techSub.md);
+    setFs('fsp-detail-title', PREVIEW_FS_SCALE.detailTitle[fs.techDetail] || PREVIEW_FS_SCALE.detailTitle.md);
+    setFs('fsp-detail-body', PREVIEW_FS_SCALE.detailBody[fs.techDetail] || PREVIEW_FS_SCALE.detailBody.md);
+}
+
+async function handleSaveFontSizes() {
+    try {
+        state.fontSizesDraft = collectFontSizesFromControls();
+        state.designDraft = { ...collectDesignFromControls(), fontSizes: { ...state.fontSizesDraft } };
+        state.profile.design = { ...state.designDraft };
+        state.profile = await storageService.saveProfile(state.profile, { createBackup: false });
+        await storageService.publishPublicPortfolio(state.profile);
+        showToast('✅ Tamaños de textos guardados y aplicados en tu Portfolio Público.', 'success');
+    } catch (err) {
+        showToast(`Error guardando tamaños: ${err.message}`, 'error');
+    }
+}
+
+function handleResetFontSizes() {
+    state.fontSizesDraft = getDefaultFontSizes();
+    if (state.profile?.design) state.profile.design.fontSizes = { ...state.fontSizesDraft };
+    hydrateFontSizesControls();
+    showToast('Tamaños restaurados a Normal (Por defecto). Presiona "Guardar y Aplicar Tamaños" para confirmar.', 'info');
+}
+
+// ==================== OPCIONALES: CARTA DE PRESENTACIÓN + LINKEDIN / CORREO ====================
+
+function toggleOptionalPostulationTools() {
+    const showCover = Boolean(document.getElementById('opt-enable-cover-letter')?.checked);
+    const showOutreach = Boolean(document.getElementById('opt-enable-outreach-msg')?.checked);
+    const grid = document.getElementById('optional-postulation-tools-grid');
+    document.getElementById('cover-letter-panel')?.classList.toggle('hidden', !showCover);
+    document.getElementById('outreach-msg-panel')?.classList.toggle('hidden', !showOutreach);
+    grid?.classList.toggle('hidden', !showCover && !showOutreach);
+}
+
+function getOfferContextForExtras() {
+    const title = (document.getElementById('offer-title')?.value || '').trim() || state.currentAnalysis?.jobTitle || 'el cargo publicado';
+    const company = (document.getElementById('offer-company')?.value || '').trim() || state.currentAnalysis?.company || 'su organización';
+    const p = state.profile?.personal || {};
+    const name = p.fullName || 'Tu Nombre';
+    const headline = p.headline || 'Profesional';
+    const email = p.email || '';
+    const phone = p.phone || '';
+    const linkedin = p.linkedin || '';
+    const matched = (state.currentCV?.matchedKeywords || state.currentAnalysis?.matchedKeywords || []).slice(0, 6);
+    const topExp = (state.profile?.experiences || [])[0];
+    const topProj = (state.profile?.projects || [])[0];
+    return { title, company, name, headline, email, phone, linkedin, matched, topExp, topProj };
+}
+
+function handleGenerateCoverLetter() {
+    const ctx = getOfferContextForExtras();
+    const skillsSentence = ctx.matched.length
+        ? `Entre mis competencias directamente alineadas con esta vacante destacan ${ctx.matched.join(', ')}.`
+        : `Cuento con experiencia práctica orientada a resultados, mejora continua y trabajo colaborativo.`;
+    const expSentence = ctx.topExp
+        ? `Recientemente me he desempeñado como ${ctx.topExp.role} en ${ctx.topExp.company}, aportando soluciones concretas y orden operativo.`
+        : (ctx.topProj ? `He desarrollado proyectos destacados como "${ctx.topProj.name}", aplicando buenas prácticas y foco en el usuario.` : '');
+
+    const letter = `Estimado equipo de Selección de ${ctx.company},
+
+Me dirijo a ustedes con gran interés para postular al cargo de ${ctx.title}. Como ${ctx.headline}, me motiva sumarme a un equipo donde pueda aportar valor real desde el primer día.
+
+${skillsSentence} ${expSentence}
+
+Me caracterizo por mi compromiso, capacidad analítica, comunicación clara y rápida adaptación a nuevos desafíos y herramientas. Adjunto mi currículum adaptado específicamente a los requerimientos de esta posición para su revisión.
+
+Agradezco desde ya su tiempo y consideración. Quedo completamente disponible para coordinar una entrevista y conversar sobre cómo puedo contribuir a los objetivos de ${ctx.company}.
+
+Saludos cordiales,
+${ctx.name}${ctx.email ? `\n${ctx.email}` : ''}${ctx.phone ? ` | ${ctx.phone}` : ''}${ctx.linkedin ? `\n${ctx.linkedin}` : ''}`;
+
+    const out = document.getElementById('cover-letter-output');
+    if (out) out.value = letter;
+    showToast('✅ Carta de presentación generada. Puedes editarla, copiarla o descargarla.', 'success');
+}
+
+function handleDownloadCoverLetterTxt() {
+    const text = (document.getElementById('cover-letter-output')?.value || '').trim();
+    if (!text) {
+        showToast('Primero genera la carta de presentación.', 'warning');
+        return;
+    }
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Carta_Presentacion_${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('✅ Carta descargada en formato .TXT.', 'success');
+}
+
+function handleGenerateOutreachMessages() {
+    const ctx = getOfferContextForExtras();
+    const kwText = ctx.matched.length ? ctx.matched.slice(0, 4).join(', ') : 'las competencias clave del cargo';
+
+    const linkedinMsg = `Hola! Vi la vacante de ${ctx.title} en ${ctx.company} y acabo de postular. Soy ${ctx.headline} con experiencia práctica en ${kwText}. Me encantaría conectar y quedar a disposición por si requieren antecedentes adicionales o coordinar una breve conversación. ¡Mucho éxito en la búsqueda!`;
+
+    const emailMsg = `Asunto: Postulación ${ctx.title} — ${ctx.name}
+
+Estimado equipo de ${ctx.company},
+
+Junto con saludar, les hago llegar mi currículum para postular al cargo de ${ctx.title}. Cuento con formación y experiencia enfocada en ${kwText}, y me entusiasma la posibilidad de aportar a su equipo.
+
+Quedo atento/a a sus comentarios y disponible para una entrevista en el horario que estimen conveniente.
+
+Saludos cordiales,
+${ctx.name}${ctx.phone ? `\nTel: ${ctx.phone}` : ''}${ctx.linkedin ? `\nLinkedIn: ${ctx.linkedin}` : ''}`;
+
+    const lnEl = document.getElementById('outreach-linkedin-output');
+    const emEl = document.getElementById('outreach-email-output');
+    if (lnEl) lnEl.value = linkedinMsg;
+    if (emEl) emEl.value = emailMsg;
+    showToast('✅ Mensajes cortos para LinkedIn y Correo generados.', 'success');
+}
+
+async function copyTextareaValue(id, successMsg) {
+    const val = (document.getElementById(id)?.value || '').trim();
+    if (!val) {
+        showToast('Aún no hay texto generado para copiar.', 'warning');
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(val);
+        showToast(`✅ ${successMsg}`, 'success');
+    } catch {
+        showToast('No se pudo copiar automáticamente.', 'warning');
+    }
+}
+
+// ==================== EMBUDO DE MÉTRICAS & RECORDATORIOS EN HISTORIAL ====================
+
+function renderHistoryFunnelAndReminders(allApps) {
+    const barsEl = document.getElementById('history-funnel-bars');
+    const rateEl = document.getElementById('funnel-conversion-rate');
+    const remEl = document.getElementById('history-reminders-list');
+    if (!barsEl || !remEl) return;
+
+    const realApps = (allApps || []).filter(a => !a.isLocalDemo);
+    const total = realApps.length;
+    const reviewCount = realApps.filter(a => ['En revisión', 'Entrevista', 'Prueba técnica', 'Oferta'].includes(a.status)).length;
+    const interviewCount = realApps.filter(a => ['Entrevista', 'Prueba técnica', 'Oferta'].includes(a.status)).length;
+    const offerCount = realApps.filter(a => a.status === 'Oferta').length;
+    const convPct = total ? Math.round((interviewCount / total) * 100) : 0;
+
+    if (rateEl) rateEl.textContent = `${convPct}% llega a entrevista`;
+
+    const stages = [
+        { label: 'Postulaciones reales', count: total, pct: total ? 100 : 0, color: 'from-blue-600 to-indigo-600' },
+        { label: 'En revisión / Avanzando', count: reviewCount, pct: total ? Math.round((reviewCount / total) * 100) : 0, color: 'from-cyan-500 to-sky-600' },
+        { label: 'Entrevistas / Pruebas técnicas', count: interviewCount, pct: total ? Math.round((interviewCount / total) * 100) : 0, color: 'from-purple-600 to-fuchsia-600' },
+        { label: 'Ofertas recibidas', count: offerCount, pct: total ? Math.round((offerCount / total) * 100) : 0, color: 'from-emerald-500 to-teal-600' }
+    ];
+
+    barsEl.innerHTML = total === 0
+        ? '<p class="text-xs text-slate-500 dark:text-slate-400 italic">Cuando guardes tus primeras postulaciones reales aquí verás tu embudo automático de conversión.</p>'
+        : stages.map(st => `
+            <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                    <span class="text-slate-700 dark:text-slate-300">${st.label}</span>
+                    <span class="font-mono text-slate-900 dark:text-white">${st.count} <span class="text-slate-400">(${st.pct}%)</span></span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r ${st.color} transition-all duration-500" style="width: ${Math.max(st.pct, st.count > 0 ? 6 : 0)}%"></div>
+                </div>
+            </div>
+        `).join('');
+
+    const nowMs = Date.now();
+    const staleApps = realApps
+        .filter(a => ['Postulada', 'En revisión'].includes(a.status) && a.createdAt)
+        .map(a => ({ ...a, daysAgo: Math.floor((nowMs - new Date(a.createdAt).getTime()) / (1000 * 60 * 60 * 24)) }))
+        .filter(a => a.daysAgo >= 5)
+        .sort((a, b) => b.daysAgo - a.daysAgo);
+
+    if (staleApps.length === 0) {
+        remEl.innerHTML = `
+            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                <i class="fa-solid fa-circle-check mr-1"></i>
+                <strong>¡Todo al día!</strong> No tienes postulaciones antiguas sin actualizar. Recuerda revisar periódicamente tu correo personal (y la carpeta de <strong>Spam</strong>) por si te contactan para una entrevista.
+            </div>
+        `;
+    } else {
+        remEl.innerHTML = staleApps.slice(0, 4).map(a => `
+            <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-950 dark:text-amber-100 space-y-1.5 leading-relaxed">
+                <p>
+                    <i class="fa-solid fa-clock text-amber-600 dark:text-amber-400 mr-1"></i>
+                    Hace <strong>${a.daysAgo} días</strong> postulaste a <strong>${escapeHtml(a.jobTitle)}</strong> en <strong>${escapeHtml(a.company)}</strong> y sigue en <em>${escapeHtml(a.status)}</em>.
+                </p>
+                <p class="text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                    ¿Quieres cambiar el estado? Quizás ya te llamaron o convocaron a entrevista — no olvides revisar tu correo personal enlazado al portal de la oferta y también tu carpeta de <strong>Spam / Correo no deseado</strong>.
+                </p>
+            </div>
+        `).join('');
+    }
+}
+
+// ==================== DIAGNÓSTICO RÁPIDO & PROMPT DE ERROR IA EXTERNA ====================
+
+async function handleRunSystemDiagnostics() {
+    const box = document.getElementById('diagnostics-results-list');
+    const btn = document.getElementById('btn-run-diagnostics');
+    if (!box) return;
+
+    const orig = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Diagnosticando...';
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="sm:col-span-4 p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-center font-bold text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Ejecutando pruebas de Base de Datos, Portfolio, Contacto e IA...</div>';
+
+    const results = [];
+
+    // 1. Base de Datos
+    if (state.user?.mode === 'firebase') {
+        results.push({ title: 'Base de Datos (Firebase)', level: 'ok', detail: `Conectado a "${FIREBASE_CONFIG.projectId}" como ${state.user.email}.` });
+    } else {
+        results.push({ title: 'Base de Datos', level: 'warn', detail: 'Modo Local (navegador). Conecta Firebase o usa Exportar Respaldo Completo (.json).' });
+    }
+
+    // 2. Portfolio Público
+    const hasName = Boolean((state.profile?.personal?.fullName || '').trim());
+    if (hasName) {
+        results.push({ title: 'Portfolio Público', level: 'ok', detail: `Datos cargados para "${state.profile.personal.fullName}".` });
+    } else {
+        results.push({ title: 'Portfolio Público', level: 'warn', detail: 'Aún no hay nombre/datos cargados en Mis Datos y Portfolio.' });
+    }
+
+    // 3. Formulario de Contacto
+    const web3 = (state.profile?.personal?.web3formsKey || '').trim();
+    const formspree = (state.profile?.personal?.contactFormEndpoint || '').trim();
+    if (web3 || formspree) {
+        results.push({ title: 'Formulario de Contacto', level: 'ok', detail: web3 ? 'Activo con Web3Forms.' : 'Activo con Formspree / Custom.' });
+    } else {
+        results.push({ title: 'Formulario de Contacto', level: 'warn', detail: 'Sin configurar: los mensajes del portfolio no llegarán a tu correo.' });
+    }
+
+    // 4. API Key de IA (prueba real en vivo)
+    const aiDraft = {
+        provider: document.getElementById('ai-provider')?.value || state.aiSettings?.provider || 'gemini',
+        model: (document.getElementById('ai-model')?.value || state.aiSettings?.model || '').trim(),
+        apiKey: (document.getElementById('ai-apikey')?.value || state.aiSettings?.apiKey || '').trim(),
+        customEndpoint: (document.getElementById('ai-custom-endpoint')?.value || state.aiSettings?.customEndpoint || '').trim()
+    };
+    if (!aiDraft.apiKey) {
+        results.push({ title: 'Conexión IA (API Key)', level: 'warn', detail: 'Sin API Key ingresada. Las funciones gratis siguen activas, pero IA (Refinar/Coach/Entrevista) requiere clave.' });
+    } else {
+        try {
+            const res = await testAIConnection(aiDraft);
+            results.push({ title: `Conexión IA (${aiDraft.provider})`, level: 'ok', detail: `Respondió correctamente. Modelo activo: ${res.resolvedModel || aiDraft.model}.` });
+        } catch (err) {
+            results.push({ title: `Conexión IA (${aiDraft.provider})`, level: 'error', detail: `Error: ${err.message}` });
+        }
+    }
+
+    state.lastDiagnosticsReport = results;
+
+    const styles = {
+        ok:    { cls: 'bg-emerald-500/10 border-emerald-500/35 text-emerald-900 dark:text-emerald-200', icon: 'fa-solid fa-circle-check text-emerald-500' },
+        warn:  { cls: 'bg-amber-500/10 border-amber-500/35 text-amber-900 dark:text-amber-200', icon: 'fa-solid fa-triangle-exclamation text-amber-500' },
+        error: { cls: 'bg-rose-500/12 border-rose-500/45 text-rose-900 dark:text-rose-200', icon: 'fa-solid fa-circle-xmark text-rose-500' }
+    };
+
+    box.innerHTML = results.map(r => {
+        const st = styles[r.level] || styles.warn;
+        return `
+            <div class="p-3.5 rounded-2xl border-2 ${st.cls} space-y-1">
+                <p class="font-extrabold flex items-center gap-1.5"><i class="${st.icon}"></i> ${escapeHtml(r.title)}</p>
+                <p class="text-[11px] leading-relaxed opacity-90">${escapeHtml(r.detail)}</p>
+            </div>
+        `;
+    }).join('');
+
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+    const hasError = results.some(r => r.level === 'error');
+    showToast(hasError ? '⚠️ El diagnóstico detectó un error. Puedes copiar el prompt de abajo y pegar un pantallazo en ChatGPT o Gemini.' : '✅ Diagnóstico completado.', hasError ? 'warning' : 'success');
+}
+
+async function handleCopyErrorAiPrompt() {
+    const provider = document.getElementById('ai-provider')?.value || state.aiSettings?.provider || 'gemini';
+    const model = (document.getElementById('ai-model')?.value || state.aiSettings?.model || '').trim();
+    const diagText = Array.isArray(state.lastDiagnosticsReport) && state.lastDiagnosticsReport.length
+        ? state.lastDiagnosticsReport.map(r => `- [${r.level.toUpperCase()}] ${r.title}: ${r.detail}`).join('\n')
+        : '- (Aún no ejecuté el Diagnóstico Rápido; te adjunto un pantallazo del error)';
+
+    const prompt = `Hola, estoy configurando mi Portfolio Web + Intranet Privada CV ATS (HTML + JavaScript en el navegador) y me apareció un error al conectar mi API Key o mi Base de Datos. No soy experto/a en programación.\n\nDatos de mi configuración:\n- Proveedor de IA seleccionado: ${provider}\n- Modelo configurado: ${model || '(por defecto)'}\n- Modo de Base de Datos: ${state.user?.mode || 'local'}\n\nResultado del Diagnóstico Rápido:\n${diagText}\n\nTe adjunto un pantallazo (o el mensaje exacto del error). Por favor explícame en pasos simples y con palabras claras:\n1) Qué significa exactamente este error.\n2) Si falta algún permiso, cuota, dominio autorizado o ajuste en la API Key / Firebase / Web3Forms.\n3) Qué botón exacto debo presionar paso a paso para solucionarlo.`;
+
+    try {
+        await navigator.clipboard.writeText(prompt);
+        showToast('✅ Prompt de error copiado. Pégalo en ChatGPT, Gemini o Claude junto con un pantallazo del error.', 'success');
+    } catch {
+        showToast('No se pudo copiar automáticamente al portapapeles.', 'warning');
+    }
 }
 
 // ==================== AUTHORIZED EMAILS & AI SETTINGS ====================

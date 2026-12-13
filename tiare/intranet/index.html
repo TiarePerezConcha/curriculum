@@ -118,7 +118,7 @@
         <header class="sticky top-0 z-40 bg-white/85 dark:bg-[#0B1120]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
             <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12 h-16 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md flex-shrink-0">
+                    <span id="intra-header-initials" class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md flex-shrink-0">
                         TP
                     </span>
                     <div class="min-w-0">
@@ -726,6 +726,78 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- EXTRAS OPCIONALES: CARTA DE PRESENTACIÓN + MENSAJE CORTO LINKEDIN / CORREO -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <span class="text-[11px] font-mono font-extrabold uppercase text-indigo-600 dark:text-indigo-400">Complementos Opcionales de Postulación</span>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-envelope-open-text text-indigo-500"></i> Carta de Presentación &amp; Mensaje corto para LinkedIn / Correo
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Activa solo los que necesites para esta postulación (funcionan gratis sin IA y se potencian si tienes API Key conectada).</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4 text-xs font-bold">
+                            <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-800 dark:text-indigo-300">
+                                <input id="opt-enable-cover-letter" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded">
+                                <span>✉️ Carta de Presentación</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-800 dark:text-sky-300">
+                                <input id="opt-enable-outreach-msg" type="checkbox" class="w-4 h-4 accent-sky-600 rounded">
+                                <span>💬 Mensaje LinkedIn / Correo</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="optional-postulation-tools-grid" class="hidden grid lg:grid-cols-2 gap-5 pt-2">
+                        <!-- Carta de Presentación -->
+                        <div id="cover-letter-panel" class="hidden p-4 rounded-2xl bg-indigo-500/[0.05] border border-indigo-500/30 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h4 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-signature text-indigo-500"></i> Carta de Presentación a Medida
+                                </h4>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button id="btn-generate-cover-letter" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generar Carta
+                                    </button>
+                                    <button id="btn-copy-cover-letter" type="button" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-500">
+                                        <i class="fa-solid fa-copy mr-1"></i>Copiar
+                                    </button>
+                                    <button id="btn-download-cover-letter" type="button" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-500">
+                                        <i class="fa-solid fa-download mr-1"></i>.TXT
+                                    </button>
+                                </div>
+                            </div>
+                            <textarea id="cover-letter-output" rows="10" placeholder="Primero analiza una oferta (o genera tu CV) y presiona 'Generar Carta' para obtener tu carta personalizada lista para editar o copiar..." class="w-full p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm leading-relaxed"></textarea>
+                        </div>
+
+                        <!-- Mensaje corto LinkedIn / Correo -->
+                        <div id="outreach-msg-panel" class="hidden p-4 rounded-2xl bg-sky-500/[0.05] border border-sky-500/30 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h4 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <i class="fa-brands fa-linkedin text-sky-600"></i> Mensaje corto para LinkedIn / Correo
+                                </h4>
+                                <button id="btn-generate-outreach" type="button" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Generar Mensajes
+                                </button>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-[11px] font-bold uppercase text-sky-700 dark:text-sky-300">Mensaje directo para Reclutador en LinkedIn</label>
+                                    <button id="btn-copy-linkedin-msg" type="button" class="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline"><i class="fa-solid fa-copy mr-1"></i>Copiar</button>
+                                </div>
+                                <textarea id="outreach-linkedin-output" rows="4" placeholder="Mensaje breve de 3-4 líneas listo para enviar por LinkedIn..." class="w-full p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm leading-relaxed"></textarea>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-[11px] font-bold uppercase text-blue-700 dark:text-blue-300">Asunto y Cuerpo de Correo para adjuntar CV</label>
+                                    <button id="btn-copy-email-msg" type="button" class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"><i class="fa-solid fa-copy mr-1"></i>Copiar</button>
+                                </div>
+                                <textarea id="outreach-email-output" rows="5" placeholder="Asunto + cuerpo profesional corto listo para enviar por correo electrónico..." class="w-full p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm leading-relaxed"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- ==================== TAB 2: HISTORIAL DE POSTULACIONES ==================== -->
@@ -778,6 +850,26 @@
                         <span class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center text-lg">
                             <i class="fa-solid fa-trophy"></i>
                         </span>
+                    </div>
+                </div>
+
+                <!-- EMBUDO VISUAL DE MÉTRICAS & RECORDATORIOS DE SEGUIMIENTO -->
+                <div class="grid lg:grid-cols-12 gap-4 items-stretch">
+                    <div id="history-funnel-card" class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-mono font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-filter-circle-dollar"></i> Embudo de Conversión de tus Postulaciones
+                            </p>
+                            <span id="funnel-conversion-rate" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">0% a entrevista</span>
+                        </div>
+                        <div id="history-funnel-bars" class="space-y-2 text-xs"></div>
+                    </div>
+
+                    <div id="history-reminders-card" class="lg:col-span-5 bg-white dark:bg-slate-900 border border-amber-400/40 rounded-2xl p-4 sm:p-5 space-y-2.5 flex flex-col">
+                        <p class="text-xs font-mono font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-bell text-amber-500"></i> Recordatorios de Revisión y Estado
+                        </p>
+                        <div id="history-reminders-list" class="space-y-2 text-xs flex-1 overflow-y-auto max-h-40"></div>
                     </div>
                 </div>
 
@@ -1558,6 +1650,36 @@
                     </p>
                 </div>
 
+                <!-- DIAGNÓSTICO RÁPIDO DEL SISTEMA + AYUDA ANTE ERRORES CON IA EXTERNA -->
+                <div class="bg-white dark:bg-slate-900 border-2 border-emerald-500/35 rounded-3xl p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="text-[11px] font-mono font-extrabold uppercase text-emerald-600 dark:text-emerald-400">Verificación Automática en 1 Clic</span>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-stethoscope text-emerald-500"></i> Diagnóstico Rápido del Sistema
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Comprueba en vivo si tu Base de Datos, Portfolio público, Formulario de Contacto y tu API Key de IA están respondiendo correctamente.
+                            </p>
+                        </div>
+                        <button id="btn-run-diagnostics" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-2">
+                            <i class="fa-solid fa-heart-pulse"></i> Ejecutar Diagnóstico Rápido
+                        </button>
+                    </div>
+
+                    <div id="diagnostics-results-list" class="hidden grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+
+                    <div class="p-3.5 sm:p-4 rounded-2xl bg-purple-500/[0.07] border border-purple-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <i class="fa-solid fa-camera-retro text-purple-600 dark:text-purple-400 mr-1.5"></i>
+                            <strong>¿Ingresaste tu API Key o configuración y te apareció un error?</strong> Saca un <strong>pantallazo del error</strong> y pégalo en cualquier IA externa (<strong>ChatGPT, Gemini o Claude</strong>) junto con el prompt que copias aquí para que te explique paso a paso cómo resolverlo.
+                        </p>
+                        <button id="btn-copy-error-ai-prompt" type="button" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-copy"></i> Copiar Prompt para preguntar error
+                        </button>
+                    </div>
+                </div>
+
                 <div class="grid lg:grid-cols-2 gap-6">
 
                     <!-- PANEL CORREOS AUTORIZADOS -->
@@ -1998,6 +2120,17 @@
                                         <option value="spacious">Amplio (estilo revista / galería)</option>
                                     </select>
                                 </div>
+                                <div class="sm:col-span-2 p-3.5 rounded-2xl bg-sky-500/[0.07] border border-sky-500/30 flex items-start justify-between gap-3">
+                                    <label for="design-enable-multilang" class="cursor-pointer space-y-0.5">
+                                        <span class="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                            <i class="fa-solid fa-globe text-sky-500"></i> 7. Selector Multi-idioma en Portfolio (Google Traductor)
+                                        </span>
+                                        <span class="block text-[11px] text-slate-600 dark:text-slate-400">
+                                            Permite al visitante traducir tu Portfolio a Inglés, Portugués, Francés, Alemán, Italiano, Japonés o Chino. El texto original es en Español (traducido automáticamente con Google Traductor).
+                                        </span>
+                                    </label>
+                                    <input id="design-enable-multilang" type="checkbox" checked class="w-5 h-5 mt-1 accent-blue-600 rounded cursor-pointer flex-shrink-0">
+                                </div>
                             </div>
 
                             <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -2079,6 +2212,138 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- BLOQUE INDEPENDIENTE: TAMAÑOS DE TEXTOS ESTANDARIZADOS + PREVISUALIZADOR PROPIO -->
+                <div class="bg-white dark:bg-slate-900 border-2 border-cyan-500/30 rounded-3xl p-6 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+                        <div class="space-y-1">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-700 dark:text-cyan-300 text-[11px] font-mono font-extrabold uppercase">Escala Tipográfica Estandarizada</span>
+                            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-heading flex items-center gap-2">
+                                <i class="fa-solid fa-text-height text-cyan-500"></i> Tamaños de Textos del Portfolio
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Ajusta el tamaño estandarizado de cada segmento del Portfolio. Cada bloque se mantiene centrado y equilibrado automáticamente al guardar.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="btn-reset-font-sizes" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-rotate-left"></i> Restaurar tamaños por defecto
+                            </button>
+                            <button id="btn-save-font-sizes" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs sm:text-sm font-extrabold shadow-lg flex items-center gap-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i> Guardar y Aplicar Tamaños
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid xl:grid-cols-12 gap-6 items-start">
+                        <!-- Controles de los 6 tamaños estandarizados -->
+                        <div class="xl:col-span-5 grid sm:grid-cols-2 gap-3.5 text-xs">
+                            <div class="space-y-1.5">
+                                <label class="font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300">1. Saludo y Nombre Hero</label>
+                                <p class="text-[11px] text-slate-500">Ej: "Hola, soy Tiare Pérez"</p>
+                                <select id="fs-hero-title" class="fs-control w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                    <option value="sm">Pequeño (Compacto)</option>
+                                    <option value="md" selected>Normal (Por defecto)</option>
+                                    <option value="lg">Grande</option>
+                                    <option value="xl">Extra Grande</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300">2. Titular / Cargo Hero</label>
+                                <p class="text-[11px] text-slate-500">Ej: "Analista Programadora..."</p>
+                                <select id="fs-hero-role" class="fs-control w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                    <option value="sm">Pequeño</option>
+                                    <option value="md" selected>Normal (Por defecto)</option>
+                                    <option value="lg">Grande</option>
+                                    <option value="xl">Extra Grande</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300">3. Títulos de Sección</label>
+                                <p class="text-[11px] text-slate-500">Tecnologías, Proyectos, Experiencia, Educación, Contacto</p>
+                                <select id="fs-section-title" class="fs-control w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                    <option value="sm">Pequeño</option>
+                                    <option value="md" selected>Normal (Por defecto)</option>
+                                    <option value="lg">Grande</option>
+                                    <option value="xl">Extra Grande</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300">4. Tarjetas de Estadísticas</label>
+                                <p class="text-[11px] text-slate-500">"+3", "¡Siempre!", "Con ganas de nuevos desafíos"</p>
+                                <select id="fs-stat-card" class="fs-control w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                    <option value="sm">Pequeño</option>
+                                    <option value="md" selected>Normal (Por defecto)</option>
+                                    <option value="lg">Grande</option>
+                                    <option value="xl">Extra Grande</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300">5. Tarjetas de Tecnologías</label>
+                                <p class="text-[11px] text-slate-500">Ej: "Kotlin (Compose)", "Spring Boot"</p>
+                                <select id="fs-tech-card" class="fs-control w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                    <option value="sm">Pequeño</option>
+                                    <option value="md" selected>Normal (Por defecto)</option>
+                                    <option value="lg">Grande</option>
+                                    <option value="xl">Extra Grande</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300">6. Detalle de Tecnología Abierto</label>
+                                <p class="text-[11px] text-slate-500">Título + "¿Para qué sirve?" / "Cómo la he utilizado"</p>
+                                <select id="fs-tech-detail" class="fs-control w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm">
+                                    <option value="sm">Pequeño</option>
+                                    <option value="md" selected>Normal (Por defecto)</option>
+                                    <option value="lg">Grande</option>
+                                    <option value="xl">Extra Grande</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Visualizador propio de Tamaños en Vivo -->
+                        <div class="xl:col-span-7 p-5 rounded-3xl bg-[#F8FAFD] dark:bg-[#0B1120] border-2 border-slate-200 dark:border-slate-700 space-y-4">
+                            <p class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-magnifying-glass-chart"></i> Previsualizador de Tamaños (Cada bloque se centra automáticamente)
+                            </p>
+
+                            <!-- 1 & 2 Hero Title & Role -->
+                            <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+                                <p id="fsp-hero-title" class="font-extrabold text-slate-900 dark:text-white font-heading leading-tight">Hola, soy <span class="text-blue-600 dark:text-blue-400">Tu Nombre</span></p>
+                                <p id="fsp-hero-role" class="font-bold text-slate-600 dark:text-slate-300 leading-snug">Analista Programadora &amp; Estudiante de Ingeniería | Full-Stack, Cloud &amp; QA</p>
+                            </div>
+
+                            <!-- 3 & 4 Section Title + Stat Card -->
+                            <div class="grid sm:grid-cols-2 gap-3 items-center">
+                                <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                                    <span class="inline-flex px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold mb-1">Stack Tecnológico</span>
+                                    <p id="fsp-section-title" class="font-extrabold text-slate-900 dark:text-white font-heading leading-tight">Tecnologías &amp; Herramientas</p>
+                                </div>
+                                <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-800 flex items-center gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-cyan-100 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-thumbs-up"></i></span>
+                                    <div class="flex flex-col justify-center">
+                                        <p id="fsp-stat-val" class="font-extrabold text-blue-600 dark:text-blue-400 font-heading leading-none">¡Siempre!</p>
+                                        <p id="fsp-stat-lbl" class="font-medium text-slate-500 dark:text-slate-400 leading-tight mt-1">Con ganas de nuevos desafíos</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 5 & 6 Tech Card + Tech Detail Open -->
+                            <div class="grid sm:grid-cols-12 gap-3 items-center">
+                                <div class="sm:col-span-5 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-800 flex items-center gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-leaf"></i></span>
+                                    <div class="min-w-0 flex flex-col justify-center">
+                                        <p id="fsp-tech-title" class="font-bold text-slate-900 dark:text-white truncate leading-tight">Spring Boot</p>
+                                        <p id="fsp-tech-sub" class="font-semibold text-slate-500 dark:text-slate-400 uppercase truncate leading-tight mt-0.5">JAVA BACKEND</p>
+                                    </div>
+                                </div>
+                                <div class="sm:col-span-7 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-slate-700 space-y-1.5">
+                                    <p id="fsp-detail-title" class="font-extrabold text-slate-900 dark:text-white font-heading leading-tight">Spring Boot</p>
+                                    <p id="fsp-detail-body" class="text-slate-600 dark:text-slate-300 leading-relaxed"><strong>¿Para qué sirve?</strong> Framework empresarial Java para microservicios y APIs.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
         </main>
 
@@ -2130,7 +2395,7 @@
                             <i class="fa-brands fa-github text-base"></i> Opción 1: GitHub Pages (100% Gratis — Recomendada)
                         </h4>
                         <ol class="list-decimal list-inside space-y-1 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                            <li>Crea una cuenta gratis en <a href="https://github.com/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 font-bold underline">github.com ↗</a> y haz clic en <strong>Fork</strong> sobre el repositorio (o crea un repo público y sube los archivos).</li>
+                            <li>Crea una cuenta gratis en <a href="https://github.com/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 font-bold underline">github.com ↗</a> y haz clic en el botón verde <strong>Use this template → Create a new repository</strong> (o <strong>Fork</strong>) — así creas tu copia limpia en 1 clic sin usar terminal ni <code>git clone</code>.</li>
                             <li>Dentro de tu repositorio ve a <strong>Settings → Pages</strong>.</li>
                             <li>En <em>Branch</em> selecciona <strong>main</strong> y carpeta <strong>/ (root)</strong> → clic en <strong>Save</strong>.</li>
                             <li>En 2 minutos tu web quedará activa en <code class="font-mono">https://TU-USUARIO.github.io/TU-REPO/</code>.</li>

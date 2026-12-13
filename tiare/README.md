@@ -4,7 +4,9 @@ Este módulo combina un **Portfolio Web interactivo dinámico** con una **Intran
 
 > Si clonaste este repositorio para usarlo con tus propios datos, sigue también la guía rápida en [`GUIA_CLONAR_PLANTILLA.md`](GUIA_CLONAR_PLANTILLA.md) y el [`README.md`](../README.md) principal.
 
-> **🔐 Aviso sobre la Intranet Privada:** La Intranet **NO es visible para el público** ni aparece en enlaces del Portfolio ni en buscadores (`noindex`). Para entrar y configurar tu sitio, abre directamente `/intranet/` (o `/tiare/intranet/`) en tu navegador — por ejemplo `https://TU-USUARIO.github.io/TU-REPO/intranet/` o `http://localhost:8088/tiare/intranet/`. Incluye un **Checklist de Primeros Pasos (1-5)**, **Oferta de Ejemplo local eliminable**, **Respaldo Completo `.json`** y la pestaña **Diseño (10 paletas + Arcoíris)**.
+> **🔐 Aviso sobre la Intranet Privada:** La Intranet **NO es visible para el público** ni aparece en enlaces del Portfolio ni en buscadores (`noindex`). Para entrar y configurar tu sitio, abre directamente `/intranet/` (o `/tiare/intranet/`) en tu navegador — por ejemplo `https://TU-USUARIO.github.io/TU-REPO/intranet/` o `http://localhost:8088/tiare/intranet/`. Incluye un **Checklist de Primeros Pasos (1-5)**, **Oferta de Ejemplo local eliminable**, **Respaldo Completo `.json`**, **Diagnóstico Rápido** y la pestaña **Diseño (10 paletas + Arcoíris + Tamaños de Texto)**.
+>
+> **⚠️ Aviso sobre Multi-idioma (Google Traductor):** El contenido original está en **Español**. El traductor multi-idioma opcional usa **Google Traductor**, por lo que no se garantiza que la traducción a otros idiomas sea 100% precisa.
 
 ---
 
