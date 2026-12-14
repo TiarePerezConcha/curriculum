@@ -364,13 +364,13 @@ body {
 }
 
 /* ============================================================================
-   ADAPTACIÓN MÓVIL EXCLUSIVA (<= 1023px y <= 767px)
+   ADAPTACIÓN MÓVIL NATIVA EXCLUSIVA (<= 1023px y <= 767px)
    IMPORTANTE: No altera ni un píxel de la vista de escritorio (>= 1024px)
    ============================================================================ */
 
-/* Barra de navegación inferior tipo app móvil (solo visible en < 768px vía md:hidden) */
+/* Barra de navegación inferior tipo app nativa (solo visible en < 768px vía md:hidden) */
 #mobile-bottom-nav {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
 }
 
 #mobile-bottom-nav .mobile-bottom-tab-btn {
@@ -379,16 +379,22 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    padding: 0.45rem 0.2rem;
-    border-radius: 0.85rem;
+    gap: 3px;
+    padding: 0.45rem 0.15rem;
+    border-radius: 0.9rem;
     font-size: 10px;
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
     color: #64748b;
     background: transparent !important;
     box-shadow: none !important;
-    transition: color 0.15s ease, background-color 0.15s ease;
+    transition: color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#mobile-bottom-nav .mobile-bottom-tab-btn:active {
+    transform: scale(0.93);
 }
 
 html.dark #mobile-bottom-nav .mobile-bottom-tab-btn {
@@ -396,13 +402,25 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn {
 }
 
 #mobile-bottom-nav .mobile-bottom-tab-btn i {
-    font-size: 1rem;
+    font-size: 1.05rem;
 }
 
 #mobile-bottom-nav .mobile-bottom-tab-btn.active {
     color: #2563eb !important;
     background: rgba(37, 99, 235, 0.12) !important;
     box-shadow: none !important;
+}
+
+#mobile-bottom-nav .mobile-bottom-tab-btn.active::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563eb, #4f46e5);
 }
 
 html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
@@ -412,8 +430,8 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
 
 #mobile-bottom-nav .mobile-nav-badge {
     position: absolute;
-    top: 2px;
-    right: 6px;
+    top: 1px;
+    right: 4px;
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
@@ -424,6 +442,30 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
     align-items: center;
     justify-content: center;
     line-height: 1;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+/* Selector segmentado móvil del Generador (solo < 768px) */
+#mobile-gen-segment .mobile-gen-seg-btn {
+    color: #475569;
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html.dark #mobile-gen-segment .mobile-gen-seg-btn {
+    color: #94a3b8;
+}
+
+#mobile-gen-segment .mobile-gen-seg-btn.active {
+    background: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+html.dark #mobile-gen-segment .mobile-gen-seg-btn.active {
+    background: #1e293b;
+    color: #60a5fa;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
 /* Tablet y móvil (< 1024px): navegación lateral de Perfil y lista de Entrevistas en barra horizontal simple */
@@ -455,7 +497,7 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
         width: auto !important;
         flex: 0 0 auto !important;
         white-space: nowrap !important;
-        padding: 0.45rem 0.7rem !important;
+        padding: 0.45rem 0.75rem !important;
         background: rgba(148, 163, 184, 0.12);
         border: 1px solid rgba(148, 163, 184, 0.22);
     }
@@ -477,51 +519,292 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
     }
 
     #interview-offers-list > button {
-        flex: 0 0 240px !important;
-        width: 240px !important;
+        flex: 0 0 230px !important;
+        width: 230px !important;
     }
 }
 
-/* Vista Celular (< 768px): interfaz simplificada, cómoda al pulgar y sin desbordes */
+/* ============================================================================
+   EXPERIENCIA APP NATIVA PARA CELULAR (< 768px) — CERO DESBORDES, ULTRA SIMPLE
+   ============================================================================ */
 @media (max-width: 767px) {
-    body {
-        font-size: 14px;
+    html,
+    body,
+    #intranet-app-root,
+    #intranet-app-root main,
+    .tab-panel {
+        max-width: 100% !important;
+        overflow-x: clip !important;
     }
 
-    /* Evita zoom automático en iOS Safari al tocar inputs */
-    #intranet-app-root input,
+    body {
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* Garantía anti-desborde en todos los flex/grid hijos dentro de las pestañas */
+    .tab-panel .grid > *,
+    .tab-panel .flex > * {
+        min-width: 0;
+    }
+
+    /* Evita zoom automático en iOS Safari y hace los campos táctiles estilo app nativa */
+    #intranet-app-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
     #intranet-app-root select,
     #intranet-app-root textarea {
         font-size: 16px !important;
+        max-width: 100%;
     }
 
-    /* Espacio inferior para la barra de navegación fija del celular */
+    /* App Bar superior ultra limpia, compacta y sin solapamientos incluso en 320px */
+    #intranet-app-root > header > div:first-child {
+        height: 54px !important;
+        padding-left: 0.65rem !important;
+        padding-right: 0.65rem !important;
+        gap: 0.4rem !important;
+    }
+
+    #intranet-app-root > header #btn-show-checklist-pill {
+        padding: 0.35rem 0.45rem !important;
+        font-size: 11px !important;
+        border-radius: 0.65rem !important;
+    }
+
+    #intranet-app-root > header #intranet-lang-select {
+        width: 50px !important;
+        max-width: 50px !important;
+        font-size: 11.5px !important;
+        padding-left: 1.35rem !important;
+        padding-right: 0.15rem !important;
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
+    }
+
+    #intranet-app-root > header #intranet-lang-selector-wrap i {
+        left: 0.4rem !important;
+        font-size: 11px !important;
+    }
+
+    #intranet-app-root > header .theme-toggle-btn,
+    #intranet-app-root > header #btn-logout {
+        width: 32px !important;
+        height: 32px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border-radius: 0.7rem !important;
+        flex-shrink: 0 !important;
+    }
+
+    /* Espacio inferior cómodo para la barra fija inferior */
     #intranet-app-root {
-        padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px));
     }
 
     #intranet-app-root main {
-        padding: 0.75rem 0.75rem 1.25rem 0.75rem !important;
+        padding: 0.65rem 0.65rem 1.25rem 0.65rem !important;
+        gap: 0.75rem;
         font-size: 14px;
     }
 
+    #intranet-app-root main > .space-y-6,
+    .tab-panel.space-y-6 > :not([hidden]) ~ :not([hidden]) {
+        margin-top: 0.85rem !important;
+    }
+
     #intranet-app-root footer {
-        padding-top: 1rem !important;
-        padding-bottom: 1.25rem !important;
+        padding: 0.9rem 0.75rem 1.15rem 0.75rem !important;
+        font-size: 11px !important;
     }
 
     /* Evitar que textos largos, URLs o códigos rompan el ancho del celular */
     #intranet-app-root code,
     #intranet-app-root pre,
     #intranet-app-root a,
-    #intranet-app-root p {
+    #intranet-app-root p,
+    #intranet-app-root h1,
+    #intranet-app-root h2,
+    #intranet-app-root h3,
+    #intranet-app-root h4 {
         overflow-wrap: anywhere;
     }
 
-    /* Checklist de Primeros Pasos: carrusel horizontal compacto (ocupa ~85px en vez de 500px) */
+    /* Guías explicativas superiores: compactas en 1 línea tocable (tocar para expandir) */
+    .mobile-guide-banner {
+        padding: 0.65rem 0.85rem !important;
+        border-radius: 1rem !important;
+        cursor: pointer;
+        position: relative;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-guide-banner > span:first-child,
+    .mobile-guide-banner > div:first-child > span:first-child {
+        display: none !important;
+    }
+
+    .mobile-guide-banner h2 {
+        font-size: 0.85rem !important;
+        line-height: 1.25 !important;
+        padding-right: 1.5rem;
+    }
+
+    .mobile-guide-banner::after {
+        content: '▾';
+        position: absolute;
+        top: 0.6rem;
+        right: 0.85rem;
+        font-size: 0.85rem;
+        font-weight: 800;
+        opacity: 0.6;
+        transition: transform 0.2s ease;
+    }
+
+    .mobile-guide-banner.mobile-guide-expanded::after {
+        transform: rotate(180deg);
+    }
+
+    .mobile-guide-banner:not(.mobile-guide-expanded) p,
+    .mobile-guide-banner:not(.mobile-guide-expanded) .grid,
+    .mobile-guide-banner:not(.mobile-guide-expanded) ul {
+        display: none !important;
+    }
+
+    .mobile-guide-banner.mobile-guide-expanded p {
+        margin-top: 0.45rem !important;
+        font-size: 12px !important;
+        line-height: 1.45 !important;
+    }
+
+    /* Generador CV ATS: ocultar la columna inactiva del selector segmentado móvil */
+    #tab-generator .mobile-gen-hidden {
+        display: none !important;
+    }
+
+    /* Tarjetas principales estilo app nativa: padding limpio, esquinas suaves, 0 cortes */
+    .tab-panel > div:not(.mobile-guide-banner):not(#mobile-gen-segment),
+    .tab-panel details,
+    #tab-profile aside > div,
+    #history-list > article,
+    #gen-col-input > div,
+    #gen-col-preview > div {
+        border-radius: 1.15rem !important;
+    }
+
+    #tab-design > div:not(.mobile-guide-banner),
+    #tab-settings > div:not(.mobile-guide-banner),
+    #tab-history > div:not(.mobile-guide-banner),
+    #tab-interviews > div:not(.mobile-guide-banner),
+    #gen-col-input > div,
+    #gen-col-preview > div,
+    #tab-profile aside > div,
+    #history-list > article {
+        padding: 0.9rem !important;
+    }
+
+    .tab-panel h2,
+    .tab-panel h3 {
+        font-size: 1rem !important;
+        line-height: 1.3 !important;
+    }
+
+    /* ==================== TAB DISEÑO NATIVO EN CELULAR ==================== */
+    #tab-design .design-actions-bar {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.5rem !important;
+        width: 100% !important;
+    }
+
+    #tab-design .design-actions-bar #btn-save-design {
+        grid-column: 1 / -1 !important;
+        order: -1 !important;
+        width: 100% !important;
+        justify-content: center !important;
+        min-height: 44px !important;
+        font-size: 13.5px !important;
+    }
+
+    #tab-design .design-actions-bar #btn-preview-design-full,
+    #tab-design .design-actions-bar #btn-reset-design {
+        width: 100% !important;
+        justify-content: center !important;
+        min-height: 40px !important;
+        padding: 0.45rem 0.5rem !important;
+        font-size: 11.5px !important;
+        line-height: 1.2 !important;
+        white-space: normal !important;
+        text-align: center;
+    }
+
+    #tab-design .fontsize-actions-bar {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 0.5rem !important;
+        width: 100% !important;
+    }
+
+    #tab-design .fontsize-actions-bar #btn-save-font-sizes {
+        order: -1 !important;
+        width: 100% !important;
+        justify-content: center !important;
+        min-height: 44px !important;
+    }
+
+    #tab-design .fontsize-actions-bar #btn-reset-font-sizes {
+        width: 100% !important;
+        justify-content: center !important;
+        min-height: 38px !important;
+    }
+
+    #design-accent-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.5rem !important;
+    }
+
+    #design-accent-grid .design-accent-btn {
+        padding: 0.55rem 0.6rem !important;
+        border-radius: 0.9rem !important;
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+
+    #design-accent-grid .design-accent-btn strong {
+        font-size: 12px !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #design-accent-grid .design-accent-btn[data-design-accent="rainbow"] {
+        grid-column: 1 / -1 !important;
+    }
+
+    /* Previsualizador de Diseño y Tamaños en vivo adaptado a celular */
+    #design-live-preview {
+        border-radius: 1rem !important;
+    }
+
+    #design-live-preview #dp-nav,
+    #design-live-preview #dp-body,
+    #design-live-preview #dp-contact,
+    #design-live-preview #dp-footer {
+        padding: 0.8rem 0.85rem !important;
+    }
+
+    #design-live-preview #dp-footer {
+        flex-wrap: wrap !important;
+        gap: 0.35rem !important;
+        justify-content: center !important;
+        text-align: center !important;
+    }
+
+    /* ==================== CHECKLIST PRIMEROS PASOS EN CELULAR ==================== */
     #onboarding-checklist-bar {
         padding: 0.85rem !important;
-        border-radius: 1.25rem !important;
+        border-radius: 1.15rem !important;
     }
 
     #onboarding-checklist-bar .grid {
@@ -545,19 +828,7 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
         padding: 0.65rem !important;
     }
 
-    /* Tarjetas y contenedores principales más compactos y limpios en celular */
-    .tab-panel > div,
-    .tab-panel details,
-    #tab-profile aside > div,
-    #history-list > article {
-        border-radius: 1.25rem !important;
-    }
-
-    #tab-profile aside > div,
-    #history-list > article {
-        padding: 0.9rem !important;
-    }
-
+    /* ==================== ACCORDIONS Y MIS DATOS EN CELULAR ==================== */
     .profile-collapsible > summary,
     #interview-offer-header-details > summary,
     #interview-details-card > summary,
@@ -565,52 +836,80 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
     #interview-sim-details > summary,
     #interview-saved-notes-box > summary,
     #interview-post-checklist-card > summary {
-        padding: 0.85rem 1rem !important;
+        padding: 0.8rem 0.9rem !important;
     }
 
-    /* KPIs de Historial compactos en 2 columnas limpias */
+    #tab-profile aside {
+        position: static !important;
+    }
+
+    #btn-save-profile-master {
+        width: 100% !important;
+        min-height: 44px !important;
+        justify-content: center !important;
+    }
+
+    /* ==================== HISTORIAL NATIVO EN CELULAR ==================== */
     #tab-history .grid.grid-cols-2 > div {
-        padding: 0.8rem !important;
+        padding: 0.75rem !important;
+        border-radius: 1rem !important;
     }
 
     #tab-history .grid.grid-cols-2 > div p.text-3xl {
-        font-size: 1.5rem !important;
-        line-height: 1.2 !important;
+        font-size: 1.45rem !important;
+        line-height: 1.15 !important;
     }
 
     #tab-history .grid.grid-cols-2 > div > span {
-        width: 2.25rem !important;
-        height: 2.25rem !important;
-        font-size: 0.95rem !important;
+        width: 2.15rem !important;
+        height: 2.15rem !important;
+        font-size: 0.9rem !important;
     }
 
-    /* Tarjetas de Historial: selector de estado ancho completo y botones táctiles ordenados */
     #history-list article select[data-status-id] {
         width: 100% !important;
-        min-height: 40px;
+        min-height: 42px;
     }
 
     #history-list article button[data-action] {
-        min-height: 36px;
+        min-height: 38px;
         padding: 0.45rem 0.7rem !important;
         font-size: 12px !important;
+        flex: 1 1 auto;
+        justify-content: center;
     }
 
-    /* Filtros de fecha en Historial adaptados a 100% ancho */
     #tab-history label.inline-flex {
         width: 100%;
         justify-content: space-between;
         padding: 0.45rem 0.75rem !important;
     }
 
+    /* ==================== GENERADOR CV ATS NATIVO EN CELULAR ==================== */
+    #btn-analyze-offer,
+    #btn-generate-ats {
+        width: 100% !important;
+        min-height: 46px !important;
+        justify-content: center !important;
+        white-space: normal !important;
+        text-align: center !important;
+        line-height: 1.25 !important;
+    }
+
+    #generated-cv-stage > div:first-child button {
+        flex: 1 1 calc(50% - 0.35rem);
+        justify-content: center;
+        min-height: 38px;
+    }
+
     /* Hoja CV ATS legible y cómoda en celular */
     .ats-paper-wrapper {
-        padding: 0.45rem !important;
+        padding: 0.4rem !important;
         border-radius: 0.85rem !important;
     }
 
     .ats-cv-sheet {
-        padding: 16px 14px !important;
+        padding: 15px 13px !important;
         font-size: 11.5px !important;
         line-height: 1.35 !important;
         max-width: 100% !important;
@@ -650,17 +949,24 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
         z-index: 60 !important;
     }
 
-    /* Chat del simulador y Coach IA con burbujas cómodas en celular */
+    /* ==================== ENTREVISTA Y CHAT IA NATIVO EN CELULAR ==================== */
     #interview-sim-messages > div > div,
     #coach-chat-messages > div > div {
         max-width: 96% !important;
     }
 
-    /* Modales tipo hoja inferior con máximo espacio de lectura en celular */
+    /* ==================== ACCESO E IA: BLOQUES CÓDIGO SIN DESBORDE ==================== */
+    #tab-settings .bg-slate-900,
+    #tab-settings pre {
+        max-width: 100% !important;
+        overflow-x: auto !important;
+    }
+
+    /* ==================== MODALES TIPO BOTTOM SHEET EN CELULAR ==================== */
     #offer-detail-modal,
     #compare-offers-modal,
     #publish-guide-modal {
-        padding: 0.5rem !important;
+        padding: 0.4rem !important;
         align-items: flex-end !important;
     }
 
@@ -673,30 +979,18 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
 
     #offer-detail-modal > div > div:first-child,
     #compare-offers-modal > div > div:first-child,
-    #publish-guide-modal > div > div:first-child {
-        padding: 0.9rem 1rem !important;
-    }
-
+    #publish-guide-modal > div > div:first-child,
     #offer-detail-modal > div > div:last-child,
     #compare-offers-modal > div > div:last-child,
     #publish-guide-modal > div > div:last-child {
-        padding: 0.9rem 1rem !important;
-    }
-
-    /* Previsualizador de Diseño en vivo adaptado a celular */
-    #design-live-preview #dp-body {
-        padding: 1rem !important;
-    }
-
-    #design-live-preview #dp-contact {
-        padding: 0.85rem 1rem !important;
+        padding: 0.85rem 0.95rem !important;
     }
 
     /* Toasts siempre visibles sobre la barra inferior móvil */
     #toast-container {
         bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
-        right: 0.75rem !important;
-        left: 0.75rem !important;
+        right: 0.65rem !important;
+        left: 0.65rem !important;
     }
 
     #toast-container > div {
@@ -705,7 +999,7 @@ html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
 
     /* Auth gate cómodo en celular */
     #auth-gate > div.relative {
-        padding: 1.35rem !important;
-        border-radius: 1.5rem !important;
+        padding: 1.25rem !important;
+        border-radius: 1.35rem !important;
     }
 }

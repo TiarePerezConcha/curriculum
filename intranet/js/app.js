@@ -1018,6 +1018,54 @@ function bindWorkspaceUI() {
     document.getElementById('offer-detail-modal')?.addEventListener('click', (e) => {
         if (e.target.id === 'offer-detail-modal') closeOfferModal();
     });
+
+    // Experiencia móvil nativa (exclusiva < 768px — no altera escritorio)
+    initMobileNativeUX();
+}
+
+const MOBILE_TAB_TITLES = {
+    generator: 'CV ATS',
+    history: 'Historial',
+    interviews: 'Entrevista',
+    profile: 'Mis Datos',
+    design: 'Diseño',
+    settings: 'Acceso e IA'
+};
+
+function switchMobileGenPane(pane) {
+    const colInput = document.getElementById('gen-col-input');
+    const colPreview = document.getElementById('gen-col-preview');
+    const isPreview = pane === 'preview';
+    if (colInput) colInput.classList.toggle('mobile-gen-hidden', isPreview);
+    if (colPreview) colPreview.classList.toggle('mobile-gen-hidden', !isPreview);
+    document.querySelectorAll('#mobile-gen-segment .mobile-gen-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-gen-pane') === pane);
+    });
+}
+
+function initMobileNativeUX() {
+    // 1. Selector segmentado móvil del Generador (1. Oferta | 2. Selección y CV)
+    document.querySelectorAll('#mobile-gen-segment .mobile-gen-seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            switchMobileGenPane(btn.getAttribute('data-gen-pane') || 'input');
+            if (window.innerWidth < 768) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        });
+    });
+    switchMobileGenPane('input');
+
+    // 2. Guías superiores colapsables en 1 línea solo en móvil (< 768px vía CSS)
+    document.querySelectorAll('.tab-panel > div:first-child').forEach(banner => {
+        if (banner.dataset.mobileGuideInit) return;
+        banner.dataset.mobileGuideInit = '1';
+        banner.classList.add('mobile-guide-banner');
+        banner.addEventListener('click', (e) => {
+            if (window.innerWidth >= 768) return;
+            if (e.target.closest('button, a, input, select')) return;
+            banner.classList.toggle('mobile-guide-expanded');
+        });
+    });
 }
 
 function switchTab(tabName) {
@@ -1027,6 +1075,10 @@ function switchTab(tabName) {
     document.querySelectorAll('.tab-panel').forEach(panel => {
         panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
     });
+    const mobileTitle = document.getElementById('mobile-appbar-title');
+    if (mobileTitle) {
+        mobileTitle.textContent = MOBILE_TAB_TITLES[tabName] || 'Intranet';
+    }
     if (window.innerWidth < 1024) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1187,6 +1239,11 @@ function handleAnalyzeOffer() {
         renderDiagnosticsPending(`Oferta analizada (${state.currentAnalysis.trackLabel}). Marca tus opciones y presiona "2. Generar Currículum".`);
         renderRecommendationPanels();
 
+        if (window.innerWidth < 768) {
+            switchMobileGenPane('preview');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
         showToast('Oferta analizada. Revisa las recomendaciones (sin check), decide qué incluir y presiona "2. Generar Currículum".', 'info');
     } catch (err) {
         showToast(err.message, 'warning');
@@ -1223,6 +1280,12 @@ function handleBuildAndEvaluateCV(notify = true) {
     state.currentDiagnostics = diagnostics;
 
     document.getElementById('generated-cv-stage')?.classList.remove('hidden');
+    if (window.innerWidth < 768) {
+        switchMobileGenPane('preview');
+        setTimeout(() => {
+            document.getElementById('generated-cv-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+    }
     document.getElementById('edit-cv-headline').value = cvModel.headline;
     document.getElementById('edit-cv-summary').value = cvModel.summary;
 
@@ -3198,6 +3261,12 @@ async function loadApplicationIntoGenerator(rawApp, enableExtras = false) {
         document.getElementById('empty-generator-state')?.classList.add('hidden');
         document.getElementById('quick-edit-drawer')?.classList.remove('hidden');
         document.getElementById('generated-cv-stage')?.classList.remove('hidden');
+    if (window.innerWidth < 768) {
+        switchMobileGenPane('preview');
+        setTimeout(() => {
+            document.getElementById('generated-cv-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+    }
         document.getElementById('grammar-assistant-panel')?.classList.add('hidden');
         document.getElementById('edit-cv-headline').value = state.currentCV.headline || '';
         document.getElementById('edit-cv-summary').value = state.currentCV.summary || '';
