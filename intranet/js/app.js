@@ -863,10 +863,12 @@ function bindWorkspaceUI() {
     document.getElementById('chk-step-5')?.addEventListener('click', openPublishGuideModal);
     document.getElementById('btn-open-publish-guide')?.addEventListener('click', openPublishGuideModal);
     document.getElementById('btn-toggle-checklist-collapse')?.addEventListener('click', () => {
+        state.checklistManualOpen = false;
         localStorage.setItem('tiare_intranet_checklist_hidden', '1');
         refreshOnboardingChecklist();
     });
     document.getElementById('btn-show-checklist-pill')?.addEventListener('click', () => {
+        state.checklistManualOpen = true;
         localStorage.removeItem('tiare_intranet_checklist_hidden');
         refreshOnboardingChecklist();
     });
@@ -4816,13 +4818,17 @@ function refreshOnboardingChecklist() {
         secBanner.classList.toggle('hidden', !showSecNotice);
     }
 
+    // Si ya completó por primera vez los pasos 1 a 4 (hasta Datos y Diseño), queda oculto por defecto (escritorio y móvil)
+    // salvo que el usuario presione manualmente la píldora superior para consultarlo en esta sesión.
+    const coreStepsDone = steps.slice(0, 4).every(s => s.done);
     const hiddenByUser = localStorage.getItem('tiare_intranet_checklist_hidden') === '1';
+    const shouldHide = hiddenByUser || (coreStepsDone && !state.checklistManualOpen);
     const wrap = document.getElementById('onboarding-checklist-bar');
     const pill = document.getElementById('btn-show-checklist-pill');
-    if (wrap) wrap.classList.toggle('hidden', hiddenByUser);
+    if (wrap) wrap.classList.toggle('hidden', shouldHide);
     if (pill) {
-        pill.classList.toggle('hidden', !hiddenByUser);
-        pill.classList.toggle('inline-flex', hiddenByUser);
+        pill.classList.toggle('hidden', !shouldHide);
+        pill.classList.toggle('inline-flex', shouldHide);
     }
 }
 
