@@ -411,18 +411,41 @@ html.dark .contact-handwriting-arrow {
     }
 }
 
+.contact-handwriting-wrap.hidden {
+    display: none;
+}
+
 @media (max-width: 640px) {
     .contact-handwriting-wrap {
+        position: static;
         left: auto;
-        right: -8px;
-        bottom: calc(100% + 2px);
+        right: auto;
+        bottom: auto;
+        margin-left: 8px;
+        gap: 4px;
     }
     .contact-handwriting-text {
-        font-size: 1.15rem;
+        font-size: 1.05rem;
+        line-height: 1.08;
     }
     .contact-handwriting-arrow {
-        width: 30px;
-        height: 30px;
+        width: 28px;
+        height: 28px;
+        transform: rotate(52deg);
+    }
+}
+
+@media (max-width: 380px) {
+    .contact-handwriting-wrap {
+        margin-left: 6px;
+        gap: 3px;
+    }
+    .contact-handwriting-text {
+        font-size: 0.96rem;
+    }
+    .contact-handwriting-arrow {
+        width: 24px;
+        height: 24px;
     }
 }
 
