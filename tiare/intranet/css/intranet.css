@@ -362,3 +362,350 @@ iframe.goog-te-banner-frame,
 body {
     top: 0 !important;
 }
+
+/* ============================================================================
+   ADAPTACIÓN MÓVIL EXCLUSIVA (<= 1023px y <= 767px)
+   IMPORTANTE: No altera ni un píxel de la vista de escritorio (>= 1024px)
+   ============================================================================ */
+
+/* Barra de navegación inferior tipo app móvil (solo visible en < 768px vía md:hidden) */
+#mobile-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+#mobile-bottom-nav .mobile-bottom-tab-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0.45rem 0.2rem;
+    border-radius: 0.85rem;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #64748b;
+    background: transparent !important;
+    box-shadow: none !important;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+html.dark #mobile-bottom-nav .mobile-bottom-tab-btn {
+    color: #94a3b8;
+}
+
+#mobile-bottom-nav .mobile-bottom-tab-btn i {
+    font-size: 1rem;
+}
+
+#mobile-bottom-nav .mobile-bottom-tab-btn.active {
+    color: #2563eb !important;
+    background: rgba(37, 99, 235, 0.12) !important;
+    box-shadow: none !important;
+}
+
+html.dark #mobile-bottom-nav .mobile-bottom-tab-btn.active {
+    color: #60a5fa !important;
+    background: rgba(59, 130, 246, 0.18) !important;
+}
+
+#mobile-bottom-nav .mobile-nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+/* Tablet y móvil (< 1024px): navegación lateral de Perfil y lista de Entrevistas en barra horizontal simple */
+@media (max-width: 1023px) {
+    html,
+    body {
+        overflow-x: clip;
+        max-width: 100%;
+    }
+
+    /* En Mis Datos y Portfolio: colapsar los 12 links verticales a una fila deslizable de 1 línea */
+    #profile-sidebar-nav {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        gap: 0.4rem !important;
+        padding-bottom: 0.25rem;
+        margin: 0 !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+
+    #profile-sidebar-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    #profile-sidebar-nav > button {
+        width: auto !important;
+        flex: 0 0 auto !important;
+        white-space: nowrap !important;
+        padding: 0.45rem 0.7rem !important;
+        background: rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    /* En Entrevista y Entrenamiento: tarjetas de ofertas en carrusel horizontal compacto */
+    #interview-offers-list {
+        display: flex !important;
+        flex-direction: row !important;
+        overflow-x: auto !important;
+        gap: 0.65rem !important;
+        padding-bottom: 0.25rem;
+        max-height: none !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+
+    #interview-offers-list::-webkit-scrollbar {
+        display: none;
+    }
+
+    #interview-offers-list > button {
+        flex: 0 0 240px !important;
+        width: 240px !important;
+    }
+}
+
+/* Vista Celular (< 768px): interfaz simplificada, cómoda al pulgar y sin desbordes */
+@media (max-width: 767px) {
+    body {
+        font-size: 14px;
+    }
+
+    /* Evita zoom automático en iOS Safari al tocar inputs */
+    #intranet-app-root input,
+    #intranet-app-root select,
+    #intranet-app-root textarea {
+        font-size: 16px !important;
+    }
+
+    /* Espacio inferior para la barra de navegación fija del celular */
+    #intranet-app-root {
+        padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    #intranet-app-root main {
+        padding: 0.75rem 0.75rem 1.25rem 0.75rem !important;
+        font-size: 14px;
+    }
+
+    #intranet-app-root footer {
+        padding-top: 1rem !important;
+        padding-bottom: 1.25rem !important;
+    }
+
+    /* Evitar que textos largos, URLs o códigos rompan el ancho del celular */
+    #intranet-app-root code,
+    #intranet-app-root pre,
+    #intranet-app-root a,
+    #intranet-app-root p {
+        overflow-wrap: anywhere;
+    }
+
+    /* Checklist de Primeros Pasos: carrusel horizontal compacto (ocupa ~85px en vez de 500px) */
+    #onboarding-checklist-bar {
+        padding: 0.85rem !important;
+        border-radius: 1.25rem !important;
+    }
+
+    #onboarding-checklist-bar .grid {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        gap: 0.5rem !important;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.2rem;
+        scrollbar-width: none;
+    }
+
+    #onboarding-checklist-bar .grid::-webkit-scrollbar {
+        display: none;
+    }
+
+    #onboarding-checklist-bar .grid > button {
+        flex: 0 0 210px !important;
+        scroll-snap-align: start;
+        padding: 0.65rem !important;
+    }
+
+    /* Tarjetas y contenedores principales más compactos y limpios en celular */
+    .tab-panel > div,
+    .tab-panel details,
+    #tab-profile aside > div,
+    #history-list > article {
+        border-radius: 1.25rem !important;
+    }
+
+    #tab-profile aside > div,
+    #history-list > article {
+        padding: 0.9rem !important;
+    }
+
+    .profile-collapsible > summary,
+    #interview-offer-header-details > summary,
+    #interview-details-card > summary,
+    #interview-study-pack-box > summary,
+    #interview-sim-details > summary,
+    #interview-saved-notes-box > summary,
+    #interview-post-checklist-card > summary {
+        padding: 0.85rem 1rem !important;
+    }
+
+    /* KPIs de Historial compactos en 2 columnas limpias */
+    #tab-history .grid.grid-cols-2 > div {
+        padding: 0.8rem !important;
+    }
+
+    #tab-history .grid.grid-cols-2 > div p.text-3xl {
+        font-size: 1.5rem !important;
+        line-height: 1.2 !important;
+    }
+
+    #tab-history .grid.grid-cols-2 > div > span {
+        width: 2.25rem !important;
+        height: 2.25rem !important;
+        font-size: 0.95rem !important;
+    }
+
+    /* Tarjetas de Historial: selector de estado ancho completo y botones táctiles ordenados */
+    #history-list article select[data-status-id] {
+        width: 100% !important;
+        min-height: 40px;
+    }
+
+    #history-list article button[data-action] {
+        min-height: 36px;
+        padding: 0.45rem 0.7rem !important;
+        font-size: 12px !important;
+    }
+
+    /* Filtros de fecha en Historial adaptados a 100% ancho */
+    #tab-history label.inline-flex {
+        width: 100%;
+        justify-content: space-between;
+        padding: 0.45rem 0.75rem !important;
+    }
+
+    /* Hoja CV ATS legible y cómoda en celular */
+    .ats-paper-wrapper {
+        padding: 0.45rem !important;
+        border-radius: 0.85rem !important;
+    }
+
+    .ats-cv-sheet {
+        padding: 16px 14px !important;
+        font-size: 11.5px !important;
+        line-height: 1.35 !important;
+        max-width: 100% !important;
+    }
+
+    .ats-name {
+        font-size: 17px !important;
+    }
+
+    .ats-headline {
+        font-size: 12px !important;
+    }
+
+    .ats-contact {
+        font-size: 10.5px !important;
+    }
+
+    .ats-entry-header {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .ats-entry-date {
+        white-space: normal;
+        font-size: 10.5px;
+    }
+
+    /* Popover ortográfico convertido en hoja inferior fija para que nunca se corte */
+    #grammar-inline-popover {
+        position: fixed !important;
+        left: 0.75rem !important;
+        right: 0.75rem !important;
+        bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
+        top: auto !important;
+        width: auto !important;
+        max-width: none !important;
+        z-index: 60 !important;
+    }
+
+    /* Chat del simulador y Coach IA con burbujas cómodas en celular */
+    #interview-sim-messages > div > div,
+    #coach-chat-messages > div > div {
+        max-width: 96% !important;
+    }
+
+    /* Modales tipo hoja inferior con máximo espacio de lectura en celular */
+    #offer-detail-modal,
+    #compare-offers-modal,
+    #publish-guide-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+    }
+
+    #offer-detail-modal > div,
+    #compare-offers-modal > div,
+    #publish-guide-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem !important;
+    }
+
+    #offer-detail-modal > div > div:first-child,
+    #compare-offers-modal > div > div:first-child,
+    #publish-guide-modal > div > div:first-child {
+        padding: 0.9rem 1rem !important;
+    }
+
+    #offer-detail-modal > div > div:last-child,
+    #compare-offers-modal > div > div:last-child,
+    #publish-guide-modal > div > div:last-child {
+        padding: 0.9rem 1rem !important;
+    }
+
+    /* Previsualizador de Diseño en vivo adaptado a celular */
+    #design-live-preview #dp-body {
+        padding: 1rem !important;
+    }
+
+    #design-live-preview #dp-contact {
+        padding: 0.85rem 1rem !important;
+    }
+
+    /* Toasts siempre visibles sobre la barra inferior móvil */
+    #toast-container {
+        bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
+        right: 0.75rem !important;
+        left: 0.75rem !important;
+    }
+
+    #toast-container > div {
+        max-width: 100% !important;
+    }
+
+    /* Auth gate cómodo en celular */
+    #auth-gate > div.relative {
+        padding: 1.35rem !important;
+        border-radius: 1.5rem !important;
+    }
+}
