@@ -2,8 +2,8 @@
 
 Aplicación web **100% estática y gratuita ($0)** lista para **GitHub Pages**, compuesta por:
 
-1. **Portfolio Web Público Dinámico (`tiare/index.html`)**: se construye automáticamente desde **Cloud Firestore** (o desde tu propia base de datos) y **omite cualquier sección que dejes vacía** (foto, métricas, proyectos, certificaciones, redes sociales, etc.) sin romper el diseño.
-2. **Intranet Privada (`tiare/intranet/`)**: protegida con **Google Auth + Firestore Security Rules** (`noindex, nofollow`), diseñada para gestionar tu perfil maestro, personalizar el diseño sin código y postular a ofertas laborales con CVs que superan filtros automáticos de IA / ATS.
+1. **Portfolio Web Público Dinámico (`index.html`)**: se construye automáticamente desde **Cloud Firestore** (o desde tu propia base de datos) y **omite cualquier sección que dejes vacía** (foto, métricas, proyectos, certificaciones, redes sociales, etc.) sin romper el diseño.
+2. **Intranet Privada (`intranet/`)**: protegida con **Google Auth + Firestore Security Rules** (`noindex, nofollow`), diseñada para gestionar tu perfil maestro, personalizar el diseño sin código y postular a ofertas laborales con CVs que superan filtros automáticos de IA / ATS.
 
 > **Privacidad al clonar:** Este repositorio funciona como **plantilla limpia**. No contiene datos personales sensibles, fotos, archivos PDF, semillas locales ni API Keys de IA. Si clonas este proyecto en otro PC o lo publicas en tu propio GitHub Pages, verás la plantilla vacía lista para cargar tus propios datos.
 
@@ -13,17 +13,17 @@ Aplicación web **100% estática y gratuita ($0)** lista para **GitHub Pages**, 
 
 En el **Portfolio Público** no existe ningún botón ni enlace visible hacia la Intranet, y además está bloqueada para buscadores (`robots.txt` + `noindex, nofollow`) y protegida con **Google Auth + Firestore Security Rules**.
 
-Para **entrar y configurar tu portfolio, diseño, historial de postulaciones, IA y correo de contacto**, debes escribir directamente la ruta `/intranet/` o `/tiare/intranet/` en tu navegador:
+Para **entrar y configurar tu portfolio, diseño, historial de postulaciones, IA y correo de contacto**, debes escribir directamente la ruta `/intranet/` en tu navegador:
 
 - **En tu GitHub Pages / sitio publicado:**
-  - `https://TU-USUARIO.github.io/TU-REPOSITORIO/tiare/intranet/` *(o `/intranet/`)*
+  - `https://TU-USUARIO.github.io/TU-REPOSITORIO/intranet/`
 - **En tu computador local (ejemplo con servidor local en puerto 8088):**
-  - `http://localhost:8088/tiare/intranet/`
+  - `http://localhost:8088/intranet/`
 - **Si abres el Portfolio vacío por primera vez** (sin haber cargado datos aún), verás un botón directo **"Abrir Intranet y Rellenar con IA"**; una vez que publiques tus datos, ese botón desaparece y el acceso queda únicamente escribiendo la ruta manualmente.
 
 > **🔓 Cómo funciona el primer acceso para nuevos usuarios que clonen el repositorio:**
 > - **Antes de conectar tu propia Base de Datos:** la Intranet detecta que es una copia limpia sin Firebase propio y abre automáticamente en **Modo Primera Configuración (Acceso Abierto)** para que puedas entrar sin bloqueos y completar los **Primeros Pasos (1–5)** (tu perfil, diseño, correo de contacto, IA y tu propia BD).
-> - **Después de conectar tu Firebase y publicar:** apenas reemplazas `tiare/intranet/js/firebase-config.js` con tus claves, pegas `firestore.rules` con tu correo Gmail y publicas tu sitio, la Intranet se bloquea **automáticamente en Área Restringida**, pidiendo inicio de sesión con Google exclusivamente a tu cuenta autorizada.
+> - **Después de conectar tu Firebase y publicar:** apenas reemplazas `intranet/js/firebase-config.js` con tus claves, pegas `firestore.rules` con tu correo Gmail y publicas tu sitio, la Intranet se bloquea **automáticamente en Área Restringida**, pidiendo inicio de sesión con Google exclusivamente a tu cuenta autorizada.
 >
 > **Al entrar por primera vez:** verás un **Checklist interactivo de Primeros Pasos (1-2-3-4-5)** (con aviso de seguridad al llegar a 5/5), guías explicativas de colores en cada pestaña y una **Oferta de Ejemplo local (eliminable y no guardada en BD)** para probar de inmediato *Historial* y *Entrevista y Entrenamiento*.
 
@@ -92,6 +92,6 @@ Consulta el **diagrama ER completo (Mermaid) y scripts SQL para Supabase/Postgre
 Consulta también [`GUIA_CLONAR_PLANTILLA.md`](GUIA_CLONAR_PLANTILLA.md) y [`intranet/FIREBASE_SETUP.md`](intranet/FIREBASE_SETUP.md).
 
 1. **Crear tu copia**: usa **`Use this template` → `Create a new repository`** en GitHub (sin terminal) o `git clone https://github.com/TiarePerezConcha/curriculum.git`.
-2. **Primer acceso abierto**: abre `/tiare/intranet/` para seguir los **5 Primeros Pasos** (incluye configurador visual de Firebase, descarga de `firebase-config.js`, botón 1-clic para copiar `firestore.rules`, configuración de Web3Forms/Formspree para recibir correos y Respaldo Completo `.json` si prefieres Modo Local).
+2. **Primer acceso abierto**: abre `/intranet/` para seguir los **5 Primeros Pasos** (incluye configurador visual de Firebase, descarga de `firebase-config.js`, botón 1-clic para copiar `firestore.rules`, configuración de Web3Forms/Formspree para recibir correos y Respaldo Completo `.json` si prefieres Modo Local).
 3. **Conectar tu API Key de IA (Opcional)**: en **Acceso e IA** puedes conectar Gemini (gratis), OpenAI, DeepSeek o cualquier proveedor compatible (se guarda solo en tu documento privado `settings/ai`, jamás en GitHub).
 4. **Publicar**: carga tus datos en **Mis Datos y Portfolio**, presiona **Guardar y Publicar en Portfolio** y activa **GitHub Pages** en *Settings → Pages* (rama `main`, carpeta `/`).

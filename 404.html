@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redirigiendo...</title>
+  <script>
+    (function () {
+      var path = window.location.pathname || '/';
+      // Compatibilidad con enlaces antiguos /curriculum/tiare/... -> /curriculum/...
+      if (/\/tiare(\/|$)/i.test(path)) {
+        var newPath = path.replace(/\/tiare(\/|$)/i, '$1');
+        if (!newPath) newPath = '/';
+        window.location.replace(newPath + window.location.search + window.location.hash);
+        return;
+      }
+      // Cualquier otra ruta inexistente redirige a la raíz del sitio
+      var base = path.indexOf('/curriculum/') === 0 ? '/curriculum/' : '/';
+      window.location.replace(base);
+    })();
+  </script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #0f172a; color: #94a3b8; }
+    a { color: #6366f1; }
+  </style>
+</head>
+<body>
+  <p>Redirigiendo... <a href="./">Ir al portfolio</a></p>
+</body>
+</html>

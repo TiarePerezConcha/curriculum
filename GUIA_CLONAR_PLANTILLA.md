@@ -2,13 +2,13 @@
 
 Si clonaste este repositorio para crear tu propio **Portfolio Web + Intranet privada generadora de CVs ATS**, sigue estos pasos:
 
-> **🔓 Primer acceso abierto → Área Restringida automática:** En una copia nueva sin Firebase propio, al abrir `/tiare/intranet/` podrás entrar sin login en **Modo Primera Configuración** para completar los **5 Primeros Pasos**. Apenas conectes tu propio Firebase (`firebase-config.js` + `firestore.rules`) y publiques, la Intranet se bloqueará automáticamente pidiendo tu cuenta de Google autorizada.
+> **🔓 Primer acceso abierto → Área Restringida automática:** En una copia nueva sin Firebase propio, al abrir `/intranet/` podrás entrar sin login en **Modo Primera Configuración** para completar los **5 Primeros Pasos**. Apenas conectes tu propio Firebase (`firebase-config.js` + `firestore.rules`) y publiques, la Intranet se bloqueará automáticamente pidiendo tu cuenta de Google autorizada.
 
 ## 1. Conecta tu propia Base de Datos (Firebase Recomendado — $0 sin pausas)
 1. Crea un proyecto gratuito (Plan Spark) en https://console.firebase.google.com/
 2. Activa **Authentication → Sign-in method → Google** y agrega tu dominio de GitHub Pages (y `localhost`) en **Authorized domains**.
-3. Crea **Cloud Firestore** en modo producción y pega las reglas de `tiare/intranet/firestore.rules` (puedes copiarlas ya personalizadas con tu correo desde **Acceso e IA → Copiar Reglas**).
-4. Descarga tu `firebase-config.js` desde el configurador de **Acceso e IA** y reemplaza `tiare/intranet/js/firebase-config.js`.
+3. Crea **Cloud Firestore** en modo producción y pega las reglas de `intranet/firestore.rules` (puedes copiarlas ya personalizadas con tu correo desde **Acceso e IA → Copiar Reglas**).
+4. Descarga tu `firebase-config.js` desde el configurador de **Acceso e IA** y reemplaza `intranet/js/firebase-config.js`.
 5. *(Alternativa)* Si prefieres **Supabase / PostgreSQL** o **Modo Local + Respaldo JSON**, revisa el diagrama normalizado en [`docs/DIAGRAMA_BD.md`](docs/DIAGRAMA_BD.md).
 
 ## 2. Configura tu correo de contacto e IA (Opcional)

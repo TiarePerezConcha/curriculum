@@ -4389,7 +4389,7 @@ function readDbFirebaseForm() {
 function handleDownloadFirebaseConfigFile() {
     try {
         const { cfg, adminEmail } = readDbFirebaseForm();
-        const fileContent = `// Generado desde la Intranet CV ATS — Reemplaza tiare/intranet/js/firebase-config.js
+        const fileContent = `// Generado desde la Intranet CV ATS — Reemplaza intranet/js/firebase-config.js
 export const CUSTOM_FIREBASE_STORAGE_KEY = 'cv_intranet_custom_firebase_v1';
 
 export const PRIMARY_ADMIN_EMAILS = [
@@ -4423,7 +4423,7 @@ export function isFirebaseConfigured() {
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        showToast('firebase-config.js descargado. Reemplázalo en tiare/intranet/js/firebase-config.js.', 'success');
+        showToast('firebase-config.js descargado. Reemplázalo en intranet/js/firebase-config.js.', 'success');
     } catch (err) {
         showToast(err.message, 'warning');
     }
@@ -4479,7 +4479,7 @@ service cloud.firestore {
         await navigator.clipboard.writeText(rulesText);
         showToast(`✅ Reglas de seguridad (firestore.rules) copiadas con "${adminEmail}". Pégalas en Firebase Console → Firestore → Reglas y haz clic en Publicar.`, 'success');
     } catch {
-        showToast('No se pudo copiar automáticamente; abre tiare/intranet/firestore.rules.', 'warning');
+        showToast('No se pudo copiar automáticamente; abre intranet/firestore.rules.', 'warning');
     }
 }
 

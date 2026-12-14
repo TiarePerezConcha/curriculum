@@ -1,17 +1,12 @@
-﻿# ==============================================================================
-# Proyectos / carpetas ajenas al portfolio de Tiare
-# ==============================================================================
-fernandogratis/
-
 # ==============================================================================
 # Datos privados, activos locales y respaldos personales (viven en Firestore)
 # ==============================================================================
-tiare/backups/
-tiare/assets/
-tiare/js/main.js
-tiare/rediseño.png
-tiare/intranet/js/tiare-seed.local.js
-tiare/intranet/.firebaserc
+backups/
+assets/
+js/main.js
+rediseño.png
+intranet/js/tiare-seed.local.js
+intranet/.firebaserc
 
 # ==============================================================================
 # Credenciales, archivos locales y caches de Firebase / herramientas

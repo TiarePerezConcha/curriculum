@@ -4,7 +4,7 @@
 // ============================================================================
 // Nota: En Firebase Web Apps, firebaseConfig es un identificador público del
 // proyecto. La seguridad real vive en Authentication (Google Sign-In) +
-// Firestore Security Rules (tiare/intranet/firestore.rules).
+// Firestore Security Rules (intranet/firestore.rules).
 //
 // Si clonaste este repositorio, reemplaza PRIMARY_ADMIN_EMAILS y FIREBASE_CONFIG
 // con los de TU propio proyecto Firebase (o usa el configurador visual en la
